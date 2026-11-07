@@ -1,0 +1,20 @@
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = (ROOT / "main.py").read_text(encoding="utf-8")
+
+
+def test_default_startup_category_selector_available():
+    assert "self.settings_start_category.addItem('Uygulamalar', 'applications')" in SOURCE
+    assert "self.settings_start_category.addItem('Eklentiler', 'extensions')" in SOURCE
+    assert "preferences.addRow('Başlangıç kategorisi', self.settings_start_category)" in SOURCE
+
+
+def test_startup_category_is_restored_before_initial_app_population():
+    assert "self.category_choice.setCurrentIndex(startup_index)" in SOURCE
+    assert SOURCE.index("self.category_choice.setCurrentIndex(startup_index)") < SOURCE.index("self._changed_category(self.category_choice.currentText())")
+
+
+def test_startup_category_is_saved_and_settings_ui_refreshed():
+    assert "self.config['default_start_category'] = self.settings_start_category.currentData()" in SOURCE
+    assert "self.settings_start_category.setCurrentIndex(1 if self.config.get('default_start_category') == 'extensions' else 0)" in SOURCE

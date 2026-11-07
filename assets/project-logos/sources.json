@@ -1,0 +1,70 @@
+{
+  "rundows": {
+    "repository": "mburakharput/RunDows",
+    "path": "assets/rundows.svg",
+    "blob": "e127d175e9121d574274f57f66e8ebd9cea1d5b0",
+    "file": "rundows.svg"
+  },
+  "izrota": {
+    "repository": "mburakharput/izrota",
+    "path": "icons/icon256.png",
+    "blob": "9165eebacd2d1bb527510e3224f749b50755ae95",
+    "file": "izrota.png"
+  },
+  "paranoya": {
+    "repository": "mburakharput/ParaNoya",
+    "path": "assets/paranoya.ico",
+    "blob": "a9a7ea60b0571a601f272e510fa92f6890bb50f6",
+    "file": "paranoya.ico"
+  },
+  "mediasist": {
+    "repository": "mburakharput/MediAsist",
+    "path": "tasarim/MediAsist.ico",
+    "blob": "affb9b8ecd516e746eeff9529a825c5dbb4aaea3",
+    "file": "mediasist.ico"
+  },
+  "ogretmen-asistani": {
+    "repository": "mburakharput/Ogretmen-Asistani",
+    "file": "ogretmen-asistani.svg",
+    "sources": [
+      {
+        "path": "app/components/AppIcon.tsx",
+        "blob": "307cbb62e4f6faa23f4e4577ef64436749cb6743",
+        "element": "book"
+      },
+      {
+        "path": "app/globals.css",
+        "blob": "2ea9e708a9fd105cc9bbd1b566f81bfc8aa01bf4",
+        "element": ".brand-mark"
+      },
+      {
+        "path": "app/components/Sidebar.tsx",
+        "element": "brand"
+      }
+    ]
+  },
+  "playlist-studio": {
+    "repository": "mburakharput/Playlist-Studio",
+    "path": "assets/playlist-studio-128.png",
+    "blob": "1760895a3f6448281b5077f785682fc14d515450",
+    "file": "playlist-studio.png"
+  },
+  "kanalizasyon": {
+    "repository": "mburakharput/Kanal-i-zasyon",
+    "path": "assets/kanal-i-zasyon-48.png",
+    "blob": "478ca366573aa5f50501b2e174e76bfd0919fad5",
+    "file": "kanalizasyon.png"
+  },
+  "mizansen": {
+    "repository": "mburakharput/Mizansen",
+    "path": "mizansen/assets/mizansen.svg",
+    "blob": "d7f05ece5d4067fc8e56e1d900b4ccce12dc1b3b",
+    "file": "mizansen.svg"
+  },
+  "e-okul-yardimcisi": {
+    "repository": "mburakharput/e-Okul-Yardimcisi-Eklentisi",
+    "path": "icons/icon128.png",
+    "blob": "9f3d54c0baf67de5683e673949078b230c85417b",
+    "file": "e-okul-yardimcisi.png"
+  }
+}

@@ -1,0 +1,19 @@
+from pathlib import Path
+S = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+
+def test_source_selection_has_both_icons():
+    assert 'self.github_source_button.setIcon(QIcon(str(github_mark)))' in S
+    assert 'self.local_source_button.setIcon(self.style().standardIcon(QStyle.SP_ComputerIcon))' in S
+
+def test_recovery_has_explicit_back_action():
+    assert "QPushButton('← İş akışına dön')" in S
+    assert 'self.recovery_panel.layout().insertWidget(0, self.recovery_back_button)' in S
+    assert "self._select_stage(getattr(self, '_return_stage', 0))" in S
+
+def test_github_connection_syncs_precheck():
+    assert 'self._last_github_connection = dict(status)' in S
+    assert "github_info = getattr(self, '_last_github_connection', None)" in S
+    check = S.split('def _github_check(self):', 1)[1].split('def _launch(', 1)[0]
+    assert 'self._set_github_connection_ui(status)' in check
+    sync = S.split('def _set_github_connection_ui(', 1)[1].split('def _github_login(', 1)[0]
+    assert 'self._refresh_prechecks()' in sync

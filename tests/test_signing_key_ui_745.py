@@ -1,0 +1,26 @@
+from pathlib import Path
+
+SOURCE = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+
+
+def test_full_fingerprint_visible_and_readonly():
+    assert "self.signing_fingerprint.setReadOnly(True)" in SOURCE
+    assert "self.signing_fingerprint.setText(record['fingerprint'])" in SOURCE
+
+
+def test_key_actions_available():
+    for method in ('_copy_signing_fingerprint', '_verify_registered_key', '_export_public_key'):
+        assert f'def {method}(self):' in SOURCE
+    assert "QApplication.clipboard().setText(info['fingerprint'])" in SOURCE
+
+
+def test_export_only_public_key_and_refuse_overwrite():
+    assert "stream.write(info['public_pem'])" in SOURCE
+    assert "target.open('xb')" in SOURCE
+    assert "info['fingerprint'] != record['fingerprint']" in SOURCE
+
+
+def test_key_change_confirmation_and_no_delete():
+    assert "existing['fingerprint'] != info['fingerprint']" in SOURCE
+    assert "'Anahtar değiştirme onayı'" in SOURCE
+    assert "Eski özel anahtar dosyası silinmeyecek" in SOURCE

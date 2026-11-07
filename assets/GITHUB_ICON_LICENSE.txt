@@ -1,0 +1,2 @@
+GitHub icon from Bootstrap Icons (MIT License). https://icons.getbootstrap.com/icons/github/
+Copyright (c) 2019-2026 The Bootstrap Authors.

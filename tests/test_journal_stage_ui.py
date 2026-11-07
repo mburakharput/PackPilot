@@ -1,0 +1,22 @@
+"""Journal timeline and result state must remain discoverable alongside raw logs."""
+from pathlib import Path
+from operation_result_summary import stage_summary
+
+SOURCE = (Path(__file__).resolve().parents[1] / 'main.py').read_text('utf-8')
+
+def test_journal_shows_state_rows_without_requiring_detail_expansion():
+    assert "self.journal_stage_panel = QFrame(journal)" in SOURCE
+    assert "self.journal_stage_rows.append(line)" in SOURCE
+    assert "self.journal_stage_scroll.setVisible(compact)" in SOURCE
+    assert "stageStatus='Başarısız'" in SOURCE
+    assert "stageStatus='Çalışıyor'" in SOURCE
+    assert "journal_layout.addWidget(self.log)" in SOURCE
+
+def test_final_package_verification_has_distinct_title():
+    plan = ['Kaynakları hazırla', 'Proje türünü tanı', 'Testleri çalıştır',
+            'Paket oluştur', 'Paketi doğrula']
+    messages = [f'[{i}] {name}' for i, name in enumerate(plan[:3], 1)]
+    stages = stage_summary(messages, 1, plan)
+    assert [s['status'] for s in stages] == ['Tamamlandı', 'Tamamlandı', 'Başarısız', 'Atlandı', 'Atlandı']
+    assert stages[3]['title'] == 'Uygulamayı ve paketi hazırla'
+    assert stages[4]['title'] == 'Paket bütünlüğünü ve kanıtları doğrula'

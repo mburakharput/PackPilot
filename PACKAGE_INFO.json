@@ -1,0 +1,50 @@
+{
+  "commit": null,
+  "git_bundle_sha256": null,
+  "source_hashes_use_git_normalized_line_endings": false,
+  "real_windows_install_upgrade_tested": false,
+  "live_release_published": false,
+  "version": "1.3.2",
+  "snapshot_source": "current workspace snapshot; no verified Git commit claimed",
+  "original_snapshot_tests": {
+    "command": "py -3.14 -m pytest -q",
+    "passed": 1134,
+    "subtests_passed": 8,
+    "failed": 0
+  },
+  "audit_date": "2026-11-05",
+  "audit_report": "docs/PACKAGE_PILOTAGE.md",
+  "input_zip_sha256": "baa09038d89aefa1590371be68becd3380969848f66e1083365fb6a343976aaa",
+  "name": "Package Pilotage",
+  "base_snapshot_version": "1.0.1",
+  "live_candidate_uploaded": false,
+  "brand_logo": "assets/package-pilotage-logo.png",
+  "original_vector_icons": 38,
+  "current_validation": {
+    "status": "56 targeted tests passed for manual layout, cleanup and regressions. Full audit: 1202 passed, 5 failed, 22 skipped before two UI expectation fixes. Three Windows privilege-related checks remain unverified.",
+    "windows_responsive_ui": "not-verified",
+    "windows_setup_build": "not-verified-for-1.3.2",
+    "github_live_acceptance": "not-verified",
+    "source_archive_formats": "ZIP, TAR.GZ and 7z exercised; native RAR input not exercised"
+  },
+  "previous_release_tests": {
+    "command": "python tools/run_audit_tests.py -q",
+    "passed": 1161,
+    "failed": 0,
+    "skipped": 21,
+    "subtests_passed": 8,
+    "evidence": "docs/pilotage-final-tests.xml"
+  },
+  "previous_release_comparison_report": "docs/FINAL_CONVERSATION_COMPARISON.md",
+  "previous_release_ui_tests": {
+    "passed": 34,
+    "failed": 0,
+    "evidence": "docs/audit-ui-final.xml"
+  },
+  "previous_release_visual_tests": {
+    "evidence": "docs/pilotage-final-visual.xml",
+    "passed": 28,
+    "failed": 0
+  },
+  "source_patch_revision": "1.3.2"
+}

@@ -1,0 +1,38 @@
+"""Fail-closed cancellation policy and UI wiring regression tests."""
+from pathlib import Path
+import sys
+from safe_cancel_policy import can_cancel
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = (ROOT / 'main.py').read_text(encoding='utf-8')
+
+
+def test_readonly_checks_may_be_cancelled():
+    for name in ('tool_check.py','runner_status.py','runner_preflight.py',
+                 'runner_workflow_check.py', 'runner_workflow_policy.py'):
+        assert can_cancel([sys.executable, str(ROOT / name)], ROOT)
+
+
+def test_mutating_and_publishing_scripts_cannot_be_cancelled():
+    for name in ('github_sync.py', 'signing_cli.py', 'candidate_signing_cli.py',
+                 'tool_install.py', 'runner_install.py', 'runner_artifact_download.py',
+                 'runner_artifact_auto.py'):
+        assert not can_cancel([sys.executable, str(ROOT / name)], ROOT)
+
+
+def test_unknown_commands_and_shells_cannot_be_cancelled(tmp_path):
+    bogus = tmp_path / 'tool_check.py'
+    bogus.write_text('')
+    assert not can_cancel(['powershell.exe', str(ROOT / 'tool_check.py')], ROOT)
+    assert not can_cancel([sys.executable, str(bogus)], ROOT)
+    assert not can_cancel('python tool_check.py', ROOT)
+    assert not can_cancel([], ROOT)
+
+
+def test_button_requires_policy_and_never_reenables_before_thread_cleanup():
+    assert 'self._current_cancel_allowed = can_cancel(command, ROOT)' in SOURCE
+    assert 'self.cancel_button.clicked.connect(self._cancel_safe_operation)' in SOURCE
+    assert 'self.worker.request_cancel()' in SOURCE
+    assert 'self.cancel_button.setEnabled(False)' in SOURCE
+    assert 'self.thread.finished.connect(self._clear_thread)' in SOURCE
+    assert 'result == 130' in SOURCE

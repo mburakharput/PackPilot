@@ -1,0 +1,129 @@
+"""Original Package Pilotage identity and a coherent vector action icon set."""
+from pathlib import Path
+
+APP_NAME = 'Package Pilotage'
+TAGLINE = 'Koddan pakete, kontrollü yayına.'
+ROOT = Path(__file__).resolve().parent
+LOGO = ROOT / 'assets' / 'package-pilotage-logo.png'
+
+# All paths are original, drawn on a 24-unit grid. No platform emoji glyphs.
+SHAPES = {
+    'package': '<path d="m3 7 9-4 9 4v10l-9 4-9-4Z M3 7l9 4 9-4 M12 11v10 M8 5l9 4v4"/>',
+    'source': '<path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18"/>',
+    'build': '<path d="m4 20 8-8m-4-7 3-3 4 4-3 3m-1 0 9 9-3 3-9-9 M4 4l4 1-3 3Z"/>',
+    'test': '<path d="M9 3h6m-5 0v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3 M8 14h8m-6 3 2 2 3-4"/>',
+    'upload': '<path d="M12 16V3m-5 5 5-5 5 5 M4 15v5h16v-5"/>',
+    'download': '<path d="M12 3v13m-5-5 5 5 5-5 M4 17v4h16v-4"/>',
+    'verify': '<path d="m12 2 8 4v6c0 5-8 10-8 10S4 17 4 12V6Z M8 12l3 3 5-6"/>',
+    'sign': '<path d="m4 20 5-1 11-11-4-4L5 15Z M13 7l4 4 M3 22h18"/>',
+    'key': '<circle cx="8" cy="9" r="5"/><path d="m12 13 8 8m-4-4 3-3m-6 0 3-3"/>',
+    'history': '<path d="M4 8a9 9 0 1 1-1 7 M3 3v6h6 M12 7v6l4 2"/>',
+    'queue': '<path d="M8 5h13M8 12h13M8 19h13"/><circle cx="3" cy="5" r="1"/><circle cx="3" cy="12" r="1"/><circle cx="3" cy="19" r="1"/>',
+    'settings': '<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
+    'folder': '<path d="M3 6h7l2 3h9v11H3Z M3 9h18"/>',
+    'computer': '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 22h8m-4-5v5"/>',
+    'github': '<circle cx="6" cy="4" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="6" cy="20" r="2"/><path d="M6 6v12m0-4c8 0 12-2 12-6"/>',
+    'refresh': '<path d="M20 9a8 8 0 0 0-14-4L3 8m0-6v6h6 M4 15a8 8 0 0 0 14 4l3-3m0 6v-6h-6"/>',
+    'cancel': '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="m9 9 6 6m0-6-6 6"/>',
+    'copy': '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 4V2H2v14h2"/>',
+    'back': '<path d="M21 12H3m7-7-7 7 7 7"/>',
+    'more': '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+    'sun': '<circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/>',
+    'runner': '<path d="M3 3h18v7H3Zm0 11h18v7H3Z M6 6h1m-1 11h1m4-11h7m-7 11h7"/>',
+    'book': '<path d="M12 6c-3-3-6-3-10-2v15c4-1 7-1 10 2 3-3 6-3 10-2V4c-4-1-7-1-10 2Zm0 0v15"/>',
+    'medical': '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z"/>',
+    'video': '<rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 8 6 4-6 4Z M2 8h5M2 16h5m10-8h5m-5 8h5"/>',
+    'music': '<path d="M10 17V4l10-2v13 M10 7l10-2"/><ellipse cx="6" cy="18" rx="4" ry="3"/><ellipse cx="16" cy="16" rx="4" ry="3"/>',
+    'route': '<path d="M6 20V9a6 6 0 0 1 12 0v11 M3 20h6m6 0h6 M12 4v3m0 4v3m0 4v3"/>',
+    'theatre': '<path d="m3 4 8 2v7c0 5-4 7-4 7s-4-3-4-7Z m10 2 8-2v9c0 4-4 7-4 7s-3-2-4-5 M5 9h3m7 0h3M5 13q2 3 4 0m6 1q2-3 4 0"/>',
+    'map': '<path d="m2 5 6-3 8 3 6-3v17l-6 3-8-3-6 3Z M8 2v17m8-14v17"/>',
+    'cap': '<path d="m2 8 10-5 10 5-10 5Z M6 10v7c4 3 8 3 12 0v-7 M22 8v9"/>',
+    'save': '<path d="M3 3h15l3 3v15H3Z M7 3v6h10V3 M7 21v-8h10v8"/>',
+    'delete': '<path d="M3 6h18M9 3h6m-10 3 1 15h12l1-15 M10 10v7m4-7v7"/>',
+    'add': '<circle cx="12" cy="12" r="9"/><path d="M12 7v10m-5-5h10"/>',
+    'search': '<circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/>',
+    'link': '<path d="m9 8 4-4a5 5 0 0 1 7 7l-4 4 M15 16l-4 4a5 5 0 0 1-7-7l4-4m0 7 8-8"/>',
+    'play': '<circle cx="12" cy="12" r="10"/><path d="m10 7 7 5-7 5Z"/>',
+    'tag': '<path d="M3 3h9l10 10-9 9L3 12Z"/><circle cx="8" cy="8" r="1.5"/>',
+    'plan': '<path d="M7 3h14v19H3V7 M3 3l2 2 4-4 M7 10h10m-10 5h10m-10 4h6"/>',
+}
+
+
+def icon(name, color='#5AAAF2', *, badge=False):
+    from PySide6.QtCore import QByteArray, QRectF, Qt
+    from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+    from PySide6.QtSvg import QSvgRenderer
+    body = SHAPES.get(name, SHAPES['package'])
+    weight = '2.35' if badge else '1.8'
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="{color}" stroke-width="{weight}" stroke-linecap="round" stroke-linejoin="round">{body}</g></svg>'
+    pixmap = QPixmap(72, 72)
+    pixmap.fill(Qt.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.Antialiasing)
+    if badge:
+        painter.setPen(QPen(QColor('#d2dae4'), 2))
+        painter.setBrush(QColor('#ffffff'))
+        painter.drawRoundedRect(QRectF(1, 1, 70, 70), 15, 15)
+    bounds = QRectF(12, 12, 48, 48) if badge else QRectF(0, 0, 72, 72)
+    if badge and name == 'github':
+        mark = QPixmap(str(ROOT / 'assets' / 'github-dark.png'))
+        painter.setRenderHint(QPainter.SmoothPixmapTransform)
+        painter.drawPixmap(bounds, mark, QRectF(mark.rect()))
+    else:
+        QSvgRenderer(QByteArray(svg.encode())).render(painter, bounds)
+    painter.end()
+    return QIcon(pixmap)
+
+
+PROJECT_ICONS = {'rundows': 'computer', 'paranoya': 'verify', 'mediasist': 'medical',
+                 'ogretmen-asistani': 'book', 'video-rip-studio': 'video',
+                 'playlist-studio': 'music', 'kanalizasyon': 'route', 'mizansen': 'theatre',
+                 'izrota': 'map', 'e-okul-yardimcisi': 'cap'}
+
+
+def action_name(label):
+    text = label.casefold()
+    if 'bilgisayar' in text or text in {'yerel derleme', 'yerel dosyadan derle', 'yerel kaynak'}:
+        return 'computer'
+    if text in {'otomatik', 'manuel'}:
+        return 'route' if text == 'otomatik' else 'settings'
+    exact = {'ok': 'verify', 'cancel': 'cancel', 'yes': 'verify', 'no': 'cancel', 'apply': 'verify'}
+    if text in exact:
+        return exact[text]
+    rules = [('temizle', 'delete'), ('kaldır', 'delete'), ('sil', 'delete'), ('kaydet', 'save'),
+             ('düzenle', 'sign'), ('ekle', 'add'), ('yeni proje', 'add'), ('vazgeç', 'cancel'),
+             ('ayar', 'settings'), ('gelişmiş', 'settings'), ('etkinlik', 'settings'),
+             ('kopyala', 'copy'), ('iptal', 'cancel'), ('durdur', 'cancel'),
+             ('günlük', 'history'), ('günlüğ', 'history'), ('geçmiş', 'history'), ('önceki', 'history'), ('kuyru', 'queue'),
+             ('anahtar', 'key'), ('parmak', 'key'), ('imza', 'sign'), ('doğrula', 'verify'),
+             ('kontrol', 'verify'), ('kanıt', 'verify'), ('taslak', 'upload'), ('yayın', 'upload'),
+             ('yükle', 'upload'), ('indir', 'download'), ('github', 'github'), ('runner', 'runner'),
+             ('actions', 'runner'), ('bilgisayar', 'computer'), ('klasör', 'folder'), ('konum', 'folder'),
+             ('dosya', 'folder'), ('proje', 'folder'), ('test', 'test'), ('derle', 'build'),
+             ('oluştur', 'package'), ('paket', 'package'), ('kayna', 'source'), ('yenile', 'refresh'),
+             ('güncelle', 'refresh'), ('dön', 'back'), ('geri', 'back'), ('diğer', 'more'),
+             ('seç', 'folder'), ('gözat', 'folder'), ('bağlan', 'link'), ('bul', 'search'),
+             ('başlat', 'play'), ('plan', 'plan'), ('sürüm', 'tag'), ('incele', 'search')]
+    return next((name for word, name in rules if word in text), 'package')
+
+
+def apply(window):
+    from PySide6.QtCore import QSize
+    from PySide6.QtGui import QIcon
+    from PySide6.QtWidgets import QPushButton, QToolButton
+    window.setWindowIcon(QIcon(str(LOGO)))
+    for button in window.findChildren(QPushButton) + window.findChildren(QToolButton):
+        if button is getattr(window, 'theme_toggle', None):
+            name = 'sun'
+        else:
+            name = action_name(button.text() or button.toolTip())
+        button.setIcon(icon(name, '#172437', badge=True))
+        button.setIconSize(QSize(21, 21))
+        text = button.text()
+        for prefix in ('⚙ ', '☷ '):
+            if text.startswith(prefix):
+                button.setText(text[len(prefix):])
+    for key, name in {'Kurulum dosyası oluştur': 'package', 'Yeni sürüm hazırla': 'upload',
+                      'Hazır paketi kontrol et': 'verify', 'Önceki işlemler': 'history'}.items():
+        if key in getattr(window, 'automatic_action_cards', {}):
+            window.automatic_action_cards[key].setIcon(icon(name, '#172437', badge=True))

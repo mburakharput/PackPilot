@@ -1,0 +1,84 @@
+"""Operator-approved GitHub draft and final publication for managed release jobs.
+
+Every command revalidates the job ownership, bytes and signing/test evidence.
+"""
+import argparse
+import json
+from common_job_workspace import validate
+from common_release_job import release_plan, draft, verify_draft, finalize
+from common_release_final import approval_text
+
+
+def execute(args):
+    path, owner = validate(args.job, app=args.app)
+    if args.action == 'link-review':
+        if not args.review_directory:
+            raise ValueError('İnceleme klasörü gerekli')
+        from common_evidence_link import link_review
+        receipt = link_review(path, args.review_directory)
+        print('İnceleme kanıtı işe bağlandı (yayın onayı DEĞİL):', json.dumps(receipt, ensure_ascii=False))
+    elif args.action == 'evidence-next':
+        from common_evidence_next import next_actions
+        print(json.dumps(next_actions(path), ensure_ascii=False, indent=2))
+    elif args.action == 'evidence-status':
+        from common_evidence_status import review_status
+        print(json.dumps(review_status(path), ensure_ascii=False, indent=2))
+    elif args.action == 'inspect':
+        plan = release_plan(path)
+        print('Hedef:', plan['repository'], plan['tag'])
+        print('Kaynak:', plan['source_repository'], plan['source_commit'])
+        for item in plan['files']:
+            print('Dosya:', item['name'], item['sha256'])
+        print('Yayın yapılmadı; yalnızca yerel dosyalar ve iş kaydı kontrol edildi.')
+    elif args.action == 'draft':
+        if not args.approve_draft or not args.trusted_key:
+            raise ValueError('Taslak için açık onay ve güvenilir açık anahtar gereklidir')
+        result = draft(path, (), args.trusted_key, authorized=True, notes=getattr(args, 'notes', None))
+        print('GitHub taslak Release doğrulandı:', json.dumps(result, ensure_ascii=False))
+    elif args.action == 'verify-draft':
+        if not args.trusted_key:
+            raise ValueError('Güvenilir açık anahtar gerekli')
+        result = verify_draft(path, args.trusted_key)
+        print('Taslak uzak bayt doğrulaması:', json.dumps(result, ensure_ascii=False))
+    elif args.action == 'publish':
+        if not all((args.trusted_key, args.test_evidence, args.test_signature, args.trusted_test_key, args.approval)):
+            raise ValueError('Yayın onayı ve bağımsız imzalı Windows kurulum testi gereklidir')
+        from common_job_workspace import state
+        saved = state(path)['steps'].get('draft')
+        if not saved:
+            raise ValueError('Doğrulanmış taslak bulunamadı')
+        expected = approval_text(saved['plan'])
+        if args.approval != expected:
+            raise ValueError('Yayın onayı hedef ve dosya özetleriyle eşleşmiyor')
+        result = finalize(path, args.trusted_key, approval=args.approval,
+                          test_evidence=args.test_evidence, test_signature=args.test_signature,
+                          trusted_test_key=args.trusted_test_key, clean=False)
+        print('GitHub yayını uzak baytlarla doğrulandı:', json.dumps(result, ensure_ascii=False))
+    else:
+        raise ValueError('Bilinmeyen eylem')
+    return 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser()
+    parser.add_argument('action', choices=('inspect', 'link-review', 'evidence-status', 'evidence-next', 'draft', 'verify-draft', 'publish'))
+    parser.add_argument('--job', required=True)
+    parser.add_argument('--app', required=True)
+    parser.add_argument('--review-directory')
+    parser.add_argument('--trusted-key')
+    parser.add_argument('--approve-draft', action='store_true')
+    parser.add_argument('--notes', help='Kullanıcı tarafından gözden geçirilmiş Türkçe sürüm notları')
+    parser.add_argument('--approval')
+    parser.add_argument('--test-evidence')
+    parser.add_argument('--test-signature')
+    parser.add_argument('--trusted-test-key')
+    args = parser.parse_args(argv)
+    try:
+        return execute(args)
+    except (ValueError, OSError, KeyError, RuntimeError) as exc:
+        print('YAYIN DURDURULDU:', str(exc))
+        return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

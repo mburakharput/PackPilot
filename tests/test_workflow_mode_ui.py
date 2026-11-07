@@ -1,0 +1,17 @@
+from pathlib import Path
+
+
+def test_workflow_mode_switch_is_embedded_near_sidebar():
+    source = (Path(__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8")
+    assert "self.mode_switch = QFrame()" in source
+    assert "sidebar_header_layout.addWidget(self.mode_switch)" in source
+    assert "self._set_execution_mode('local')" in source
+    assert "self._set_execution_mode('actions')" in source
+
+
+def test_actions_mode_hides_local_stage_and_local_mode_hides_runner_stage():
+    source = (Path(__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8")
+    assert "def _workflow_stage_labels" in source
+    assert "'GitHub Actions / Runner'" in source
+    assert "'Yerel EXE / Setup derleme ve test'" in source
+    assert "button.setVisible(False)" in source

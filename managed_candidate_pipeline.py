@@ -1,0 +1,53 @@
+"""Prepare a source-pinned, tested Windows candidate in a single managed job.
+
+Never signs or publishes. The managed job retains independent receipts and
+cannot proceed after a failed step.
+"""
+import argparse
+import json
+from pathlib import Path
+
+
+def prepare_candidate(jobs, app, version):
+    from common_job_source import prepare
+    from common_recipe_audit import inspect_job
+    from common_job_test import execute as test
+    from common_job_build import execute as build
+    from common_job_workspace import state, validate
+
+    if not app or not version:
+        raise ValueError('Uygulama ve sürüm gerekli')
+    path = prepare(jobs, app, version)
+    print('JOB_CREATED=' + str(path), flush=True)
+    audit = inspect_job(path)
+    if not audit.get('ready_for_build'):
+        raise ValueError('Derleme tarifi hazır değil; iş korundu: ' + str(path))
+    print('AŞAMA: Kaynak ve tarif denetimi geçti', flush=True)
+    test(path, authorized=True)
+    print('AŞAMA: Test kanıtı oluşturuldu', flush=True)
+    build(path, authorized=True)
+    print('AŞAMA: Derleme ve çıktı doğrulaması tamamlandı', flush=True)
+    validate(path, app=app, version=version)
+    current = state(path)['steps']
+    if not all(k in current for k in ('source', 'test', 'build')):
+        raise ValueError('Beklenen kaynak/test/derleme kanıtları eksik')
+    return {'job': str(path), 'app': app, 'version': version,
+            'artifact': current['build']['artifact'], 'tests': current['test']['tests'],
+            'next': 'Bağımsız açık anahtar kontrolü ve Ed25519 imzalama; otomatik yayın YOK'}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--app', required=True)
+    parser.add_argument('--version', required=True)
+    parser.add_argument('--jobs', type=Path, default=Path(__file__).parent / 'Jobs')
+    parser.add_argument('--authorized', action='store_true')
+    args = parser.parse_args(argv)
+    if not args.authorized:
+        parser.error('Kaynak alma, test ve derleme için açık kullanıcı onayı gerekli')
+    print(json.dumps(prepare_candidate(args.jobs, args.app, args.version), ensure_ascii=False, indent=2), flush=True)
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
