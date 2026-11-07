@@ -122,7 +122,7 @@ def test_changing_project_keeps_automatic_home_visible():
     assert "getattr(self, 'usage_mode', 'manual') == 'automatic'" in method
     assert 'self.stage_stack.setCurrentIndex(self.home_page_index)' in method
     assert 'self.mode_switch.setVisible(not extension and not automatic)' in method
-    assert 'self.mode_summary.setVisible(not extension and not automatic)' in method
+    assert 'self.mode_summary.hide()' in method
 
 
 def test_settings_return_to_automatic_home():
