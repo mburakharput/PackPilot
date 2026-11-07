@@ -45,7 +45,7 @@ jobs:
         run: |
           python -m pytest -q --tb=short --junitxml=test-results.xml
 
-           - name: Test raporu ozeti
+      - name: Test raporu ozeti
         if: always()
         shell: pwsh
         run: |
