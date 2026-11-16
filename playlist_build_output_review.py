@@ -32,7 +32,7 @@ def inspect(output_dir, *, version='4.3.4'):
         result['issues'].append('SHA-256 yan dosyası yok')
     else:
         try:
-            declared = (root / sidecar).read_text(encoding='ascii').strip()
+            declared = (root / sidecar).read_text(encoding='utf-8').strip()
             if declared != f'{digest}  {filename}':
                 result['issues'].append('SHA-256 beyanı paketle eşleşmiyor')
         except (UnicodeError, OSError):

@@ -1,4 +1,5 @@
 """Safe read-only entry/recipe discovery for the common package form."""
+import os
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile, BadZipFile
 
@@ -29,7 +30,11 @@ def discover_candidates(source):
         return _entries_from_paths(archive_names(source), wrapped=True)
     if source.is_file() and source.suffix.lower() == '.zip':
         with ZipFile(source) as z:
-            files = [i.filename for i in z.infolist() if not i.is_dir()]
+            from generic_exe import validate_zip_inventory
+            validate_zip_inventory(z)
+            from project_roots import zip_project_entries
+            _, entries = zip_project_entries(z)
+            files = [str(name) for name in entries]
             if len(files) > 20000:
                 raise ValueError('ZIP çok fazla dosya içeriyor')
         return _entries_from_paths(files, wrapped=True)
@@ -43,15 +48,30 @@ def discover_candidates(source):
                     else source.name)
         return {'python_entries': [relative], 'dotnet_projects': [], 'selection_required': False}
     if source.is_dir():
+        from project_roots import resolve_project_root
+        source = resolve_project_root(source)
         files = []
-        for item in source.rglob('*'):
-            if item.is_symlink() or not item.is_file():
-                continue
-            relative = item.relative_to(source)
-            if len(relative.parts) > 8 or any(part in _EXCLUDE for part in relative.parts):
-                continue
-            files.append(relative.as_posix())
-            if len(files) > 20000:
-                raise ValueError('Kaynak klasörü çok fazla dosya içeriyor')
+        # Path.rglob visits the entire node_modules/.git/venv tree before the
+        # previous filter runs. Prune excluded directories *before* descending.
+        # Large local repositories remain bounded and never follow links.
+        for current, directories, filenames in os.walk(source, topdown=True, followlinks=False):
+            folder = Path(current)
+            depth = len(folder.relative_to(source).parts)
+            if depth >= 8:
+                directories[:] = []
+            else:
+                directories[:] = [name for name in directories
+                                  if name not in _EXCLUDE
+                                  and not (folder / name).is_symlink()]
+            for filename in filenames:
+                item = folder / filename
+                if item.is_symlink() or not item.is_file():
+                    continue
+                relative = item.relative_to(source)
+                if len(relative.parts) > 8:
+                    continue
+                files.append(relative.as_posix())
+                if len(files) > 20000:
+                    raise ValueError('Kaynak klasörü çok fazla dosya içeriyor')
         return _entries_from_paths(files)
     return {'python_entries': [], 'dotnet_projects': [], 'selection_required': False}

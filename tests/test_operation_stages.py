@@ -17,7 +17,8 @@ def test_indeterminate_progress_and_completion():
     source = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
     assert 'self.operation_progress.setRange(0, 100)' in source
     assert 'self.operation_progress.setValue(percent)' in source
-    assert 'completed * 100 // total' in source
+    assert '(completed * 100 // total)' not in source
+    assert 'PACKAGING_PROGRESS=' in source
     assert 'self.operation_progress.setTextVisible(False)' in source
     assert 'self.operation_progress.setVisible(False)' in source
     assert 'Başarısız aşama' in source

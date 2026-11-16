@@ -107,12 +107,21 @@ def test_live_pages_settings_and_busy_controls(tmp_path, monkeypatch):
     import operation_queue_dialog
     monkeypatch.setattr(operation_queue_dialog, 'QUEUE_FILE', tmp_path / 'queue.json')
     monkeypatch.setattr(main, 'connection_status', lambda: {'connected': False, 'message': 'offline'})
+    import release_center_panel
+    monkeypatch.setattr(release_center_panel.ReleaseCenterPanel,
+                        '_refresh_github_repositories', lambda self: None)
     app = QApplication.instance() or QApplication([])
     window = main.MainWindow()
     window._set_usage_mode('manual', persist=False)
-    for index in range(7):
-        window.stage_panels[index][0].click()
-        assert window.stage_stack.currentIndex() == index
+    # Selecting a stage is permitted; moving forward without source approval
+    # must not bypass the current Expert Mode evidence gate.
+    window._navigation_activate_primary('manual')
+    window._navigation_activate_route('expert-source')
+    assert window._navigation_current == ('manual', 'expert-source')
+    current_page = window.stage_stack.currentWidget()
+    window._navigation_activate_route('expert-test')
+    assert window._navigation_current == ('manual', 'expert-source')
+    assert window.stage_stack.currentWidget() is current_page
     window.settings_button.click()
     assert window.stage_stack.currentWidget() is not None
     window.config['usage_mode'] = 'manual'
@@ -122,8 +131,9 @@ def test_live_pages_settings_and_busy_controls(tmp_path, monkeypatch):
     assert window.stage_stack.currentIndex() == window.home_page_index
     window.candidate_sign_button.setEnabled(False)
     window._set_operation_controls(False)
+    navigation = set(window.primary_nav_buttons.values()) | {window.compact_navigation_button, window.settings_button, window.theme_toggle, window.github_status_button, window.tools_check_button}
     for button in window.findChildren(QPushButton):
-        if button not in (window.cancel_button, window.detail_log_toggle, window.log_copy, window.log_clear, window.log_toggle):
+        if button not in navigation and not button.property('navigationOnly') and button.text() != '← Ana Sayfaya dön' and button not in (window.cancel_button, window.pause_button, window.detail_log_toggle, window.log_copy, window.log_clear, window.log_toggle):
             assert not button.isEnabled(), button.text()
     window._set_operation_controls(True)
     assert not window.candidate_sign_button.isEnabled()
@@ -132,6 +142,10 @@ def test_live_pages_settings_and_busy_controls(tmp_path, monkeypatch):
         menu = button.menu()
         if menu is not None:
             assert menu.actions(), button.text()
+        elif button.property('navigationAvailable') is False:
+            assert not button.isEnabled(), button.text()
         else:
             assert button.receivers('2clicked(bool)') or button.receivers('2toggled(bool)'), button.text()
     window.close()
+    window.deleteLater()
+    app.processEvents()

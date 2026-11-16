@@ -19,14 +19,15 @@ from technology_detection import detect_project
 
 EXCLUDED = {'.git', '.env', '.venv', 'venv', '__pycache__', '.pytest_cache',
             'node_modules', 'dist', 'build', 'output', 'release', 'installer-output',
-            '.test-tmp', 'local-state', 'Jobs', 'coverage', 'htmlcov', '.idea', '.vscode', '.tox',
+            '.test-tmp', '.validation', 'local-state', 'Jobs', 'coverage', 'htmlcov', '.idea', '.vscode', '.tox',
             '.mypy_cache', '.ruff_cache', '.next', '.ssh', '.aws', '.azure',
             '.gnupg', '.config', 'secrets', 'private_keys', 'credentials', 'credential', 'auth'}
 EXCLUDED_NAMES = {name.casefold() for name in EXCLUDED}
 SENSITIVE_SUFFIXES = {'.pem', '.key', '.pfx', '.p12', '.sqlite', '.db'}
 SENSITIVE_NAMES = {'.npmrc', '.pypirc', '.netrc', 'credentials.json', 'secrets.json',
-                   'id_rsa', 'id_ed25519', 'id_ecdsa', 'known_hosts'}
-PROJECT_MARKERS = ('pyproject.toml', 'setup.py', 'setup.cfg', 'requirements.txt',
+                   'id_rsa', 'id_ed25519', 'id_ecdsa', 'known_hosts',
+                   'pytest-r88.log', 'pytest-r88.xml', '.coverage'}
+PROJECT_MARKERS = ('packpilot-package.json', 'pilotage-package.json', 'pyproject.toml', 'setup.py', 'setup.cfg', 'requirements.txt',
                    'Pipfile', 'PACKAGE_INFO.json', 'package.json', 'manifest.json', 'release-config.json',
                    'pnpm-workspace.yaml', 'Cargo.toml', 'pom.xml',
                    'build.gradle', 'build.gradle.kts', 'CMakeLists.txt',
@@ -188,7 +189,7 @@ def inspect_project(entry, app):
         relative_entry = entry_path.relative_to(root).as_posix()
     except ValueError as exc:
         raise ValueError('Seçilen giriş dosyası belirlenen proje kökünün dışında') from exc
-    dependencies = _project_dependencies(root, scan_dotnet=app != 'package-pilotage')
+    dependencies = _project_dependencies(root, scan_dotnet=app != 'packpilot')
     test_recipe = None
     test_problem = None
     try:
@@ -263,8 +264,14 @@ def _file_manifest(root, *, heartbeat=None):
             path = current_path / name
             if _is_link_or_junction(path):
                 raise ValueError('Kaynakta sembolik bağlantı veya junction bulundu; güvenlik için işlem durduruldu')
+            relative = path.relative_to(root)
             if _is_excluded(name):
-                continue
+                if (len(relative.parts) != 4 or relative.parts[:2] != ('assets', 'release-trust')
+                        or name != 'publisher-public.pem'):
+                    continue
+                from owned_workspace import _is_ed25519_public_pem
+                if not _is_ed25519_public_pem(path):
+                    raise ValueError('Yayın güven dosyası yalnızca Ed25519 açık anahtarı içermeli')
             if not path.is_file():
                 continue
             before = path.stat()
@@ -312,15 +319,27 @@ def copy_project(source, destination, *, progress=None):
         report()
 
     begin('Kaynak dosyalarının SHA-256 değerleri hesaplanıyor.')
-    before, _ = _file_manifest(source, heartbeat=report if progress else None)
+    before, total_bytes = _file_manifest(source, heartbeat=report if progress else None)
+    copied_bytes = 0
+    copied_files = 0
     if destination.exists():
         raise ValueError('Çalışma klasörü zaten var; mevcut dosyalar korunuyor')
     def ignored(directory, names):
-        return {name for name in names if _is_excluded(name)}
+        relative = Path(directory).relative_to(source)
+        return {name for name in names if _is_excluded(name)
+                and (relative / name).as_posix() not in before}
     try:
         def copy_file(src, dst):
+            nonlocal copied_bytes, copied_files
             report()
-            return shutil.copy2(src, dst)
+            result = shutil.copy2(src, dst)
+            copied_bytes += Path(dst).stat().st_size
+            copied_files += 1
+            if progress:
+                event = dict(phase='source-copy', completed=copied_bytes, total=total_bytes,
+                             unit='bytes', files_completed=copied_files, files_total=len(before))
+                progress('PACKAGING_PROGRESS=' + json.dumps(event))
+            return result
 
         begin(f'{len(before)} kaynak dosyası çalışma klasörüne kopyalanıyor.')
         shutil.copytree(source, destination, ignore=ignored, symlinks=True,

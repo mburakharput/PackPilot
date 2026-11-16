@@ -6,7 +6,8 @@ SOURCE = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='u
 
 def test_stage_action_grid_reflows_to_one_column():
     assert 'def _reflow_action_buttons(self):' in SOURCE
-    assert 'columns = 1 if available < 455 else 2' in SOURCE
+    assert 'columns = max(1, min(max_columns, (available + GAP) // (ACTION_WIDTH + GAP)))' in SOURCE
+    assert 'from action_layout import ACTION_WIDTH, GAP' in SOURCE
     assert 'grid.addWidget(button, index // columns, index % columns)' in SOURCE
     assert 'def resizeEvent(self, event):' in SOURCE
 
@@ -15,7 +16,9 @@ def test_log_can_expand_without_losing_navigation():
     assert 'def _toggle_log_height(self):' in SOURCE
     assert "QKeySequence('Ctrl+L')" in SOURCE
     method = SOURCE.split('    def _toggle_log_height(self):', 1)[1].split('    def ', 1)[0]
-    assert 'self._set_detail_log_visible(not self.log_detail_visible)' in method
+    assert 'toggle_detail_log(self)' in method
+    journal = (Path(__file__).resolve().parents[1] / 'journal_actions.py').read_text(encoding='utf-8')
+    assert 'window._set_detail_log_visible(not window.log_detail_visible)' in journal
     assert 'QDialog(self)' not in method
     assert 'journal_layout.addWidget(self.log)' in SOURCE
     assert 'self.log_copy.clicked.connect(self._copy_log)' in SOURCE

@@ -5,8 +5,8 @@ from release_flow import kind_for
 from catalog import SELF_APP
 
 
-def create(path, app, version, *, before_sha256=None, commit=None):
-    data = receipt(path, app, version, kind=kind_for(app), before_sha256=before_sha256)
+def create(path, app, version, *, before_sha256=None, commit=None, kind=None):
+    data = receipt(path, app, version, kind=kind or kind_for(app), before_sha256=before_sha256)
     result = {**data, 'schema': 1, 'source_repository': None if app == SELF_APP else REPOSITORIES[app]}
     if commit is not None:
         import re
@@ -17,7 +17,12 @@ def create(path, app, version, *, before_sha256=None, commit=None):
 
 
 def verify(path, data):
-    if data.get('schema') != 1 or data.get('source_repository') != REPOSITORIES.get(data.get('app')):
+    if 'source_kind' in data or 'source_sha256' in data:
+        from source_provenance import describe
+        describe(data)
+    app = data.get('app')
+    expected_repository = None if app == SELF_APP else REPOSITORIES.get(app)
+    if data.get('schema') != 1 or data.get('source_repository') != expected_repository:
         raise ValueError('Paket kaynak deposu uyuşmuyor')
     verify_receipt(path, data)
     return data

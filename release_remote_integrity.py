@@ -9,6 +9,7 @@ from common_release import recheck
 
 
 def gh(*args):
+    no_console = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
     # REST /releases/tags is documented for published releases. gh release view
     # also resolves an authenticated draft by its pending tag.
     if len(args) == 2 and args[0] == 'api':
@@ -19,14 +20,14 @@ def gh(*args):
                        'tagName,isDraft,isPrerelease,assets,author,databaseId,url']
             try:
                 raw = subprocess.run(command, check=True, capture_output=True, text=True,
-                                     encoding='utf-8', timeout=120).stdout
+                                     encoding='utf-8', timeout=120, creationflags=no_console).stdout
             except subprocess.CalledProcessError as exc:
                 if 'release not found' not in (exc.stderr or '').casefold():
                     raise
                 # A not-found release must not conceal an inaccessible repo or
                 # authentication/network error before a later remote mutation.
                 subprocess.run(['gh', 'api', f'repos/{repository}'], check=True,
-                               capture_output=True, text=True, encoding='utf-8', timeout=120)
+                               capture_output=True, text=True, encoding='utf-8', timeout=120, creationflags=no_console)
                 raise subprocess.CalledProcessError(exc.returncode, command,
                                                     stderr='HTTP 404 Not Found') from exc
             data = json.loads(raw)
@@ -40,14 +41,24 @@ def gh(*args):
                                'draft': data['isDraft'], 'prerelease': data['isPrerelease'],
                                'assets': data['assets'], 'author': data.get('author'),
                                'html_url': data.get('url')})
-    return subprocess.run(['gh', *args], check=True, capture_output=True, text=True, encoding='utf-8').stdout
+    return subprocess.run(['gh', *args], check=True, capture_output=True, text=True, encoding='utf-8',
+                          creationflags=no_console).stdout
+
+
+class RemoteReleaseStateError(ValueError):
+    def __init__(self, draft):
+        super().__init__('Uzak yayın durumu beklenenle uyuşmuyor')
+        self.draft = draft
 
 
 def verify(data, *, draft, api=gh):
     recheck(data)
     release = json.loads(api('api', f"repos/{data['repository']}/releases/tags/{data['tag']}"))
-    if release.get('tag_name') != data['tag'] or release.get('draft') is not draft or release.get('prerelease'):
+    if (release.get('tag_name') != data['tag'] or type(release.get('draft')) is not bool
+            or release.get('prerelease')):
         raise ValueError('Uzak yayın kimliği veya durumu uyuşmuyor')
+    if release['draft'] is not draft:
+        raise RemoteReleaseStateError(release['draft'])
     assets = release.get('assets', [])
     expected = {f['name']: f for f in data['files']}
     if len(assets) != len(expected) or {a.get('name') for a in assets} != set(expected):

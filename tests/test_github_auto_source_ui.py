@@ -18,7 +18,7 @@ def test_source_field_is_read_only_and_shows_repository():
 
 
 def test_controls_do_not_require_local_source_folder():
-    for name in ('_sync', '_start', '_automate'):
+    for name in ('_sync', '_start', '_check_registered_source'):
         code = method(name)
         assert 'self._source_destination(app)' in code
         assert 'self.source.text()' not in code

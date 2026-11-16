@@ -1,9 +1,17 @@
 """History browser for the shared operation queue."""
+from action_layout import ActionGridLayout
 import json
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QTableWidget,
     QTableWidgetItem, QHeaderView, QPushButton, QLabel, QFileDialog, QMessageBox, QTextEdit)
 from operation_history import OperationHistory
 from operation_verified_evidence import VerifiedEvidence
+
+STATUS_LABELS = {
+    'completed': 'Tamamlandı', 'failed': 'Başarısız',
+    'running': 'Çalışıyor', 'queued': 'Sırada',
+    'cancelled': 'Durduruldu', 'interrupted': 'Yarım kaldı',
+    'skipped': 'Atlandı', 'waiting': 'Bekliyor',
+}
 
 
 class OperationHistoryDialog(QDialog):
@@ -14,15 +22,28 @@ class OperationHistoryDialog(QDialog):
         self.setWindowTitle('İşlem Geçmişi ve Kanıt Merkezi')
         self.resize(920, 580)
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel('SHA-256, doğrulanmış imza ve GitHub yayın kanıtları ayrı kaydedilir. Doğrulama imzalama/yayınlama yapmaz.'))
+        introduction = QLabel('Kayıtlı sonuçları ve doğrulanmış kanıtları inceleyin. Bu ekran imzalama veya yayınlama başlatmaz.')
+        introduction.setObjectName('releaseChooserSubtitle')
+        introduction.setWordWrap(True)
+        layout.addWidget(introduction)
         self.table = QTableWidget(0, 5)
+        self.table.setObjectName('operationHistoryTable')
+        self.table.setAlternatingRowColors(True)
+        self.table.setShowGrid(False)
+        self.table.verticalHeader().setDefaultSectionSize(34)
+        self.table.verticalHeader().setVisible(False)
+        self.table.setWordWrap(False)
+        self.table.setHorizontalScrollMode(QTableWidget.ScrollMode.ScrollPerPixel)
         self.table.setHorizontalHeaderLabels(['Uygulama', 'İşlem', 'Durum', 'Deneme', 'Son güncelleme'])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.itemSelectionChanged.connect(self.show_details)
         layout.addWidget(self.table)
-        buttons = QHBoxLayout()
+        self.view_hint = QLabel('')
+        self.view_hint.setWordWrap(True)
+        layout.addWidget(self.view_hint)
+        buttons = ActionGridLayout()
         refresh = QPushButton('Yenile')
         refresh.clicked.connect(self.refresh)
         buttons.addWidget(refresh)
@@ -36,10 +57,20 @@ class OperationHistoryDialog(QDialog):
         remote.clicked.connect(self.verify_publication)
         buttons.addWidget(remote)
         layout.addLayout(buttons)
+        self.evidence_buttons = (record, sign, remote)
         self.details = QTextEdit()
         self.details.setReadOnly(True)
         layout.addWidget(self.details)
         self.refresh()
+
+    def set_view(self, mode):
+        evidence = mode == 'evidence'
+        self.view_hint.setText(
+            'Seçili işin dosya, imza ve uzak yayın kanıtlarını ayrı ayrı inceleyin.' if evidence else
+            'Geçmiş işlemler ve sonuçları. Kayıtlı başarı, yeni kaynak için test kanıtı değildir.')
+        for button in self.evidence_buttons:
+            button.setVisible(evidence)
+        self.details.setMinimumHeight(160 if evidence else 90)
 
     def refresh(self):
         selected = self.selected_job()
@@ -47,7 +78,7 @@ class OperationHistoryDialog(QDialog):
         self._jobs = self.history.jobs(self.app_id)
         self.table.setRowCount(len(self._jobs))
         for i, job in enumerate(self._jobs):
-            for col, value in enumerate((job['app'], job['operation'], job['status'],
+            for col, value in enumerate((job['app'], job['operation'], STATUS_LABELS.get(job['status'], job['status']),
                                          job['attempt'], job.get('updated_at', ''))):
                 self.table.setItem(i, col, QTableWidgetItem(str(value)))
             if job['id'] == selected_id:
@@ -65,7 +96,7 @@ class OperationHistoryDialog(QDialog):
             self.details.setPlainText('Geçmiş kaydını seçin.')
             return
         lines = [f"İş: {job['id']}", f"Uygulama: {job['app']}",
-                 f"İşlem: {job['operation']}", f"Durum: {job['status']}",
+                 f"İşlem: {job['operation']}", f"Durum: {STATUS_LABELS.get(job['status'], job['status'])}",
                  f"İlerleme: {job.get('progress', 0)}% · {job.get('detail', '')}",
                  f"Aşamalar: {', '.join(job.get('completed', []))}",
                  f"Hata: {job.get('error') or 'Yok'}", '', 'Dosya kanıtları:']

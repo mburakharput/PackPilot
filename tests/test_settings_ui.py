@@ -10,7 +10,7 @@ def test_settings_persist_non_sensitive_preferences():
     assert "def _open_settings(self):" in SOURCE
     assert "self.config['theme']" in SOURCE
     assert "self.config['default_execution_mode']" in SOURCE
-    assert "self.config['log_height']" in SOURCE
+    assert "self.config['journal_start_visible']" in SOURCE
     assert 'self._save_config()' in SOURCE
 
 def test_projects_button_not_full_width():

@@ -8,6 +8,8 @@ from release_remote_integrity import verify
 
 def release_plan(path, additional=()):
     path, owner = validate(path)
+    if owner['app'] == 'generic-project':
+        raise ValueError('Genel proje adayında doğrulanmış uygulama/updater eşleştirmesi gerekli; yayın kapalı')
     build = state(path)['steps'].get('build')
     if not build:
         raise ValueError('Doğrulanmış derleme gerekli')
@@ -48,12 +50,17 @@ def verify_draft(path, trusted_public_key, *, api=None):
     return verify(saved['plan'], draft=True, **options)
 
 
-def finalize(path, trusted_public_key, *, approval, test_evidence, test_signature, trusted_test_key, clean=False, api=None):
+def finalize(path, trusted_public_key, *, approval, first_release=False, test_evidence=None,
+             test_signature=None, trusted_test_key=None, windows_test_override=None, clean=False, api=None):
     path, owner = validate(path)
     saved = state(path)['steps'].get('draft')
     if not saved:
         raise ValueError('Doğrulanmış taslak gerekli')
     options = {'api': api} if api else {}
+    if first_release:
+        options['first_release'] = True
+    if windows_test_override:
+        options['windows_test_override'] = windows_test_override
     result = publish(saved['plan'], trusted_public_key, approval=approval, test_evidence=test_evidence,
                      test_signature=test_signature, trusted_test_key=trusted_test_key, **options)
     record(path, 'publish', result)

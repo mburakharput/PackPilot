@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "applications": {
+    "ogretmen-asistani": {
+      "app_id": "tr.ogretmenasistani.desktop",
+      "repository": "mburakharput/Software-Releases",
+      "trusted_fingerprint": "5736545196e89d920cc15bc93de817ead3595cd5e6b200edd23acb33106bbb98",
+      "manifest_app": "OgretmenAsistani",
+      "release_tag": "OgretmenAsistani-v{version}",
+      "manifest_name_pattern": "OgretmenAsistani-{version}-manifest.json"
+    }
+  }
+}

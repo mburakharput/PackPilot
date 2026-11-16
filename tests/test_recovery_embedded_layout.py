@@ -11,11 +11,14 @@ def test_recovery_is_embedded_not_dialog():
     assert 'self._select_stage(7)' in main
 
 
-def test_actions_use_grouped_two_column_layout():
+def test_managed_actions_are_embedded_in_expert_stages_not_legacy_tabs():
     panel = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
-    assert "grid.addWidget(button, i // 2, i % 2)" in panel
-    assert "tabs.addTab(actions_tab, 'İşlem adımları')" in panel
-    assert 'QGroupBox(group_title)' in panel
+    main = (ROOT / 'main.py').read_text(encoding='utf-8')
+    assert "tabs.addTab(actions_tab, 'İşlem adımları')" not in panel
+    assert "tabs.addTab(scrollable_content(job_tab), 'İş klasörü')" not in panel
+    assert 'self.expert_action_pages[route] = page' in main
+    assert 'grid.addWidget(button, index // 2, index % 2)' in main
+    assert 'self._responsive_grids.append((grid, action_buttons))' in main
 
 
 def test_management_page_remains_visible_for_extensions():

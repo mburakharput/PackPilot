@@ -14,9 +14,11 @@ def method_source(name):
 
 
 def test_actions_commands_live_in_actions_stage_not_local_build_stage():
-    assert "runner_buttons + github_buttons[:3]" in SOURCE
-    assert "'4  ·  Derleme ve test paketleme'" in SOURCE
-    assert '[self.automate], extra=build_form' in SOURCE
+    catalog = (ROOT / 'expert_action_catalog.py').read_text(encoding='utf-8')
+    assert "('GitHub Actions ile Çalış', ('callback', 'github-actions'))" in catalog
+    assert "('Yerel Derlemeye Geç', ('callback', 'local-build-mode'))" in catalog
+    stages = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+    assert "'expert-build', 'Derleme Merkezi'" in stages
 
 
 def test_main_content_filters_remote_and_local_controls():
@@ -27,11 +29,12 @@ def test_main_content_filters_remote_and_local_controls():
                  'live_preflight_button', 'job_plan_button', 'monitor_button',
                  'local_package_review'):
         assert name in method
-    assert "('Hazır imzalı paketi doğrula', 'import-package')" in (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
+    assert "('Hazır İmzalı Paketi İçe Aktar', 'import-package')" in (ROOT / 'expert_action_catalog.py').read_text(encoding='utf-8')
     assert 'self.local_extension_verify.setVisible(extension)' in method
 
 
-def test_local_review_opens_embedded_job_actions_not_a_new_window():
-    assert 'self.recovery_panel.tabs.setCurrentIndex(2)' in SOURCE
-    assert 'self._open_recovery()' in method_source('_open_local_package_review')
-    assert 'self.tabs = tabs' in (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
+def test_local_review_uses_modern_package_stage_without_legacy_tabs():
+    assert 'self._inspect_release_job()' in method_source('_open_local_package_review')
+    stages = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+    assert "section['advanced'].addWidget(review)" in stages
+    assert "'expert-package'" in (ROOT / 'expert_action_catalog.py').read_text(encoding='utf-8')

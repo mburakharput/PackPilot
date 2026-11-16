@@ -16,18 +16,18 @@ def test_application_choice_begins_with_placeholder():
 
 def test_automatic_cards_require_application_except_history():
     home = _method('_refresh_automatic_home')
-    assert "allowed = bool(app) and app != SELF_APP and (self.source_mode == 'github' or app in VERIFIED_BUILD)" in home
+    assert "allowed = (bool(app) and (self.source_mode == 'github' or app in VERIFIED_BUILD)) or local_ready" in home
     assert 'build_card.setEnabled(True)' in home
-    assert "review_card.setEnabled(bool(app) and app != SELF_APP)" in home
+    assert "review_card.setEnabled(bool(app))" in home
     assert "'Önceki işlemler'" not in home  # History can be browsed without a selection.
 
 
 def test_execution_paths_reject_unselected_application():
-    for name in ('_automatic_import_package', '_suggest_version', '_start', '_automate'):
+    for name in ('_automatic_import_package', '_suggest_version', '_start', '_check_registered_source'):
         assert 'if not self._require_application():' in _method(name)
     launch = _method('_launch')
     assert "Path(command[1]) == ROOT / 'generic_exe.py'" in launch
-    assert 'if not (generic or tool_diagnostics) and not self._require_application():' in launch
+    assert 'if not (generic or tool_diagnostics or release_app) and not self._require_application():' in launch
 
 
 def test_both_modes_keep_sidebar_and_navigation_visible():

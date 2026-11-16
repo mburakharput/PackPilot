@@ -13,17 +13,17 @@ def test_github_connect_button_has_theme_sensitive_embedded_icon():
         assert icon.read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
 
 
-def test_actions_mode_hides_embedded_local_job_operations():
+def test_actions_mode_uses_same_job_validation_and_expert_controls():
     source = (ROOT / 'main.py').read_text(encoding='utf-8')
     panel = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
     assert "self.recovery_panel.apply_execution_mode(mode)" in source
-    assert "self.recovery_panel.apply_execution_mode('local' if extension else self.execution_mode)" in source
-    assert 'self.tabs.setTabVisible(index, local)' in panel
-    assert 'self.tabs.setCurrentIndex(0)' in panel
+    assert 'self.recovery_panel.run(key)' in source
+    assert 'def run(self, action):' in panel
 
 
 def test_shared_project_management_survives_mode_change():
     panel = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
-    assert "tabs.addTab(project_tab, 'Projeler')" in panel
-    assert "tabs.addTab(job_tab, 'İş klasörü')" in panel
-    assert 'self.actions_tab = actions_tab' in panel
+    assert "tabs.addTab(self.project_scroll, 'Projeler')" in panel
+    assert "self.job = QLineEdit(self)" in panel
+    assert "self.job.textChanged.connect(self.refresh_job_status)" in panel
+    assert 'self.actions_tab' not in panel

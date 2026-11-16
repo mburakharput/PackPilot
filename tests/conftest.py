@@ -6,7 +6,9 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def windows_symlink_capability(request, tmp_path):
-    if os.name != 'nt' or 'symlink' not in request.node.name:
+    needs_link = ('symlink' in request.node.name or request.node.name in {
+        'test_empty_output_and_links_are_rejected', 'test_python_link_is_rejected'})
+    if os.name != 'nt' or not needs_link:
         return
     target = tmp_path / '.symlink-capability-target'
     link = tmp_path / '.symlink-capability-link'

@@ -9,7 +9,8 @@ def test_source_advanced_profile_controls_are_grouped():
     assert "setObjectName('sourceAdvancedPanel')" in SOURCE
     assert 'source_advanced_form.addLayout(publisher_row)' in SOURCE
     assert 'source_advanced_form.addWidget(self.publisher_owner_button)' in SOURCE
-    assert 'source_form.addWidget(self.version)' in SOURCE
+    assert 'version_actions.addWidget(self.version, 1)' in SOURCE
+    assert 'version_actions.addWidget(self.suggest_version_button)' in SOURCE
     assert 'source_form.addLayout(source_row)' in SOURCE
 
 

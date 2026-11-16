@@ -46,4 +46,4 @@ class ReleaseStatusPanelDialog(QDialog):
             + '\nTamamlanan işlem sayısı: ' + str(item['completed_jobs'])
             + '\n\nEksik / ayrıca kontrol edilecek:\n- ' + '\n- '.join(item['missing'])
             + '\n\nÖnerilen sonraki adım: ' + item['next_step']
-            + '\n\nYayına hazır kararı: VERİLMEDİ. Bağımsız test, imza ve yayın onayı ayrıca gereklidir.')
+            + '\n\nBu ekran yayın onayı vermez. Son yayında paket ve önceki sürümün imzası doğrulanır.')

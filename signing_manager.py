@@ -72,7 +72,10 @@ def _config(path: Path) -> dict:
 
 
 def key_status(config_path: str | Path, app: str) -> dict | None:
-    record = _config(Path(config_path))['keys'].get(app)
+    keys = _config(Path(config_path)).get('keys', {})
+    record = keys.get(app)
+    if app == 'packpilot' and record is None:
+        record = keys.get('package-pilotage')
     if record is None:
         return None
     if not isinstance(record, dict) or not re.fullmatch(r'[0-9a-f]{64}', str(record.get('fingerprint', ''))):
@@ -135,7 +138,7 @@ def sign_artifact(config_path: str | Path, app: str, artifact: str | Path) -> di
     pub = public_pem(key)
     key.public_key().verify(signature, payload)
     _atomic_write(signature_path, signature)
-    _atomic_write(sha_path, (digest.hexdigest() + '  ' + artifact.name + '\n').encode('ascii'))
+    _atomic_write(sha_path, (digest.hexdigest() + '  ' + artifact.name + '\n').encode('utf-8'))
     return {'signature': str(signature_path), 'sha256_file': str(sha_path), 'sha256': digest.hexdigest(), 'fingerprint': record['fingerprint'], 'status': 'LOCAL_SIGNED_NOT_PUBLISHED'}
 
 

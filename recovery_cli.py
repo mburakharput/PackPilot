@@ -17,6 +17,7 @@ def main(argv=None):
     p.add_argument('--trusted-key', type=Path)
     p.add_argument('--additional', type=Path, action='append', default=[])
     p.add_argument('--approval', default='')
+    p.add_argument('--first-release', action='store_true')
     p.add_argument('--test-evidence', type=Path)
     p.add_argument('--test-signature', type=Path)
     p.add_argument('--trusted-test-key', type=Path)
@@ -25,6 +26,7 @@ def main(argv=None):
     p.add_argument('--artifact', type=Path)
     p.add_argument('--receipt', type=Path)
     p.add_argument('--expected-version')
+    p.add_argument('--trust-profile', type=Path, help='Bağımsız doğrulanmış uygulama güncelleme güven profili (salt okunur)')
     args = p.parse_args(argv)
     if args.action not in ('source', 'import-package') and not args.job:
         p.error('İş klasörü gerekli')
@@ -55,6 +57,15 @@ def _run(args, p):
         elif args.action == 'import-package':
             if not args.artifact or not args.app:
                 p.error('Paket ve uygulama gerekli')
+            if args.trust_profile is not None:
+                from universal_existing_package_review import inspect_existing
+                from recovery_storage import read
+                profile = read(args.trust_profile)
+                config = args.signing_config or Path.home() / '.paketleme-merkezi-signing.json'
+                result = inspect_existing(args.app, args.artifact, config,
+                                          trust_profile=profile, expected_version=args.expected_version)
+                print(json.dumps(result, ensure_ascii=False, indent=2))
+                return 0
             trusted_key = args.trusted_key
             temporary_key = None
             if not trusted_key:
@@ -174,7 +185,8 @@ def _run(args, p):
         else:
             from common_release_job import finalize
             result = finalize(args.job, args.trusted_key, approval=args.approval, test_evidence=args.test_evidence,
-                              test_signature=args.test_signature, trusted_test_key=args.trusted_test_key, clean=args.clean)
+                              test_signature=args.test_signature, trusted_test_key=args.trusted_test_key, clean=args.clean,
+                              **({'first_release': True} if args.first_release else {}))
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
 

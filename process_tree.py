@@ -86,9 +86,10 @@ class _WindowsTestJob:
             self.handle = None
 
 
-def run_owned_command(command, *, timeout, check=False, capture_output=False, **options):
+def run_owned_command(command, *, timeout, check=False, capture_output=False, cancelled=None, **options):
     """On a test deadline, stop its owned process group before its parent exits."""
     import warnings
+    import time
 
     if capture_output:
         if 'stdout' in options or 'stderr' in options:
@@ -104,8 +105,25 @@ def run_owned_command(command, *, timeout, check=False, capture_output=False, **
     drained = False
     try:
         try:
-            stdout, stderr = process.communicate(timeout=timeout)
-            drained = True
+            started = time.monotonic()
+            while True:
+                if cancelled is not None and cancelled():
+                    if job is not None:
+                        job.terminate()
+                    else:
+                        force_stop_owned_tree(process)
+                    process.wait(timeout=10)
+                    raise InterruptedError('İptal edilen paketleme alt süreçleri kapatıldı.')
+                remaining = timeout - (time.monotonic() - started)
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired(command, timeout)
+                try:
+                    stdout, stderr = process.communicate(timeout=min(0.25, remaining) if cancelled else remaining)
+                    drained = True
+                    break
+                except subprocess.TimeoutExpired:
+                    if cancelled is None or time.monotonic() - started >= timeout:
+                        raise
         except subprocess.TimeoutExpired as deadline:
             try:
                 if job is not None:
@@ -123,7 +141,7 @@ def run_owned_command(command, *, timeout, check=False, capture_output=False, **
             except subprocess.TimeoutExpired:
                 warnings.warn('Test alt süreçleri çıktı kanalını açık tutuyor; çalışma klasörü korunabilir.',
                               RuntimeWarning)
-            raise deadline
+            raise subprocess.TimeoutExpired(command, timeout, deadline.output, deadline.stderr) from deadline
         result = subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
         if check:
             result.check_returncode()
@@ -139,3 +157,81 @@ def run_owned_command(command, *, timeout, check=False, capture_output=False, **
             for stream in (process.stdin, process.stdout, process.stderr):
                 if stream is not None:
                     stream.close()
+
+
+def run_owned_command_streaming(command, *, timeout, on_line, check=True, cancelled=None, **options):
+    """Forward child logs live and keep the same owned-process cancellation policy.
+
+    A reader thread is necessary: waiting for an entire compiler command before
+    reading its PIPE prevents verified intermediate milestones from reaching UI.
+    """
+    import threading
+    import time
+    import warnings
+
+    if 'stdout' in options or 'stderr' in options or 'text' in options:
+        raise ValueError('Streaming owns stdout/stderr/text options')
+    process = subprocess.Popen(command, **popen_group_options(), stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True, errors='replace',
+                               bufsize=1, **options)
+    job = None
+    if os.name == 'nt' and hasattr(process, '_handle'):
+        try:
+            job = _WindowsTestJob(process)
+        except OSError as exc:
+            warnings.warn(f'Windows süreç grubu oluşturulamadı: {exc}', RuntimeWarning)
+    def reader():
+        for line in process.stdout:
+            print(line, end='' if line.endswith('\n') else '\n', flush=True)
+            try:
+                on_line(line.rstrip('\r\n'))
+            except Exception as exc:
+                # Telemetry must never turn a successful build into a failure.
+                warnings.warn(f'Derleme ilerleme kaydı işlenemedi: {exc}', RuntimeWarning)
+
+    thread = threading.Thread(target=reader, name='pilotage-build-log', daemon=True)
+    thread.start()
+    try:
+        started = time.monotonic()
+        while process.poll() is None:
+            if cancelled is not None and cancelled():
+                if job is not None:
+                    job.terminate()
+                else:
+                    force_stop_owned_tree(process)
+                process.wait(timeout=10)
+                raise InterruptedError('İptal edilen paketleme alt süreçleri kapatıldı.')
+            remaining = timeout - (time.monotonic() - started)
+            if remaining <= 0:
+                raise subprocess.TimeoutExpired(command, timeout)
+            try:
+                process.wait(timeout=min(.25, remaining))
+            except subprocess.TimeoutExpired:
+                pass
+        thread.join(timeout=10)
+        if thread.is_alive():
+            warnings.warn('Alt sürecin çıktı kanalı açık kaldı.', RuntimeWarning)
+        result = subprocess.CompletedProcess(command, process.returncode)
+        if check:
+            result.check_returncode()
+        return result
+    except subprocess.TimeoutExpired:
+        try:
+            if job is not None:
+                job.terminate()
+            else:
+                force_stop_owned_tree(process)
+        finally:
+            if process.poll() is None:
+                process.kill()
+            process.wait(timeout=10)
+        raise
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait(timeout=10)
+        if job is not None:
+            job.close()
+        thread.join(timeout=1)
+        if not thread.is_alive():
+            process.stdout.close()

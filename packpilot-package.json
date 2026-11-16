@@ -1,0 +1,9 @@
+{
+  "owner": "mburakharput",
+  "url": "https://github.com/mburakharput/PackPilot",
+  "app_id": "gh-mburakharput-packpilot",
+  "description": "PackPilot - application packaging and verification",
+  "preserve_files": [],
+  "install_scope": "current-user",
+  "name": "PackPilot"
+}

@@ -20,5 +20,7 @@ def test_main_detects_check_only_workflow():
 
 def test_windows_test_page_gives_more_space_to_table():
     source = (Path(__file__).resolve().parents[1] / 'windows_test_center_dialog.py').read_text(encoding='utf-8')
-    assert 'file_grid.addLayout(line, field_index // 2, field_index % 2)' in source
+    assert 'file_grid.addLayout(line, 0, field_index)' in source
+    assert 'extra_grid.addLayout(line, (field_index - 2) // 2, (field_index - 2) % 2)' in source
+    assert 'self.extra_files.hide()' in source
     assert 'layout.addWidget(self.table, 3)' in source

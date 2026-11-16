@@ -3,9 +3,9 @@ import json
 import re
 import sys
 from pathlib import Path
-from PySide6.QtCore import QThread, Signal, Qt
-from PySide6.QtWidgets import (QVBoxLayout, QHBoxLayout, QGridLayout, QGroupBox, QPushButton,
-    QLabel, QLineEdit, QFileDialog, QInputDialog, QMessageBox, QListWidget, QListWidgetItem, QScrollArea, QWidget, QTabWidget, QSizePolicy, QDialog, QDialogButtonBox, QAbstractItemView)
+from PySide6.QtCore import QThread, Signal, Qt, QEvent, QTimer, QSize
+from PySide6.QtWidgets import (QVBoxLayout, QHBoxLayout, QGridLayout, QGroupBox, QPushButton, QMenu,
+    QLabel, QLineEdit, QFileDialog, QInputDialog, QMessageBox, QListWidget, QListWidgetItem, QScrollArea, QWidget, QTabWidget, QSizePolicy, QDialog, QDialogButtonBox, QAbstractItemView, QLayout, QStyledItemDelegate, QStyle, QStyleOptionViewItem)
 from project_registry import load, save_project, remove_project
 from app_badges import make_app_icon
 from github_logo_cache import github_logo
@@ -38,6 +38,18 @@ class GithubRepositoryWorker(QThread):
             self.completed.emit([], str(exc))
 
 
+class _ApplicationListDelegate(QStyledItemDelegate):
+    """Item painting is entirely owned by the embedded row widget.
+
+    Avoid native Windows focus/selection corners leaking around the widget.
+    """
+
+    def paint(self, painter, option, index):
+        # An embedded widget paints the full row, including its selection.
+        # Painting a native item under it causes the white corner artifacts.
+        return
+
+
 class RecoveryPanel(QWidget):
     def __init__(self, parent):
         super().__init__(parent)
@@ -48,117 +60,194 @@ class RecoveryPanel(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(4, 4, 4, 4)
         outer.setSpacing(10)
-        summary = QLabel('Projeler, yerel iş ve yayın kontrolleri aynı çalışma alanından yönetilir.')
+        summary = QLabel('Uygulama kayıtlarını buradan yönetin. Paket ve kaynak gönderimi Yayın Merkezi’ndedir.')
         summary.setWordWrap(True)
         outer.addWidget(summary)
         tabs = QTabWidget(self)
         self.tabs = tabs
         tabs.setObjectName('recoveryTabs')
+        tabs.tabBar().hide()
         outer.addWidget(tabs, 1)
 
         project_tab = QWidget()
         project_layout = QVBoxLayout(project_tab)
-        project_layout.addWidget(QLabel('Projelerim · Henüz eklenmeyen projeler otomatik listelenmez.'))
+        project_layout.setContentsMargins(14, 12, 14, 14)
+        project_layout.setSpacing(10)
+        back_row = QHBoxLayout()
+        back_row.addStretch(1)
+        self.projects_back_button = QPushButton('Uygulama ve depo yönetimine dön')
+        self.projects_back_button.setObjectName('releaseReturnButton')
+        from visual_identity import icon as navigation_icon
+        dark = getattr(getattr(self.host, 'theme', None), 'currentIndex', lambda: 0)() == 0
+        self.projects_back_button.setIcon(navigation_icon('back', '#cbd5e1' if dark else '#334155'))
+        self.projects_back_button.setMinimumHeight(40)
+        self.projects_back_button.clicked.connect(self._return_to_release_management)
+        back_row.addWidget(self.projects_back_button)
+        project_layout.addLayout(back_row)
+        title = QLabel('Uygulamalarım')
+        title.setObjectName('releaseChooserHeading')
+        project_layout.addWidget(title)
+        description = QLabel('Kayıtlı uygulamaları ve depo bağlantılarını yönetin.')
+        description.setObjectName('releaseChooserSubtitle')
+        description.setWordWrap(True)
+        project_layout.addWidget(description)
+        search_line = QHBoxLayout()
+        search_line.setSpacing(8)
         self.project_filter = QLineEdit()
-        self.project_filter.setPlaceholderText('Projelerimde ara...')
+        self.project_filter.setPlaceholderText('Uygulamalarda ara...')
+        self.project_filter.setFixedHeight(44)
         self.project_filter.textChanged.connect(self._filter_projects)
-        project_layout.addWidget(self.project_filter)
+        search_line.addWidget(self.project_filter, 1)
+        add_button = QPushButton('Uygulama ekle')
+        add_button.setObjectName('primaryButton')
+        add_button.setMinimumHeight(44)
+        add_button.setMinimumWidth(148)
+        add_menu = QMenu(add_button)
+        for label, handler in (('GitHub hesabımdan', self.add_from_github),
+                               ('Yerel klasör veya ZIP', self.add_local),
+                               ('Depo adresiyle', self.add),
+                               ('Kayıtlı kaynaklardan', self.add_known_source)):
+            add_menu.addAction(label, handler)
+        add_button.setMenu(add_menu)
+        search_line.addWidget(add_button)
+        project_layout.addLayout(search_line)
+        self.project_count = QLabel('Kayıtlı uygulamalar · Listeden bir uygulama seçerek ayrıntıları ve depo işlemlerini yönetin.')
+        self.project_count.setObjectName('subtitle')
+        project_layout.addWidget(self.project_count)
+        # Real column headings, not a concatenated 'name · kind · repo' line.
+        # The row widgets below use exactly these relative widths.
+        self.project_columns_header = QWidget()
+        self.project_columns_header.setObjectName('registeredApplicationsHeader')
+        columns_header_layout = QHBoxLayout(self.project_columns_header)
+        columns_header_layout.setContentsMargins(14, 0, 14, 0)
+        columns_header_layout.setSpacing(12)
+        for caption, stretch in (('Uygulama Adı', 4), ('Türü', 2), ('Yayın Deposu', 5)):
+            header = QLabel(caption)
+            header.setObjectName('registeredApplicationsColumnLabel')
+            header.setMinimumWidth(0)
+            header.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+            columns_header_layout.addWidget(header, stretch)
+        project_layout.addWidget(self.project_columns_header)
         self.projects = QListWidget()
-        self.projects.setMinimumHeight(150)
-        project_layout.addWidget(self.projects, 1)
+        self.projects.setObjectName('registeredApplicationsList')
+        self.projects.setItemDelegate(_ApplicationListDelegate(self.projects))
+        self.projects.setAlternatingRowColors(False)
+        self.projects.setTextElideMode(Qt.ElideRight)
+        self.projects.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.projects.setSpacing(5)
+        self.projects.setUniformItemSizes(True)
+        self.projects.setMinimumHeight(160)
+        self.projects.setMaximumHeight(370)
+        self.projects.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        project_layout.addWidget(self.projects)
+        self.selected_project_hint = QLabel('İşlem yapmak için bir uygulama seçin.')
+        self.selected_project_hint.setObjectName('releaseSelectionSummary')
+        self.selected_project_hint.setWordWrap(True)
+        project_layout.addWidget(self.selected_project_hint)
         project_actions = QGridLayout()
+        self.project_actions = project_actions
         project_actions.setSpacing(8)
-        for i, (title, handler) in enumerate([('GitHub hesabımdan ekle', self.add_from_github), ('Yerel proje ekle', self.add_local), ('Depo adresiyle ekle', self.add), ('Hazır kaynak ekle', self.add_known_source), ('Düzenle', self.edit),
-                ('Kaldır', self.remove), ('Paket hazırla', self.package_selected), ('Derleme tarifi', self.recipe)]):
-            button = QPushButton(title)
-            button.setMinimumHeight(38)
-            button.clicked.connect(handler)
-            project_actions.addWidget(button, i // 3, i % 3)
+        edit_button = QPushButton('Düzenle')
+        edit_button.setMinimumHeight(44)
+        edit_button.clicked.connect(self.edit)
+        self.repository_button = QPushButton('Depo bağlantısı')
+        self.repository_button.setMinimumHeight(44)
+        self.repository_button.setToolTip('Yayın Merkezi’ndeki uygulama ve depo eşleştirmelerini yönetir.')
+        self.repository_button.clicked.connect(self.open_repository_settings)
+        self.remove_project_button = QPushButton('Listeden kaldır')
+        self.remove_project_button.setToolTip('Yalnız proje kaydı kaldırılır; kaynak dosyaları ve çıktılar korunur.')
+        self.remove_project_button.setMinimumHeight(44)
+        self.remove_project_button.clicked.connect(self.remove)
+        for button in (edit_button, self.repository_button, self.remove_project_button):
+            button.setMinimumWidth(0)
+            button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.project_action_buttons = [edit_button, self.repository_button, self.remove_project_button]
+        for index, button in enumerate(self.project_action_buttons):
+            project_actions.addWidget(button, 0, index)
         project_layout.addLayout(project_actions)
         project_layout.addStretch(1)
-        tabs.addTab(project_tab, 'Projeler')
+        self.projects.currentItemChanged.connect(self._project_selection_changed)
+        self._project_selection_changed(None, None)
+        from adaptive_content import scrollable_content
+        self.project_scroll = scrollable_content(project_tab)
+        self.project_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        project_tab.setMinimumWidth(0)
+        project_tab.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        project_layout.setSizeConstraint(QLayout.SetDefaultConstraint)
+        self.project_scroll.viewport().installEventFilter(self)
+        tabs.addTab(self.project_scroll, 'Projeler')
 
-        job_tab = QWidget()
-        job_layout = QVBoxLayout(job_tab)
-        job_layout.addWidget(QLabel('Seçilen uygulamanın yönetilen iş klasörü'))
-        self.job = QLineEdit()
+        # Job identity is owned by the Source stage in Expert Mode.  Keep the
+        # validated model and callbacks, not a second legacy job/actions page.
+        self.job = QLineEdit(self)
+        self.job.hide()  # The Expert Source stage owns the visible job selector.
         self.job.setPlaceholderText('İş klasörü seçin veya otomatik bulun')
-        job_layout.addWidget(self.job)
-        self.job_status = QLabel('İş seçilmedi')
+        self.job_status = QLabel('İş seçilmedi', self)
+        self.job_status.hide()  # Do not float over the Uygulamalarım header.
         self.job_status.setWordWrap(True)
-        job_layout.addWidget(self.job_status)
         self.job.textChanged.connect(self.refresh_job_status)
-        job_actions = QHBoxLayout()
-        for title, handler in [('Mevcut işi seç', self.choose), ('Uygulama / sürüm işini bul', self.discover_job)]:
-            button = QPushButton(title)
-            button.setMinimumHeight(38)
-            button.clicked.connect(handler)
-            job_actions.addWidget(button)
-        job_layout.addLayout(job_actions)
-        job_layout.addWidget(QLabel('İşlem aşamalarını aşağıdaki sekmeden başlatabilirsiniz.'))
-        job_layout.addStretch(1)
-        tabs.addTab(job_tab, 'İş klasörü')
-
-        actions_tab = QWidget()
-        actions_outer = QVBoxLayout(actions_tab)
-        actions_scroll = QScrollArea()
-        actions_scroll.setWidgetResizable(True)
-        actions_scroll.setFrameShape(QScrollArea.NoFrame)
-        actions_content = QWidget()
-        actions_layout = QVBoxLayout(actions_content)
-        actions_layout.setSpacing(12)
-        actions_scroll.setWidget(actions_content)
-        actions_outer.addWidget(actions_scroll)
-        stages = [
-            ('01 · Hazırlık ve test', [
-                ('GitHub kaynaklarını al', 'source'), ('Test / derleme tariflerini denetle', 'audit'),
-                ('Hazır imzalı paketi doğrula', 'import-package'),
-                ('Yerel testleri çalıştır', 'test'), ('Paketi derle ve doğrula', 'build')]),
-            ('02 · İmza ve yayın hazırlığı', [
-                ('Paketi imzala', 'sign'), ('Yayın planını incele', 'plan'),
-                ('Yayın öncesi eksikleri incele', 'readiness'), ('Yayın dosyalarını hazırla', 'stage')]),
-            ('03 · Metadata ve GitHub', [
-                ('Güncelleme kayıtlarını incele', 'metadata'), ('Metadata şema geçişini incele', 'migration-review'),
-                ('GitHub taslak yayınını hazırla', 'draft'), ('Taslak dosyalarını doğrula', 'verify-draft')]),
-            ('04 · Yayın ve Windows doğrulama', [
-                ('Son yayını yap', 'publish'), ('Windows kurulum test planı', self.test_plan),
-                ('Windows test sonuçlarını incele', self.test_results), ('Kurulum kaydını incele', self.observe),
-                ('Güncelleyici güven anahtarlarını incele', self.trust_scan)]),
-        ]
-        self.action_buttons = {}
-        for group_title, actions in stages:
-            group = QGroupBox(group_title)
-            grid = QGridLayout(group)
-            grid.setSpacing(9)
-            for i, (title, action) in enumerate(actions):
-                button = QPushButton(title)
-                button.setMinimumHeight(42)
-                button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-                button.setToolTip(title)
-                if isinstance(action, str):
-                    button.clicked.connect(lambda checked=False, a=action: self.run(a))
-                    self.action_buttons[action] = button
-                else:
-                    button.clicked.connect(action)
-                grid.addWidget(button, i // 2, i % 2)
-            actions_layout.addWidget(group)
-        actions_layout.addStretch(1)
-        note = QLabel('Gerçek Windows kurulum/yükseltme testleri Windows ortamında doğrulanır. '
-                      'Taslak hazırlığı yayın değildir; son yayın için ayrıca açık onay ve kanıt gerekir.')
-        note.setWordWrap(True)
-        actions_layout.addWidget(note)
-        tabs.addTab(actions_tab, 'İşlem adımları')
-        self.actions_tab = actions_tab
         self.refresh()
 
+    def _return_to_release_management(self):
+        self.host._open_release_center()
+        self.host.release_center_panel._open_release_task(
+            self.host.release_center_panel.management_index)
+
+    def open_repository_settings(self):
+        if not self.projects.currentItem():
+            return
+        # Editing a repository mapping remains inside the original Release
+        # Center route; no unreviewed remote action is dispatched here.
+        self.host._open_release_center()
+        self.host.release_center_panel._open_release_task(2)
+
+    def _project_selection_changed(self, current, previous):
+        selected = current is not None
+        # A single QSS-painted surface owns the selected border; no native
+        # QListWidget border is allowed behind the embedded row.
+        for item in (previous, current):
+            if item is None:
+                continue
+            row_widget = self.projects.itemWidget(item)
+            if row_widget is not None:
+                row_widget.setProperty('selected', item is current)
+                row_widget.style().unpolish(row_widget)
+                row_widget.style().polish(row_widget)
+                row_widget.update()
+        idle = getattr(self.host, 'thread', None) is None
+        for button in self.project_action_buttons:
+            button.setEnabled(selected and idle)
+        self.selected_project_hint.setText(
+            'Seçili uygulama: ' + self.items[self.projects.currentRow()]['name']
+            if selected else 'İşlem yapmak için bir uygulama seçin.')
+
     def apply_execution_mode(self, mode):
-        """Local managed build/publish actions never appear in the Actions path."""
-        local = mode != 'actions'
-        index = self.tabs.indexOf(self.actions_tab)
-        if index >= 0:
-            if not local and self.tabs.currentIndex() == index:
-                self.tabs.setCurrentIndex(0)
-            self.tabs.setTabVisible(index, local)
+        """Expert stage visibility is controlled by the shared navigation."""
+        return
+
+    def eventFilter(self, watched, event):
+        from shiboken6 import isValid
+        if hasattr(self, 'project_scroll') and isValid(self.project_scroll) and watched is self.project_scroll.viewport() and event.type() in (QEvent.Resize, QEvent.Show):
+            QTimer.singleShot(0, self._reflow_project_actions)
+        return super().eventFilter(watched, event)
+
+    def _reflow_project_actions(self):
+        from shiboken6 import isValid
+        if not isValid(self) or not isValid(self.project_scroll):
+            return
+        width = self.project_scroll.viewport().width()
+        columns = 3 if width >= 920 else 2 if width >= 664 else 1
+        self.project_actions.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        if getattr(self, '_project_columns', None) == columns:
+            return
+        self._project_columns = columns
+        for button in self.project_action_buttons:
+            self.project_actions.removeWidget(button)
+            button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        for index, button in enumerate(self.project_action_buttons):
+            self.project_actions.addWidget(button, index // columns, index % columns)
+        for column in range(3):
+            self.project_actions.setColumnStretch(column, 1 if column < columns else 0)
 
     def _filter_projects(self, query):
         needle = query.casefold().strip()
@@ -284,17 +373,41 @@ class RecoveryPanel(QWidget):
         self.items = [
             {'id': slug, 'name': name, 'repository': REPOSITORIES.get(slug, 'Yerel uygulama'),
              'kind': 'extension' if category == 'Chrome / Edge Eklentileri' else 'windows',
-             'logo': str(self.root / 'assets' / 'package-pilotage-logo.png') if slug == SELF_APP else None,
+             'logo': str(self.root / 'assets' / 'packpilot-logo.png') if slug == SELF_APP else None,
              'known_source': True}
             for category, entries in CATEGORIES.items() for name, slug in entries.items() if slug in active
         ] + load(self.registry)
+        selected_id = None
+        row = self.projects.currentRow()
+        if 0 <= row < self.projects.count() and row < len(getattr(self, '_displayed_project_ids', ())):
+            selected_id = self._displayed_project_ids[row]
         self.projects.clear()
+        self._displayed_project_ids = [project['id'] for project in self.items]
         for p in self.items:
             kind = p.get('kind', 'windows')
             icon = make_app_icon(p['name'], p['id'], kind=kind, logo_path=p.get('logo'))
-            item = QListWidgetItem(icon, f"{p['name']} · {p['kind']} · {p['repository']}")
+            # The embedded row owns the only visible application icon.  A
+            # QListWidgetItem icon would appear again in the item gutter.
+            item = QListWidgetItem(f"{p['name']} · {p['kind']} · {p['repository']}")
+            item.setSizeHint(QSize(0, 53))
+            item.setToolTip(f"{p['name']}\n{kind}\n{p['repository']}")
             self.projects.addItem(item)
+            self.projects.setItemWidget(item, self._project_row(p, icon))
+        self.project_count.setText(f'Kayıtlı uygulamalar · {len(self.items)} kayıt')
+        # clear()/repopulation may not emit currentItemChanged for the old
+        # selection; ensure row surfaces always match the real current item.
+        for n in range(self.projects.count()):
+            w = self.projects.itemWidget(self.projects.item(n))
+            if w is not None:
+                w.setProperty('selected', False)
         self._filter_projects(self.project_filter.text())
+        if selected_id in self._displayed_project_ids:
+            index = self._displayed_project_ids.index(selected_id)
+            if not self.projects.item(index).isHidden():
+                self.projects.setCurrentRow(index)
+                self.projects.scrollToItem(self.projects.item(index))
+        else:
+            self._project_selection_changed(self.projects.currentItem(), None)
         if hasattr(self.host, 'log'):
             selected = self.host.app_choice.currentText()
             version = self.host.version.text()
@@ -304,6 +417,49 @@ class RecoveryPanel(QWidget):
             if index >= 0:
                 self.host.app_choice.setCurrentIndex(index)
                 self.host.version.setText(version)
+
+    def _project_row(self, project, icon):
+        '''Three soft, aligned columns; selection and actions still use the QListWidget item.'''
+        from PySide6.QtWidgets import QWidget
+        row = QWidget(self.projects)
+        row.setObjectName('registeredApplicationRow')
+        row.setAttribute(Qt.WA_StyledBackground, True)
+        row.setProperty('selected', False)
+        row.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        layout = QHBoxLayout(row)
+        layout.setContentsMargins(10, 4, 10, 4)
+        layout.setSpacing(12)
+        app_cell = QWidget(row)
+        app_layout = QHBoxLayout(app_cell)
+        app_layout.setContentsMargins(0, 0, 0, 0)
+        app_layout.setSpacing(9)
+        app_icon = QLabel(app_cell)
+        app_icon.setFixedSize(28, 28)
+        app_icon.setPixmap(icon.pixmap(26, 26))
+        app_layout.addWidget(app_icon)
+        app_name = QLabel(project['name'], app_cell)
+        app_name.setObjectName('registeredApplicationName')
+        app_name.setToolTip(project['name'])
+        app_name.setMinimumWidth(0)
+        app_name.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        app_layout.addWidget(app_name, 1)
+        app_cell.setMinimumWidth(0)
+        app_cell.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        layout.addWidget(app_cell, 4)
+        kind = 'Tarayıcı eklentisi' if project.get('kind') == 'extension' else 'Windows uygulaması'
+        kind_label = QLabel(kind, row)
+        kind_label.setObjectName('registeredApplicationMeta')
+        kind_label.setMinimumWidth(0)
+        kind_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        layout.addWidget(kind_label, 2)
+        repository = project.get('repository', '') or 'Yerel kaynak'
+        repo_label = QLabel(repository, row)
+        repo_label.setObjectName('registeredApplicationMeta')
+        repo_label.setToolTip(repository)
+        repo_label.setMinimumWidth(0)
+        repo_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        layout.addWidget(repo_label, 5)
+        return row
 
     def selected(self):
         index = self.projects.currentRow()
@@ -444,11 +600,13 @@ class RecoveryPanel(QWidget):
             from common_evidence_status import review_status
             package = review_status(self.job.text())['signed_package']
             package_label = '' if package['status'] == 'missing' else f" · Hazır paket: {package['status']}"
-            self.job_status.setText(f"{data['owner']['app']} {data['owner']['version']} · doğrulanmış aşama: {len(completed)}/{len(order)} · sıradaki: {labels.get(next_step, next_step)}{package_label}")
+            self.job_status.setText(f"{data['owner']['app']} {data['owner']['version']} · kayıtlı aşama: {len(completed)}/{len(order)} · sıradaki: {labels.get(next_step, next_step)}{package_label}")
         except (ValueError, OSError) as exc:
             self.job_status.setText(str(exc))
 
     def run(self, action):
+        if not self.host._require_application():
+            return
         app = self.host.current_app()
         command = [sys.executable, str(self.root / 'recovery_cli.py'), action]
         if action == 'source':
@@ -498,17 +656,13 @@ class RecoveryPanel(QWidget):
                 if not saved:
                     raise ValueError('Önce doğrulanmış taslak gerekli')
                 required = approval_text(saved['plan'])
-                approval, ok = QInputDialog.getText(self, 'Son yayın onayı', 'Dosyaları ve hedefi kontrol ettikten sonra şu onayı aynen girin:\n' + required)
-                if not ok or approval != required:
+                from release_preparation_dialog import ask_publication_approval
+                approval, first_release = ask_publication_approval(self, required)
+                if not approval:
                     return
                 command += ['--approval', approval]
-                for option, title in [('--test-evidence', 'Bağımsız Windows test kanıtı JSON'),
-                                      ('--test-signature', 'Test kanıtı imzası'),
-                                      ('--trusted-test-key', 'Bağımsız test doğrulayıcısının güvenilir açık anahtarı')]:
-                    filename, _ = QFileDialog.getOpenFileName(self, title)
-                    if not filename:
-                        return
-                    command += [option, filename]
+                if first_release:
+                    command.append('--first-release')
                 if QMessageBox.question(self, 'Geçici iş dosyaları', 'Yayın ve uzak dosyalar doğrulandıktan sonra yalnızca bu işin geçici dosyaları temizlensin mi?') == QMessageBox.Yes:
                     command += ['--clean']
             except (ValueError, OSError) as exc:

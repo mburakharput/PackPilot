@@ -93,14 +93,35 @@ def test_build_routes_share_candidate_validator():
     assert "'web-build-candidate': [source / 'out', source / 'dist', source / 'build', source / '.next']" in code
 
 
-def test_compact_progress_is_at_bottom_and_count_is_in_statusbar():
+def test_compact_progress_and_journal_actions_follow_current_layout():
+    """Protect the current layout rather than an obsolete status-bar location."""
     code = (Path(__file__).resolve().parents[1] / 'main.py').read_text('utf-8')
-    assert 'self.statusBar().addWidget(self.progress_stage_count)' in code
-    assert 'self.statusBar().clearMessage()  # Progress count is the persistent status text.' in code
+    assert 'progress_title_row.addWidget(self.progress_stage_count, 0, Qt.AlignRight)' in code
+    assert 'self.statusBar().hide()' in code
     assert "self.log_toggle = QPushButton('Ayrıntılı günlük')" in code
-    assert code.index('journal_body.addLayout(log_footer, 0)') < code.index('journal_layout.addLayout(self._journal_progress_heading)')
-    assert 'self.operation_progress.setMaximumWidth(250)' in code
-    assert 'dialog = QDialog(self)' not in code.split('    def _toggle_log_height(self):', 1)[1].split('    def ', 1)[0]
+    assert 'self.log_toggle.clicked.connect(self._toggle_log_height)' in code
+    assert "self.detail_log_toggle.toggled.connect(self._set_detail_log_visible)" in code
+    assert code.index('progress_column.addLayout(self._journal_progress_heading)') < code.index('compact_footer.addLayout(log_footer, 0)')
+    assert 'self.operation_progress.setMaximumWidth(16777215)' in code
+    method = code.split('    def _toggle_log_height(self):', 1)[1].split('    def ', 1)[0]
+    assert 'toggle_detail_log(self)' in method
+    assert 'QDialog(' not in method
+
+
+def test_journal_toggle_executes_view_handler_without_dialog():
+    """Exercise the button command's real state transition, with no Qt dependency."""
+    from journal_actions import toggle_detail_log
+
+    class FakeWindow:
+        log_detail_visible = False
+        def _set_detail_log_visible(self, visible):
+            self.log_detail_visible = visible
+
+    window = FakeWindow()
+    toggle_detail_log(window)
+    assert window.log_detail_visible is True
+    toggle_detail_log(window)
+    assert window.log_detail_visible is False
 
 
 def test_cli_reports_failure_without_executing_build(tmp_path, capsys):

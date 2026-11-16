@@ -9,7 +9,9 @@ from recovery_storage import write
 def sign(path, data, config, trusted_public_key):
     verify(path, data)
     if data['kind'] != 'windows':
-        raise ValueError('Eklentide Windows imzası gerekli değil')
+        if data['kind'] == 'source-zip':
+            raise ValueError('Kaynak ZIP paketi Windows Setup değildir. Önce gerçek EXE/Setup derlemesini ve Windows kabulünü tamamlayın; kaynak ZIP updater manifesti olarak imzalanamaz.')
+        raise ValueError('Bu paket türü Windows Setup imza zincirini desteklemiyor')
     from common_updater_compatibility import required_assets
     from update_manifest import manifest_bytes, verify as verify_manifest
     path = Path(path)

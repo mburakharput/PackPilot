@@ -13,8 +13,12 @@ def connection_status(*, locate=shutil.which, execute=subprocess.run):
     if not gh:
         return {'connected': False, 'account': None, 'message': 'GitHub CLI (gh) kurulu değil.'}
     try:
+        # CREATE_NO_WINDOW suppresses gh.exe/gh.cmd console flashes in a
+        # Windows GUI executable. STARTUPINFO is unnecessary for this flag.
+        windows_flags = (getattr(subprocess, 'CREATE_NO_WINDOW', 0x08000000)
+                         if sys.platform == 'win32' else 0)
         result = execute([gh, 'api', 'user', '--jq', '.login'], capture_output=True,
-                         text=True, timeout=20, check=False)
+                         text=True, timeout=20, check=False, creationflags=windows_flags)
     except (OSError, subprocess.SubprocessError):
         return {'connected': False, 'account': None, 'message': 'GitHub bağlantısı kontrol edilemedi.'}
     if result.returncode != 0:

@@ -1,5 +1,5 @@
 """Uygulama kategorileri ve güvenli paketleme yetenekleri."""
-SELF_APP = 'package-pilotage'
+SELF_APP = 'packpilot'
 
 CATEGORIES = {
     'Chrome / Edge Eklentileri': {
@@ -7,7 +7,7 @@ CATEGORIES = {
         'E-Okul Yardımcısı': 'e-okul-yardimcisi',
     },
     'Windows Uygulamaları': {
-        'Package Pilotage': SELF_APP,
+        'PackPilot': SELF_APP,
         'RunDows': 'rundows',
         'ParaNoya': 'paranoya',
         'MediAsist': 'mediasist',

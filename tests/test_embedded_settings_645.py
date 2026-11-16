@@ -33,7 +33,7 @@ def test_settings_turkish_and_publishers_preserved():
     assert "self._save_owner_publisher_profile()" in SOURCE
 
 def test_recovery_navigation_kept_after_settings_page():
-    assert "def _open_recovery(self):" in SOURCE
+    assert "def _open_recovery(self, *, mark_navigation=True):" in SOURCE
     assert "self._select_stage(7)" in SOURCE
     assert "def _close_recovery(self):" in SOURCE
     assert "visible_indexes.update(range(7, len(self.stage_panels)))" in SOURCE
@@ -46,4 +46,18 @@ def test_safe_shutdown_confirmation_is_not_mistaken_for_settings_dialog():
                if isinstance(node, ast.FunctionDef) and node.name == 'closeEvent']
     assert len(methods) == 1
     close_source = ast.get_source_segment(SOURCE, methods[0])
-    assert 'dialog.exec()' in close_source
+    assert 'dialog.open()' in close_source
+    assert 'dialog.finished.connect(finish_close_confirmation)' in close_source
+    assert 'dialog.clickedButton() != stop' in close_source
+
+
+def test_shutdown_waits_for_all_ui_workers_and_stops_owned_timers():
+    tree = ast.parse(SOURCE)
+    close_method = next(node for node in ast.walk(tree)
+                        if isinstance(node, ast.FunctionDef) and node.name == 'closeEvent')
+    close_source = ast.get_source_segment(SOURCE, close_method)
+    for worker in ('login_thread', 'github_check_thread', '_windows_test_dialog'):
+        assert worker in close_source
+    for timer in ('_overall_progress_timer', '_operation_watchdog', 'ready_timer', 'startup_check_timer'):
+        assert timer in close_source
+    assert 'login_worker.cancel_event.set()' in close_source

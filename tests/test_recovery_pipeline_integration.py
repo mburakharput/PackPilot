@@ -113,8 +113,9 @@ def test_full_offline_signed_release_chain_and_remote_revalidation(built_job, tm
                 return '[]'
             if args[1] == 'user':
                 return json.dumps({'login': 'synthetic-release-owner'})
-            if args[1] == 'repos/mburakharput/uygulama-guncellemeleri':
-                return json.dumps({'full_name': 'mburakharput/uygulama-guncellemeleri',
+            if args[1] == 'repos/' + plan['repository']:
+                return json.dumps({'full_name': 'mburakharput/Software-Releases',
+                                   'id': 1432141709, 'private': False,
                                    'archived': False})
             return json.dumps({'id': 123, 'tag_name': plan['tag'], 'draft': remote['draft'], 'prerelease': False,
                                'author': {'login': 'synthetic-release-owner'},
@@ -150,13 +151,15 @@ def test_full_offline_signed_release_chain_and_remote_revalidation(built_job, tm
     with pytest.raises(ValueError, match='açık onay'):
         finalize(job, pub_file, approval='', test_evidence=evidence, test_signature=sig, trusted_test_key=issuer_pub, api=api)
     assert ('release', 'edit') not in remote['mutations']
+    from common_release_final import first_release_approval
+    first_approval = first_release_approval(approval_text(plan))
     remote['corrupt'] = True
     with pytest.raises(ValueError, match='SHA-256'):
-        finalize(job, pub_file, approval=approval_text(plan), test_evidence=evidence,
+        finalize(job, pub_file, approval=first_approval, first_release=True, test_evidence=evidence,
                  test_signature=sig, trusted_test_key=issuer_pub, api=api)
     assert ('release', 'edit') not in remote['mutations']
     remote['corrupt'] = False
-    result = finalize(job, pub_file, approval=approval_text(plan), test_evidence=evidence,
+    result = finalize(job, pub_file, approval=first_approval, first_release=True, test_evidence=evidence,
                       test_signature=sig, trusted_test_key=issuer_pub, api=api)
     assert result['verified'] and result['draft'] is False
     assert remote['downloads'] == 5  # existing draft assets and final release are independently downloaded

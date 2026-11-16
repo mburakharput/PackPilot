@@ -42,9 +42,9 @@ def test_unavailable_release_history_fails_closed():
 
 
 def test_final_publication_rechecks_version_before_github_mutation():
-    plan = {'repository': 'mburakharput/uygulama-guncellemeleri',
+    plan = {'app': 'rundows', 'repository': 'mburakharput/uygulama-guncellemeleri',
             'tag': 'RunDows-v1.2.3', 'files': [{'path': 'candidate.exe'}],
-            'receipt': {'kind': 'windows'}}
+            'receipt': {'kind': 'windows', 'sha256': 'b' * 64}}
     api_calls = []
 
     def api(*args):
@@ -56,9 +56,9 @@ def test_final_publication_rechecks_version_before_github_mutation():
             patch.object(common_release_final, 'verify', return_value={'verified': True}), \
             patch.object(common_release_final, 'require_plan_newer',
                          side_effect=ValueError('Yeni sürüm mevcut kararlı sürümden ileri olmalı')), \
-            patch('windows_install_test_gate.review'):
+            patch('release_signing_continuity.verify_previous', return_value='RunDows-v1.2.2'):
         with pytest.raises(ValueError, match='ileri olmalı'):
             common_release_final.publish(
-                plan, 'publisher-key', approval='approved', test_evidence='evidence',
-                test_signature='signature', trusted_test_key='test-key', api=api)
+                plan, 'publisher-key', approval='approved', api=api,
+                windows_test_override=common_release_final.windows_test_override_text('approved'))
     assert not api_calls

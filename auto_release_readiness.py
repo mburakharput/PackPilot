@@ -25,23 +25,30 @@ def _read_only_remote(app, version, plan, api, artifact=None, artifact_sha256=No
     from release_version_guard import require_newer
 
     target = layout(app, version)
-    from common_release_layout import RELEASE_REPOSITORY
     result = {'repository': target.release_repository, 'tag': target.tag,
               'target_verified': False,
               'tag_status': 'unknown', 'version_status': 'unknown',
               'partial_draft_verified': False, 'existing_setup_match': 'unknown',
               'reasons': []}
-    if (target.source_repository != REPOSITORIES[app]
-            or target.release_repository != RELEASE_REPOSITORY):
+    if (target.source_repository.casefold() != REPOSITORIES[app].casefold()
+            or target.release_repository.casefold() == target.source_repository.casefold()
+            or (plan is not None and
+                (plan.get('repository', '').casefold() != target.release_repository.casefold()
+                 or plan.get('tag') != target.tag))):
         result['reasons'].append('Kaynak/yayın deposu uygulama profiliyle uyuşmuyor')
         return result
     try:
         repository = _read_remote_object(api, f'repos/{target.release_repository}')
+        from release_repository_check import SHARED_ALIASES, SHARED_ID
+        observed = str(repository.get('full_name', '')).casefold() if repository else ''
+        expected = target.release_repository.casefold()
+        shared_redirect = (repository and expected in SHARED_ALIASES and observed in SHARED_ALIASES
+                           and repository.get('id') == SHARED_ID)
         result['target_verified'] = (
             repository is not None
-            and str(repository.get('full_name', '')).casefold()
-            == target.release_repository.casefold()
-            and repository.get('archived') is not True)
+            and (observed == expected or shared_redirect)
+            and repository.get('archived') is not True
+            and repository.get('private') is not True)
         if not result['target_verified']:
             raise ValueError('GitHub yayın deposu kayıtlı hedefle uyuşmuyor veya arşivlenmiş')
         endpoint = f'repos/{target.release_repository}/releases/tags/{target.tag}'

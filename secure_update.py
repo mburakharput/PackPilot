@@ -1,0 +1,210 @@
+"""Pinned-trust update discovery and staging; checking never installs anything."""
+import hashlib
+import json
+import re
+import subprocess
+import tempfile
+from pathlib import Path
+from urllib.parse import quote, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from common_updater_compatibility import packpilot_setup_name
+from release_center_profiles import validate_repository
+
+MAX_INSTALLER = 1024 ** 3
+VERSION = re.compile(r'\d+\.\d+\.\d+(?:\.\d+)?\Z')
+
+
+def version_tuple(value):
+    if not isinstance(value, str) or not VERSION.fullmatch(value):
+        raise ValueError('Güncelleme sürümü geçersiz')
+    numbers = tuple(map(int, value.split('.')))
+    return numbers + (0,) * (4 - len(numbers))
+
+
+def no_links(path):
+    path = Path(path).absolute()
+    if any(p.is_symlink() or p.is_junction() for p in (path, *path.parents)):
+        raise ValueError('Güncelleme yolunda bağlantı reddedildi')
+    return path
+
+
+def load_policy(path):
+    path = no_links(path)
+    data = json.loads(path.read_text(encoding='utf-8'))
+    if (not isinstance(data, dict) or type(data.get('schema')) is not int or data.get('schema') != 1
+            or data.get('app') != 'Package-Pilotage'
+            or not isinstance(data.get('public_key'), str)
+            or Path(data['public_key']).name != data['public_key']
+            or not re.fullmatch(r'[A-Za-z0-9_-]+\.(?:pem|pub)', data['public_key'])):
+        raise ValueError('Kurulumla gelen güncelleme güven politikası geçersiz')
+    validate_repository(data.get('repository'))
+    key_path = no_links(path.parent / data['public_key'])
+    key = serialization.load_pem_public_key(key_path.read_bytes())
+    if not isinstance(key, Ed25519PublicKey):
+        raise ValueError('Ed25519 güncelleme güven anahtarı gerekli')
+    raw = key.public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    if hashlib.sha256(raw).hexdigest() != data.get('key_sha256'):
+        raise ValueError('Güncelleme güven anahtarı parmak izi uyuşmuyor')
+    helper = data.get('updater')
+    if helper is not None and (not isinstance(helper, dict)
+            or set(helper) != {'name', 'signature', 'sha256'}
+            or helper['name'] != 'Package-Pilotage-Updater.exe'
+            or helper['signature'] != helper['name'] + '.sig'
+            or not re.fullmatch(r'[0-9a-f]{64}', str(helper['sha256']))):
+        raise ValueError('Bağımsız güncelleyici güven kaydı geçersiz')
+    return data, key
+
+
+def verify_manifest(raw, signature, policy, key, current_version):
+    if len(raw) > 65536 or len(signature) > 256:
+        raise ValueError('Güncelleme manifesti veya imzası çok büyük')
+    try:
+        sig = bytes.fromhex(signature.decode('ascii').strip())
+        if len(sig) != 64:
+            raise ValueError('İmza uzunluğu geçersiz')
+        key.verify(sig, raw)
+    except (UnicodeError, ValueError) as exc:
+        raise ValueError('Güncelleme imza biçimi geçersiz') from exc
+    data = json.loads(raw)
+    if not isinstance(data, dict):
+        raise ValueError('Güncelleme manifesti geçersiz')
+    version = data.get('version')
+    if version_tuple(version) <= version_tuple(current_version):
+        raise ValueError('Geriye veya aynı sürüme güncelleme engellendi')
+    expected = {'schema', 'app', 'version', 'tag', 'name', 'size', 'sha256'}
+    if (set(data) != expected or type(data['schema']) is not int or data['schema'] != 1
+            or data['app'] != policy['app'] or data['tag'] != policy['app'] + '-v' + version
+            or data['name'] != packpilot_setup_name(version)
+            or type(data['size']) is not int or not 0 < data['size'] <= MAX_INSTALLER
+            or not isinstance(data['sha256'], str) or not re.fullmatch(r'[0-9a-f]{64}', data['sha256'])):
+        raise ValueError('Güncelleme uygulama, dosya veya sürüm bilgisi uyuşmuyor')
+    return data
+
+
+def _url_allowed(url):
+    parsed = urlsplit(url)
+    return (parsed.scheme == 'https' and parsed.hostname in {
+        'github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com'}
+        and parsed.port in (None, 443) and not parsed.username and not parsed.password)
+
+
+class SafeRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _url_allowed(newurl):
+            raise ValueError('Güncelleme indirme yönlendirmesi güvenilir değil')
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def download(url, limit):
+    if not _url_allowed(url):
+        raise ValueError('Güvenilir HTTPS güncelleme adresi gerekli')
+    # The limit is enforced while reading, including when Content-Length is absent.
+    with build_opener(SafeRedirect()).open(Request(url, headers={'User-Agent': 'Package-Pilotage'}), timeout=30) as response:
+        payload = response.read(limit + 1)
+    if len(payload) > limit:
+        raise ValueError('Güncelleme dosyası boyut sınırını aştı')
+    return payload
+
+
+def asset_url(policy, tag, name):
+    return f"https://github.com/{policy['repository']}/releases/download/{quote(tag, safe='')}/{quote(name, safe='')}"
+
+
+def check(policy_path, current_version, *, run=None, fetch=None):
+    policy, key = load_policy(policy_path)
+    version_tuple(current_version)
+    command = ['gh', 'api', '--paginate', '--slurp',
+               f"repos/{policy['repository']}/releases?per_page=100"]
+    raw = (run or subprocess.run)(command, check=True, capture_output=True,
+                                 text=True, encoding='utf-8', timeout=60,
+                                 creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)).stdout
+    pages = json.loads(raw)
+    if not isinstance(pages, list) or not all(isinstance(p, list) for p in pages):
+        raise ValueError('Güncelleme yayın listesi geçersiz')
+    candidates = []
+    prefix = policy['app'] + '-v'
+    for release in (r for page in pages for r in page):
+        if not isinstance(release, dict):
+            raise ValueError('Güncelleme yayın kaydı geçersiz')
+        tag = release.get('tag_name', '')
+        if not isinstance(tag, str) or not tag.startswith(prefix):
+            continue
+        version = tag[len(prefix):]
+        if not VERSION.fullmatch(version):
+            continue
+        if release.get('draft') is not False or release.get('prerelease') is not False:
+            continue
+        if version_tuple(version) > version_tuple(current_version):
+            candidates.append((version_tuple(version), release, version))
+    if not candidates:
+        return None
+    _, release, version = max(candidates, key=lambda c: c[0])
+    name = policy['app'] + '-' + version + '-manifest.json'
+    names = [a.get('name') for a in release.get('assets', []) if isinstance(a, dict)]
+    required = [name, name + '.sig', packpilot_setup_name(version)]
+    if any(names.count(n) != 1 for n in required):
+        raise ValueError('Güncelleme yayın dosyaları eksik veya yinelenmiş')
+    fetch = fetch or download
+    raw = fetch(asset_url(policy, release['tag_name'], name), 65536)
+    signature = fetch(asset_url(policy, release['tag_name'], name + '.sig'), 256)
+    data = verify_manifest(raw, signature, policy, key, current_version)
+    if data['version'] != version or data['tag'] != release['tag_name']:
+        raise ValueError('İmzalı manifest ve GitHub sürümü uyuşmuyor')
+    return {'manifest': data, 'raw': raw, 'signature': signature}
+
+
+def stage(policy_path, current_version, parent, candidate, *, fetch=None):
+    policy, key = load_policy(policy_path)
+    data = verify_manifest(candidate['raw'], candidate['signature'], policy, key, current_version)
+    payload = (fetch or download)(asset_url(policy, data['tag'], data['name']), data['size'])
+    if len(payload) != data['size'] or hashlib.sha256(payload).hexdigest() != data['sha256']:
+        raise ValueError('İndirilen güncelleme SHA-256 veya boyut doğrulamasını geçemedi')
+    parent = no_links(parent)
+    parent.mkdir(parents=True, exist_ok=True)
+    directory = Path(tempfile.mkdtemp(prefix='pilotage-update-', dir=parent))
+    for name, contents in ((data['name'], payload), ('manifest.json', candidate['raw']),
+                           ('manifest.json.sig', candidate['signature'])):
+        with (directory / name).open('xb') as stream:
+            stream.write(contents)
+    return directory
+
+
+def verify_staged(policy_path, current_version, directory):
+    policy, key = load_policy(policy_path)
+    directory = no_links(directory)
+    manifest = no_links(directory / 'manifest.json')
+    signature = no_links(directory / 'manifest.json.sig')
+    if manifest.stat().st_size > 65536 or signature.stat().st_size > 256:
+        raise ValueError('Hazırlanmış güncelleme kanıtı çok büyük')
+    data = verify_manifest(manifest.read_bytes(), signature.read_bytes(), policy, key, current_version)
+    artifact = no_links(directory / data['name'])
+    if artifact.stat().st_size != data['size']:
+        raise ValueError('Hazırlanmış güncelleme boyutu değişmiş')
+    with artifact.open('rb') as stream:
+        digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+    if digest != data['sha256']:
+        raise ValueError('Hazırlanmış güncelleme SHA-256 değeri değişmiş')
+    return artifact
+
+
+
+def launch_setup(policy_path, current_version, directory, *, approved=False):
+    """Launch standard Setup only after pinned signature and byte verification."""
+    import os
+    if not approved:
+        raise ValueError('Kurulum için ayrı açık onay gerekli')
+    if os.name != 'nt':
+        raise ValueError('Windows Setup yalnız Windows üzerinde çalıştırılabilir')
+    from windows_file_locks import locked_artifact
+    from build_receipt import verify_windows_pe
+    artifact = verify_staged(policy_path, current_version, directory)
+    # Hold both the file and ancestor paths stable across final verification
+    # and process creation. No shell, silent-install flag or downloaded key.
+    with locked_artifact(artifact):
+        verify_staged(policy_path, current_version, directory)
+        verify_windows_pe(artifact)
+        process = subprocess.Popen([str(artifact)], cwd=str(artifact.parent), close_fds=True)
+    return process

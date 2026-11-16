@@ -101,9 +101,11 @@ def _inspect_node_package(package_path, root, issues):
 
 def detect_project(source):
     """Detect root-level project metadata without running project code or tools."""
-    root = Path(source).expanduser().resolve()
+    root = Path(source).expanduser()
     if not root.is_dir():
         raise ValueError('Teknoloji denetimi için proje klasörü gerekli')
+    from project_roots import resolve_project_root
+    root = resolve_project_root(root)
 
     issues = []
     evidence = set()
@@ -111,7 +113,24 @@ def detect_project(source):
     root_technologies = set()
     engines = set()
     root_electron_app = False
+    from electron_project import inspect_project as inspect_electron_project
+    desktop = inspect_electron_project(root)
+    if desktop:
+        root_electron_app = True
+        technologies.update({'electron', 'node'})
+        root_technologies.update({'electron', 'node'})
+        engines.add('electron-builder')
+        evidence.add(desktop['config'])
     project_files = list(_project_files(root))
+    package_settings = (root / 'packpilot-package.json' if (root / 'packpilot-package.json').is_file() else root / 'pilotage-package.json')
+    if package_settings.is_file() and not package_settings.is_symlink():
+        settings = _read_json(package_settings, issues)
+        java = settings.get('java') if settings else None
+        if isinstance(java, dict) and java.get('source_dir'):
+            technologies.add('java')
+            root_technologies.add('java')
+            engines.add('JDK')
+            evidence.add('pilotage-package.json')
     for package_path in project_files:
         if package_path.name == 'package.json':
             node_technologies, node_engines = _inspect_node_package(package_path, root, issues)
@@ -150,6 +169,19 @@ def detect_project(source):
             root_technologies.add('python')
             evidence.add(path.name)
             engines.add('PyInstaller')
+
+    # Toolchain manifests take precedence over application catalog identities.
+    for filename, technology, engine in (
+        ('Cargo.toml', 'rust', 'Cargo'),
+        ('go.mod', 'go', 'Go'),
+        ('pubspec.yaml', 'flutter', 'Flutter'),
+    ):
+        marker = root / filename
+        if marker.is_file() and not marker.is_symlink():
+            technologies.add(technology)
+            root_technologies.add(technology)
+            evidence.add(filename)
+            engines.add(engine)
 
     if (root / 'CMakeLists.txt').is_file() and not (root / 'CMakeLists.txt').is_symlink():
         technologies.add('cpp')
@@ -223,4 +255,6 @@ def detect_project(source):
         'evidence': sorted(evidence),
         'issues': issues,
         'build_verified': False,
+        'project_root': str(root),
+        'desktop_recipe': desktop['config'] if desktop else None,
     }

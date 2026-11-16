@@ -9,6 +9,7 @@ from common_release_signature_review import review
 from release_remote_integrity import gh, verify
 from build_receipt import sha256
 from release_version_guard import require_plan_newer
+from release_repository_check import require_public_target
 
 
 def _read_remote_object(api, endpoint):
@@ -66,10 +67,23 @@ def create(data, trusted_public_key=None, *, authorized=False, notes=None, api=g
         raise ValueError('GitHub taslak oluşturma yetkisi gerekli')
     recheck(data)
     review(data, trusted_public_key)
-    if not isinstance(data.get('source_commit'), str) or not re.fullmatch(r'[0-9a-f]{40}', data['source_commit']):
+    local_source = data.get('source_kind') == 'local-snapshot'
+    if local_source:
+        from source_provenance import describe
+        source = describe(data['receipt'])
+        if source['kind'] != 'local-snapshot' or source['sha256'] != data.get('source_sha256'):
+            raise ValueError('Taslak için imzalı yerel kaynak özeti gerekli')
+    elif not isinstance(data.get('source_commit'), str) or not re.fullmatch(r'[0-9a-f]{40}', data['source_commit']):
         raise ValueError('Taslak için doğrulanmış kaynak commit kaydı gerekli')
     if data['receipt']['kind'] == 'extension':
         raise ValueError('Eklenti paketi tarayıcı mağazasına hazırlanmalı')
+    return _upload_verified_plan(data, notes=notes, api=api)
+
+
+def _upload_verified_plan(data, *, notes, api, before_verify=None):
+    """Upload a locally checked plan without overwriting a release or asset."""
+    local_source = data.get('source_kind') == 'local-snapshot'
+    require_public_target(data, api=api)
 
     release_endpoint = f"repos/{data['repository']}/releases/tags/{data['tag']}"
     existing_release = _read_remote_object(api, release_endpoint)
@@ -82,8 +96,11 @@ def create(data, trusted_public_key=None, *, authorized=False, notes=None, api=g
         require_plan_newer(data, api=api)
         missing = _missing_assets(data, existing_release, api)
         if missing:
+            require_public_target(data, api=api)
             api('release', 'upload', data['tag'], '--repo', data['repository'],
                 *[item['path'] for item in missing])
+        if before_verify:
+            before_verify()
         return verify(data, draft=True, api=api)
 
     tag_endpoint = f"repos/{data['repository']}/git/ref/tags/{data['tag']}"
@@ -92,10 +109,16 @@ def create(data, trusted_public_key=None, *, authorized=False, notes=None, api=g
     require_plan_newer(data, api=api)
 
     if notes is None:
-        notes = ('Paketleme Merkezi doğrulanmış yayın adayı\nSource: '
+        notes = (('Paketleme Merkezi yerel kaynak adayı\nYerel kaynak SHA-256: '
+                  + data['source_sha256'] + '\nGitHub kaynak commit doğrulaması iddia edilmez.')
+                 if local_source else 'Paketleme Merkezi doğrulanmış yayın adayı\nSource: '
                  + data['source_repository'] + '@' + data['source_commit'])
     if not isinstance(notes, str) or not notes.strip() or len(notes) > 60000:
         raise ValueError('Sürüm notları boş veya izin verilen uzunluktan fazla')
+    require_public_target(data, api=api)
     api('release', 'create', data['tag'], '--repo', data['repository'], '--draft', '--title', data['tag'], '--notes', notes)
+    require_public_target(data, api=api)
     api('release', 'upload', data['tag'], '--repo', data['repository'], *[f['path'] for f in data['files']])
+    if before_verify:
+        before_verify()
     return verify(data, draft=True, api=api)

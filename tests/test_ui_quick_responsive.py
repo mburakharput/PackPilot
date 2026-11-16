@@ -8,6 +8,6 @@ def test_balanced_panels():
     assert 'sidebar.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)' in SOURCE
 
 def test_compact_status():
-    assert 'progress_heading.addWidget(self.operation_progress, 0, Qt.AlignRight)' in SOURCE
-    assert 'self.statusBar().addWidget(self.progress_stage_count)' in SOURCE
+    assert 'progress_heading.addWidget(self.operation_progress)' in SOURCE
+    assert 'progress_title_row.addWidget(self.progress_stage_count' in SOURCE
     assert 'self._reflow_quick_navigation()' not in SOURCE

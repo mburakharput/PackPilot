@@ -13,7 +13,7 @@ def _method(name):
 
 def test_settings_footer_contains_back_button():
     source = ast.get_source_segment((ROOT / 'main.py').read_text(encoding='utf-8'), _method('_build_settings_page'))
-    assert "QPushButton('← İş akışına dön')" in source
+    assert "QPushButton('← Ana Sayfaya dön')" in source
     assert 'self.settings_back_button.clicked.connect(self._close_settings)' in source
 
 
@@ -22,10 +22,16 @@ def test_back_warns_before_discarding_changes():
     assert 'self._settings_form_values()' in source
     assert 'QMessageBox.question(' in source
     assert 'QMessageBox.No' in source
-    assert 'self._select_stage(return_stage)' in source
+    assert 'self._open_dashboard()' in source
 
 
 def test_settings_save_refreshes_snapshot():
     source = ast.get_source_segment((ROOT / 'main.py').read_text(encoding='utf-8'), _method('_save_settings'))
     assert 'self._save_config()' in source
     assert 'self._settings_snapshot = self._settings_form_values()' in source
+
+
+def test_reopening_active_settings_preserves_unsaved_fields():
+    source = ast.get_source_segment((ROOT / 'main.py').read_text(encoding='utf-8'), _method('_open_settings'))
+    assert 'if self.stage_stack.currentWidget() is self.settings_page:' in source
+    assert "self._mark_primary_navigation('settings')" in source

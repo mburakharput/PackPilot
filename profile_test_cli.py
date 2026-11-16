@@ -24,13 +24,25 @@ def _command_for_platform(command, *, windows=None, which=shutil.which):
     return result
 
 
+def _isolated_test_environment():
+    """Keep parent-job controls out of independently created test fixtures.
+
+    The outer worker retains its control variables and still gates the real
+    source/test/build job.  Only the *child test process* is isolated.
+    """
+    environment = os.environ.copy()
+    environment.pop('PILOTAGE_CONTROL_FILE', None)
+    environment.pop('PILOTAGE_CONTROL_TOKEN', None)
+    return environment
+
+
 def _verify_fingerprints(root, expected):
     for relative, digest in expected.items():
         raw_path = root / relative
         if any(p.is_symlink() or p.is_junction() for p in (raw_path, *raw_path.parents)):
             raise ValueError('Test girdisi bağlantı olamaz: ' + relative)
         path = resolve_existing(raw_path)
-        if not path.is_relative_to(root.resolve()) or path.is_symlink() or not path.is_file():
+        if not path.is_relative_to(root) or path.is_symlink() or not path.is_file():
             raise ValueError('Test girdisi eksik veya kaynak dışında: ' + relative)
         actual = hashlib.sha256(path.read_bytes()).hexdigest()
         if actual != digest:
@@ -38,7 +50,7 @@ def _verify_fingerprints(root, expected):
 
 
 def execute(app, source, version, *, runner=None, emit=print, which=shutil.which,
-            windows=None, source_analysis=True):
+            windows=None, source_analysis=True, on_command_passed=None):
     root = resolve_existing(source)
     if not version and app in {'izrota', 'e-okul-yardimcisi'}:
         import json
@@ -59,17 +71,23 @@ def execute(app, source, version, *, runner=None, emit=print, which=shutil.which
             raise RuntimeError('npx.cmd bulunamadı; Node.js test araçları çalıştırılamaz')
 
     run = runner or subprocess.run
+    child_env = _isolated_test_environment()
     for index, original in enumerate(recipe['commands'], 1):
         command = _command_for_platform(original, windows=windows, which=which)
+        if recipe['mode'] == 'pilotage-smoke' and command[1:3] == ['packpilot_package.py', '.']:
+            command[1:3] = [str(root / 'packpilot_package.py'), str(root)]
         emit(f'Test komutu {index}/{len(recipe["commands"])}: {Path(command[0]).name}')
         result = run(command, cwd=str(root), check=False, capture_output=True,
-                     text=True, encoding='utf-8', errors='replace')
+                     text=True, encoding='utf-8', errors='replace', env=child_env)
         if result.stdout:
             emit(result.stdout.rstrip())
         if result.stderr:
             emit(result.stderr.rstrip())
         if result.returncode:
             raise RuntimeError(f'Test komutu {index} başarısız oldu (kod {result.returncode})')
+
+        if on_command_passed is not None:
+            on_command_passed(index, len(recipe['commands']))
 
     _verify_fingerprints(root, recipe['fingerprints'])
     if describe(root, app, version) != recipe:
@@ -105,7 +123,7 @@ def analyze_python_source(root, emit):
     else:
         result = {'status': 'checked', 'entry': entry.relative_to(root).as_posix()}
         args = SimpleNamespace(cancel_file=None)
-        env = {**os.environ, 'PYTHONPATH': str(root), 'PYTHONDONTWRITEBYTECODE': '1'}
+        env = {**_isolated_test_environment(), 'PYTHONPATH': str(root), 'PYTHONDONTWRITEBYTECODE': '1'}
         try:
             with TemporaryDirectory(prefix='pilotage-profile-checks-') as work:
                 python = builder_python()

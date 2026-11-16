@@ -56,7 +56,7 @@ def _verify_workspace_owner(workspace, expected):
             path = base / name
             if path.is_symlink() or getattr(path, 'is_junction', lambda: False)():
                 raise ValueError('İş alanında bağlantı bulundu; güvenli temizlik yapılamıyor')
-            if not path.resolve().is_relative_to(root):
+            if not resolve_existing(path).is_relative_to(root):
                 raise ValueError('İş alanı dışına çıkan yol algılandı; temizlik durduruldu')
     return root
 
@@ -135,7 +135,7 @@ def _verify_delivered_windows_output(app, source, output, started_at, signing_re
             manifest = checked_output_file(artifact.parent / manifest_name)
             manifest_signature = checked_output_file(artifact.parent / manifest_signature_name)
             sha_sidecar = checked_output_file(artifact.with_name(artifact.name + '.sha256'))
-            if sha_sidecar.read_text(encoding='ascii').strip() != f'{digest}  {artifact.name}':
+            if sha_sidecar.read_text(encoding='utf-8').strip() != f'{digest}  {artifact.name}':
                 raise ValueError('SHA-256 yan dosyası nihai Setup ile uyuşmuyor')
             from update_manifest import verify as verify_manifest
             verify_manifest(artifact, manifest, manifest_signature, trusted_pem, app, version)
@@ -155,11 +155,11 @@ def commands(app, destination, expected_version='', package=True, output=None, p
     from catalog import SELF_APP
     if app == SELF_APP:
         if not (local_source and local_entrypoint and package and output):
-            raise ValueError('Package Pilotage için yerel kaynak ve ayrı paket klasörü gerekli')
+            raise ValueError('PackPilot için yerel kaynak ve ayrı paket klasörü gerekli')
         prepare = [sys.executable, str(ROOT / 'local_source_prepare.py'), '--app', app,
                    '--source', str(local_source), '--destination', str(destination),
                    '--entrypoint', str(local_entrypoint)]
-        check = [sys.executable, str(ROOT / 'pilotage_package.py'), str(destination), expected_version]
+        check = [sys.executable, str(ROOT / 'packpilot_package.py'), str(destination), expected_version]
         return [
             ('Yerel kaynağı hazırla', prepare),
             ('Kaynakları ve sürümü doğrula', check),
@@ -216,7 +216,7 @@ def eligible_test_artifact(app, destination, output=None):
     """Only deterministic, manifest-derived extension TEST ZIP files are supported."""
     from catalog import SELF_APP
     if app == SELF_APP:
-        from pilotage_package import archive_name
+        from packpilot_package import archive_name
         version = (Path(destination) / 'VERSION.txt').read_text(encoding='utf-8').strip()
         return Path(output) / archive_name(version)
     prefixes = {'izrota': 'Izrota', 'e-okul-yardimcisi': 'E-Okul-Yardimcisi'}
@@ -268,6 +268,14 @@ def execute(app, destination, expected_version='', package=True, runner=None, em
     stage_plan = commands(app, destination, expected_version, package, output,
                           playlist_review, publisher, local_source, local_entrypoint)
     for index, (title, command) in enumerate(stage_plan, 1):
+        from operation_control import bind, checkpoint
+        if Path(destination).is_dir():
+            bind(source=destination)
+        try:
+            checkpoint(title, cancelled=cancelled)
+        except InterruptedError:
+            emit('İPTAL: Güvenli aşama sınırında durduruldu; sonraki işlem başlatılmadı.')
+            return 130
         if cancelled():
             emit('İPTAL: Güvenli aşama sınırında durduruldu; sonraki işlem başlatılmadı.')
             return 130
@@ -321,6 +329,12 @@ def execute(app, destination, expected_version='', package=True, runner=None, em
                 emit('İmza güveni doğrulanamadı; test/build aşamasına geçilmedi: ' + str(exc))
                 return 1
             emit('SIGNING_STAGE=key-verified:' + ready['trusted_key_fingerprint'])
+    from operation_control import checkpoint
+    try:
+        checkpoint('Paket doğrulama ve imza öncesi', cancelled=cancelled)
+    except InterruptedError:
+        emit('İPTAL: Güvenli aşama sınırında durduruldu; sonraki işlem başlatılmadı.')
+        return 130
     if cancelled():
         emit('İPTAL: Paketleme aşaması bitti; sonraki işlem başlatılmadı.')
         return 130
@@ -441,26 +455,9 @@ def _retain_failed_workspace(path, owner):
 
 
 def _cleanup_owned_workspace(path, owner):
+    from cleanup_support import checked_rmtree
     root = _verify_workspace_owner(path, owner)
-    for child in root.rglob('*'):
-        if child.suffix.lower() in {'.key', '.pem', '.pfx', '.p12'}:
-            raise ValueError('Anahtar dosyası bulunan çalışma alanı silinmedi')
-
-    def retry_readonly(remove_function, failed_path, error_info):
-        error = error_info[1]
-        target = Path(failed_path)
-        if (not isinstance(error, PermissionError) or target.is_symlink()
-                or getattr(target, 'is_junction', lambda: False)()):
-            raise error
-        resolved = resolve_existing(target)
-        if not resolved.is_relative_to(root):
-            raise error
-        target.chmod(target.stat().st_mode | stat.S_IWRITE)
-        remove_function(failed_path)
-
-    shutil.rmtree(root, onerror=retry_readonly)
-    if root.exists():
-        raise OSError('Geçici çalışma alanı temizleme sonrasında hâlâ mevcut')
+    checked_rmtree(root, owner_check=lambda: _verify_workspace_owner(path, owner))
 
 
 def main(*, workspace_parent=None):
@@ -509,8 +506,8 @@ def main(*, workspace_parent=None):
                 print('Başarısız çalışma alanı yeniden deneme için korundu: ' + str(retained))
                 print('WORKSPACE_CLEANUP=retained; workspace path: ' + str(retained))
             except (OSError, ValueError) as exc:
-                print('WORKSPACE_CLEANUP=failed; workspace path: '
-                      + str(temporary) + '; ' + str(exc))
+                from cleanup_support import report_failure
+                report_failure(exc, temporary)
             raise
         if result == 0 and args.cancel_file and args.cancel_file.exists():
             result = 130
@@ -520,13 +517,14 @@ def main(*, workspace_parent=None):
                 print('Başarısız çalışma alanı yeniden deneme için korundu: ' + str(retained))
                 print('WORKSPACE_CLEANUP=retained; workspace path: ' + str(retained))
             except (OSError, ValueError) as exc:
-                print('WORKSPACE_CLEANUP=failed; workspace path: '
-                      + str(temporary) + '; ' + str(exc))
+                from cleanup_support import report_failure
+                report_failure(exc, temporary)
             return result
         try:
             _cleanup_owned_workspace(temporary, owner)
         except (OSError, ValueError) as exc:
-            print('WORKSPACE_CLEANUP=failed; workspace path: ' + str(temporary) + '; ' + str(exc))
+            from cleanup_support import report_failure
+            report_failure(exc, temporary)
             return 1
         print('WORKSPACE_CLEANUP=completed; owner-verified temporary workspace removed')
         return 0

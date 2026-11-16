@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 import pytest
 from frozen_cli import adapt_child_command, dispatch_child
 
@@ -21,3 +22,15 @@ def test_generic_pyinstaller_bundles_runtime_and_smoke_checks():
     assert "'--add-data'" in text
     assert "'--pilotage-smoke-test'" in text
     assert 'WINDOWS_RUNTIME_SMOKE_VERIFIED=' in text
+
+
+def test_frozen_smoke_disables_network_workers_and_drains_qt_deletion(tmp_path):
+    import subprocess
+    import sys
+
+    root = Path(__file__).resolve().parents[1]
+    result = subprocess.run([sys.executable, 'main.py', '--pilotage-smoke-test'],
+                            cwd=root, env={**os.environ, 'QT_QPA_PLATFORM': 'offscreen',
+                                           'USERPROFILE': str(tmp_path), 'HOME': str(tmp_path)},
+                            capture_output=True, text=True, timeout=45)
+    assert result.returncode == 0, result.stdout + result.stderr

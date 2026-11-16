@@ -19,7 +19,8 @@ HEX = re.compile(r'[0-9a-f]{64}\Z')
 
 def _regular_file(path):
     path = Path(path).expanduser()
-    if path.is_symlink() or not path.is_file():
+    from local_source_prepare import _path_has_link_component
+    if _path_has_link_component(path) or not path.is_file():
         return None
     try:
         resolved = resolve_existing(path)
@@ -50,16 +51,15 @@ def _previous_job_evidence(app, artifact, digest, queue_path=None):
         if not file_entries:
             continue
         completed = {str(stage).casefold() for stage in job.get('completed', [])}
-        tests_verified = bool(job.get('test_evidence', {}).get('verified') is True
-                             or completed & {'test', 'tests', 'ci-tests'})
-        build_verified = bool(job.get('build_evidence', {}).get('verified') is True
-                             or job.get('operation') in {'main-local-test-package', 'local-test-package'}
-                             or 'build' in completed or 'package' in completed)
+        # History labels and caller-provided booleans are not source-bound proof.
+        tests_verified = False
+        build_verified = False
         matched.append({
             'job_id': job['id'], 'operation': job['operation'], 'status': job['status'],
             'artifact_sha256': digest, 'artifact_file_evidence_verified': True,
             'build_evidence_verified': build_verified,
             'test_evidence_verified': tests_verified,
+            'historical_completed_labels': sorted(completed),
             'source_evidence': job.get('source_evidence'),
             'signing_evidence': job.get('signing_evidence'),
         })
@@ -78,65 +78,30 @@ def _append_previous_evidence(report, app, artifact, queue_path=None):
         report['missing'].append('previous_test_evidence')
 
 
-def _managed_job_evidence(job, app, version, artifact):
-    from common_job_source import recheck
+def _managed_job_evidence(job, app, version, artifact, trusted_key=None):
     from common_job_workspace import state, validate
-    from common_artifact_receipt import verify as verify_build_receipt
-    from build_receipt import sha256
-    import xml.etree.ElementTree as ET
-
+    from managed_job_evidence import inspect_job, regular_child
     try:
         job, owner = validate(job, app=app, version=version)
-        job, owner = recheck(job)
-        data = state(job)
-        build = data['steps'].get('build')
-        if not isinstance(build, dict) or not isinstance(build.get('artifact'), str):
+        checked = inspect_job(job, app=app, trusted_key=trusted_key)
+        if not {'source', 'test', 'build'}.issubset(checked['verified_steps']):
             return None
-        relative = Path(build['artifact'])
-        if relative.is_absolute() or '..' in relative.parts:
+        steps = state(job)['steps']
+        original = regular_child(job / 'output', steps['build']['artifact'])
+        if resolve_existing(original) != resolve_existing(Path(artifact)):
             return None
-        candidates = [path for path in (job / 'output').rglob(relative.name)
-                      if path.is_file() and not path.is_symlink()]
-        exact = [resolve_existing(path) for path in candidates
-                 if resolve_existing(path) == resolve_existing(Path(artifact))]
-        if len(exact) != 1:
-            return None
-        if relative.name != Path(artifact).name:
-            return None
-        receipt = build.get('receipt')
-        if not isinstance(receipt, dict) or receipt.get('app') != app or receipt.get('version') != version:
-            return None
-        verify_build_receipt(artifact, receipt)
-        if receipt.get('sha256') != sha256(artifact):
-            return None
-
-        test = data['steps'].get('test')
-        tests_verified = False
-        if isinstance(test, dict) and test.get('commit') == data['steps'].get('source', {}).get('commit'):
-            report_name = test.get('report')
-            if isinstance(report_name, str) and Path(report_name).name == report_name:
-                report_path = job / report_name
-                if (report_path.is_file() and not report_path.is_symlink()
-                        and sha256(report_path) == test.get('sha256')):
-                    from test_recipes import describe
-                    current_recipe = describe(job / 'source', app, version)
-                    if current_recipe == test.get('recipe'):
-                        root = ET.parse(report_path).getroot()
-                        tests_verified = bool(list(root.iter('testcase'))) and not any(
-                            list(case.iter(tag)) for case in root.iter('testcase')
-                            for tag in ('failure', 'error', 'skipped'))
-        sign = data['steps'].get('sign')
-        sign_sha = (sign.get('artifact_sha256') or sign.get('sha256')) if isinstance(sign, dict) else None
+        signed = 'sign' in checked['verified_steps']
         return {'job_id': job.name, 'job_path': str(job), 'status': 'verified', 'app': app, 'version': version,
-                'source_commit': data['steps'].get('source', {}).get('commit'),
-                'build_evidence_verified': True, 'test_evidence_verified': tests_verified,
-            'sign_evidence_verified': bool(sign_sha == receipt['sha256']),
-            'continuation_stage': ('sign' if tests_verified and sign_sha != receipt['sha256'] else None)}
-    except (OSError, ValueError, KeyError, TypeError, ET.ParseError):
+                'source_commit': steps['source'].get('commit'),
+                'build_evidence_verified': True, 'test_evidence_verified': True,
+                'sign_evidence_verified': signed,
+                'verified_steps': checked['verified_steps'],
+                'continuation_stage': ('sign' if not steps.get('sign') and not steps.get('publish') else None)}
+    except (OSError, ValueError, KeyError, TypeError):
         return None
 
 
-def _find_managed_job(jobs_directory, app, version, artifact):
+def _find_managed_job(jobs_directory, app, version, artifact, trusted_key=None):
     root = Path(jobs_directory)
     if root.is_symlink() or not root.is_dir():
         return None
@@ -144,7 +109,7 @@ def _find_managed_job(jobs_directory, app, version, artifact):
     for path in root.glob('job-*'):
         if not path.is_dir() or path.is_symlink() or path.is_junction():
             continue
-        evidence = _managed_job_evidence(path, app, version, artifact)
+        evidence = _managed_job_evidence(path, app, version, artifact, trusted_key)
         if evidence:
             matches.append(evidence)
     return matches[0] if len(matches) == 1 else None
@@ -237,7 +202,8 @@ def review_existing_package(app, artifact, trusted_public_key, receipt_path=None
         'updater_manifest': manifest,
         'updater_manifest_signature': manifest_signature,
     }
-    if receipt.get('source_commit'):
+    source_bound = bool(receipt.get('source_commit') or receipt.get('source_kind') == 'local-snapshot')
+    if source_bound:
         companions.update({
             'source_receipt': source_receipt,
             'source_receipt_signature': source_receipt_signature,
@@ -275,11 +241,13 @@ def review_existing_package(app, artifact, trusted_public_key, receipt_path=None
             report['previous_operation_evidence'] = []
             report['missing'].extend(('previous_build_evidence', 'previous_test_evidence'))
         report['managed_job_evidence'] = _find_managed_job(
-            jobs_directory or (Path(__file__).resolve().parent / 'Jobs'), app, version, artifact)
+            jobs_directory or (Path(__file__).resolve().parent / 'Jobs'), app, version, artifact, trusted_public_key)
         if report['managed_job_evidence']:
             managed = report['managed_job_evidence']
             report['build_evidence_verified'] = managed['build_evidence_verified']
             report['test_evidence_verified'] = managed['test_evidence_verified']
+            report['missing'] = [item for item in report['missing']
+                                 if item not in ('previous_build_evidence', 'previous_test_evidence')]
             if managed.get('continuation_stage'):
                 report['continuation_stage'] = managed['continuation_stage']
         report['missing'].append('independent_windows_install_update_test')
@@ -287,7 +255,7 @@ def review_existing_package(app, artifact, trusted_public_key, receipt_path=None
             emit('PACKAGE_REVIEW_STAGE=evidence')
         return report
 
-    declared_checksum = safe_companions['sha256_sidecar'].read_text(encoding='ascii').strip()
+    declared_checksum = safe_companions['sha256_sidecar'].read_text(encoding='utf-8').strip()
     if declared_checksum != f"{report['sha256']}  {artifact.name}":
         report['problems'].append('SHA-256 yan dosyası paketle uyuşmuyor')
         report['missing'].append('independent_windows_install_update_test')
@@ -299,7 +267,7 @@ def review_existing_package(app, artifact, trusted_public_key, receipt_path=None
         safe_companions['updater_manifest'],
         safe_companions['updater_manifest_signature'],
     ]
-    if receipt.get('source_commit'):
+    if source_bound:
         additional.extend((safe_companions['source_receipt'],
                            safe_companions['source_receipt_signature']))
 
@@ -311,17 +279,19 @@ def review_existing_package(app, artifact, trusted_public_key, receipt_path=None
     else:
         report['package_signature_verified'] = True
         report['updater_manifest_verified'] = True
-        report['source_receipt_verified'] = bool(receipt.get('source_commit'))
+        report['source_receipt_verified'] = source_bound
 
     if emit:
         emit('PACKAGE_REVIEW_STAGE=previous-evidence')
     _append_previous_evidence(report, app, artifact, history_path)
     report['managed_job_evidence'] = _find_managed_job(
-        jobs_directory or (Path(__file__).resolve().parent / 'Jobs'), app, version, artifact)
+        jobs_directory or (Path(__file__).resolve().parent / 'Jobs'), app, version, artifact, trusted_public_key)
     if report['managed_job_evidence']:
         managed = report['managed_job_evidence']
         report['build_evidence_verified'] = managed['build_evidence_verified']
         report['test_evidence_verified'] = report['test_evidence_verified'] or managed['test_evidence_verified']
+        report['missing'] = [item for item in report['missing']
+                             if item not in ('previous_build_evidence', 'previous_test_evidence')]
         if managed.get('continuation_stage') and not report['package_signature_verified']:
             report['continuation_stage'] = managed['continuation_stage']
         if managed.get('sign_evidence_verified'):

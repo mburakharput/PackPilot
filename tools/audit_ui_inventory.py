@@ -38,4 +38,6 @@ for filename in ui_files:
                         and any(x in ast.unparse(n.func) for x in ('QFileDialog', 'QMessageBox', 'QInputDialog', '_launch', 'save', 'remove', 'write', 'sign', 'verify'))})
         if calls:
             lines.append(f'| {name} | {node.lineno} | {", ".join(calls)} |')
-(root / 'docs' / 'UI_AUDIT_INVENTORY.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+output = root / 'docs' / 'UI_AUDIT_INVENTORY.md'
+output.parent.mkdir(exist_ok=True)
+output.write_text('\n'.join(lines) + '\n', encoding='utf-8')

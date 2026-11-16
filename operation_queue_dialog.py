@@ -7,10 +7,10 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QThread, Signal, Slot, QTimer
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel,
                                QPushButton, QTableWidget, QTableWidgetItem,
-                               QMessageBox, QHeaderView)
+                               QMessageBox, QHeaderView, QSizePolicy, QAbstractItemView, QGridLayout, QLayout)
 from common_operation_queue import OperationQueue
 from queue_local_runner import registered_operations
-from operation_history_dialog import OperationHistoryDialog
+from operation_history_dialog import OperationHistoryDialog, STATUS_LABELS
 from release_status_panel_dialog import ReleaseStatusPanelDialog
 from operation_history import OperationHistory
 from catalog import VERIFIED_BUILD
@@ -63,47 +63,136 @@ class OperationQueueDialog(QDialog):
         self._thread = None
         self._worker = None
         root = QVBoxLayout(self)
-        root.addWidget(QLabel('Kaynak kontrolü ve yerel TEST paketi · imzalama ve yayın yapılmaz.'))
+        # QDialog otherwise adopts a minimum size from the initial three-column
+        # button grids.  On Windows, resize(600, ...) then silently stays wide,
+        # so the responsive layout never reaches its single-column branch.
+        # Let the table scroll horizontally instead of enforcing that minimum.
+        root.setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
+        self.setMinimumSize(0, 0)
+        root.setContentsMargins(12, 12, 12, 12)
+        root.setSpacing(10)
+        title = QLabel('Aktif işlemler ve kuyruk')
+        title.setObjectName('releaseChooserHeading')
+        root.addWidget(title)
+        hint = QLabel('Kaynak kontrolü ve yerel test paketleri. Bu ekrandan imzalama veya yayın başlatılmaz.')
+        hint.setObjectName('releaseChooserSubtitle')
+        hint.setWordWrap(True)
+        root.addWidget(hint)
         self.table = QTableWidget(0, 5)
+        self.table.setObjectName('operationQueueTable')
         self.table.setHorizontalHeaderLabels(['Uygulama', 'İşlem', 'Durum', 'İlerleme', 'Hata'])
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        for column, width in enumerate((145, 190, 120, 230, 180)):
+            self.table.setColumnWidth(column, width)
+        self.table.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        root.addWidget(self.table)
-        controls = QHBoxLayout()
-        self.add_button = QPushButton('Araç kontrolünü sıraya ekle')
+        self.table.setAlternatingRowColors(True)
+        self.table.setWordWrap(False)
+        self.table.setShowGrid(False)
+        self.table.setSortingEnabled(False)
+        self.table.verticalHeader().setDefaultSectionSize(34)
+        self.table.verticalHeader().setVisible(False)
+        self.table.setMinimumHeight(160)
+        self.table.setMinimumWidth(0)
+        root.addWidget(self.table, 1)
+        enqueue_heading = QLabel('SIRAYA EKLE')
+        enqueue_heading.setObjectName('queueGroupHeading')
+        root.addWidget(enqueue_heading)
+        controls = QGridLayout()
+        self._enqueue_grid = controls
+        self._enqueue_buttons = []
+        self.add_button = QPushButton('Araç kontrolü ekle')
         self.add_button.clicked.connect(self.enqueue)
-        controls.addWidget(self.add_button)
-        self.source_button = QPushButton('Kaynak kontrolünü sıraya ekle')
+        self.add_button.setToolTip('Araç kontrolünü sıraya ekle')
+        self._enqueue_buttons.append(self.add_button)
+        self.source_button = QPushButton('Kaynak kontrolü ekle')
         self.source_button.clicked.connect(self.enqueue_source)
-        controls.addWidget(self.source_button)
-        self.package_button = QPushButton('Yerel TEST paketini sıraya ekle')
+        self.source_button.setToolTip('Kaynak kontrolünü sıraya ekle')
+        self._enqueue_buttons.append(self.source_button)
+        self.package_button = QPushButton('Yerel test paketi ekle')
         self.package_button.setEnabled(app_id in VERIFIED_BUILD)
         self.package_button.clicked.connect(self.enqueue_package)
-        controls.addWidget(self.package_button)
-        self.run_button = QPushButton('Sıradaki güvenli işlemi çalıştır')
+        self.package_button.setToolTip('İmzalama veya yayınlama yapmadan yerel test paketi hazırla')
+        self._enqueue_buttons.append(self.package_button)
+        root.addLayout(controls)
+        manage_heading = QLabel('KUYRUĞU YÖNET')
+        manage_heading.setObjectName('queueGroupHeading')
+        root.addWidget(manage_heading)
+        management = QGridLayout()
+        self._management_grid = management
+        self._management_buttons = []
+        self.run_button = QPushButton('Sıradakini çalıştır')
         self.run_button.clicked.connect(self.run_next)
-        controls.addWidget(self.run_button)
+        self._management_buttons.append(self.run_button)
         self.cancel_button = QPushButton('Bekleyeni iptal et')
         self.cancel_button.clicked.connect(self.cancel_selected)
-        controls.addWidget(self.cancel_button)
-        self.retry_button = QPushButton('Kanıt kontrolü sonrası yeniden dene')
+        self._management_buttons.append(self.cancel_button)
+        self.retry_button = QPushButton('Kanıtla yeniden dene')
         self.retry_button.clicked.connect(self.retry_selected)
-        controls.addWidget(self.retry_button)
-        root.addLayout(controls)
+        self._management_buttons.append(self.retry_button)
+        root.addLayout(management)
+        self.evidence_heading = QLabel('İNCELEME VE KANITLAR')
+        self.evidence_heading.setObjectName('queueGroupHeading')
+        root.addWidget(self.evidence_heading)
+        evidence_navigation = QGridLayout()
+        self._evidence_grid = evidence_navigation
+        self._evidence_buttons = []
         self.history_button = QPushButton("İşlem Geçmişi ve Kanıt Merkezi")
         self.history_button.clicked.connect(self.open_history)
-        root.addWidget(self.history_button)
+        self._evidence_buttons.append(self.history_button)
         self.release_status_button = QPushButton("Sürüm Durumu ve Yayına Hazırlık")
         self.release_status_button.clicked.connect(self.open_release_status)
-        root.addWidget(self.release_status_button)
+        self._evidence_buttons.append(self.release_status_button)
+        root.addLayout(evidence_navigation)
         self._refresh_timer = QTimer(self)
         self._refresh_timer.setInterval(350)
         self._refresh_timer.timeout.connect(self.refresh)
         self.status = QLabel('')
         root.addWidget(self.status)
         self.queue.recover_interrupted()
+        self._reflow_queue_groups()
         self.refresh()
+
+    def use_embedded_navigation(self):
+        """The main History section already exposes Records and Evidence tabs."""
+        self.evidence_heading.hide()
+        self.history_button.hide()
+        self.release_status_button.hide()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, '_enqueue_grid'):
+            self._reflow_queue_groups()
+            self._resize_queue_columns()
+
+    def _resize_queue_columns(self):
+        # Keep a practical minimum for text while fitting ordinary columns to
+        # the viewport. The longest diagnostic stays horizontally scrollable.
+        usable = max(500, self.table.viewport().width())
+        for index, ratio in enumerate((0.16, 0.23, 0.16, 0.25)):
+            self.table.setColumnWidth(index, max(100, int(usable * ratio)))
+
+    def _reflow_queue_groups(self):
+        """Flexible columns: never force a 320 px action into a narrow work area."""
+        columns = 3 if self.width() >= 930 else 2 if self.width() >= 650 else 1
+        if getattr(self, '_queue_columns', None) == columns:
+            return
+        self._queue_columns = columns
+        for grid, buttons in ((self._enqueue_grid, self._enqueue_buttons),
+                              (self._management_grid, self._management_buttons),
+                              (self._evidence_grid, self._evidence_buttons)):
+            for button in buttons:
+                grid.removeWidget(button)
+                button.setObjectName('queueResponsiveAction')
+                button.setMinimumHeight(44)
+                button.setMinimumWidth(0)
+                button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            for index, button in enumerate(buttons):
+                grid.addWidget(button, index // columns, index % columns)
+            for column in range(3):
+                grid.setColumnStretch(column, int(column < columns))
 
     def refresh(self):
         jobs = self.queue.list()
@@ -113,9 +202,12 @@ class OperationQueueDialog(QDialog):
             progress = f"{job.get('progress', 0)}% · {job.get('detail') or (str(len(job['completed'])) + '/' + str(len(job['stages'])))}"
             if job['status'] == 'completed':
                 progress = '100% · Tamamlandı'
-            for col, value in enumerate((job['app'], job['operation'], job['status'],
+            for col, value in enumerate((job['app'], job['operation'],
+                                         STATUS_LABELS.get(job['status'], job['status']),
                                          progress, job.get('error') or '')):
-                self.table.setItem(row, col, QTableWidgetItem(str(value)))
+                cell = QTableWidgetItem(str(value))
+                cell.setToolTip(str(value))
+                self.table.setItem(row, col, cell)
         self.status.setText(f'{len(jobs)} kayıt · Bekleyen: {sum(j["status"] == "queued" for j in jobs)}')
 
     def selected_id(self):

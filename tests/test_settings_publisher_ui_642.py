@@ -9,10 +9,19 @@ def test_publisher_in_settings_not_source_form():
     assert 'self._save_publisher_profile()' in SRC
 
 def test_secondary_actions_are_readable_buttons():
-    assert 'secondary_toggle = QPushButton(panel)' in SRC
-    assert "secondary_toggle.setMinimumHeight(38)" in SRC
-    assert "secondary_toggle.setProperty('secondaryCount'" in SRC
-    assert "toggle.objectName() == 'secondaryActionsToggle'" in SRC
+    stage = (Path(__file__).resolve().parents[1] / 'expert_stage_layout.py').read_text(encoding='utf-8')
+    action_layout = (Path(__file__).resolve().parents[1] / 'action_layout.py').read_text(encoding='utf-8')
+    identity = (Path(__file__).resolve().parents[1] / 'visual_identity.py').read_text(encoding='utf-8')
+    assert "toggle = QPushButton('Gelişmiş araçlar  ▾')" in stage
+    assert 'advanced_widget.hide()' in stage
+    assert 'button.setMinimumHeight(40)' not in stage
+    assert 'def _standardize_action_button(button):' in action_layout
+    assert 'button.setFixedSize(width, ACTION_HEIGHT)' in action_layout
+    assert 'ACTION_HEIGHT = 44' in action_layout
+    assert '_standardize_action_button(button)' in action_layout
+    assert 'standardize_buttons(self)' in SRC
+    assert 'standardize_buttons(window)' not in identity
+
 
 def test_no_signing_or_release_change():
     assert "self.sign_button.clicked.connect(self._sign_package)" in SRC

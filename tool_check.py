@@ -38,6 +38,8 @@ def check_tools(which=shutil.which, env=None, is_file=None):
         ('cmake', 'CMake', ('cmake',)),
         ('cxx', 'C++ derleyicisi', ('cl.exe', 'g++', 'clang++', 'gcc')),
         ('java', 'Java derleyicisi', ('javac',)),
+        ('jar', 'Java arşivleyici', ('jar',)),
+        ('jpackage', 'Java Windows paketleyici', ('jpackage',)),
         ('maven', 'Maven', ('mvn.cmd', 'mvn')),
         ('gradle', 'Gradle', ('gradle.bat', 'gradle')),
         ('pyinstaller', 'PyInstaller', ('pyinstaller',)),
@@ -48,6 +50,20 @@ def check_tools(which=shutil.which, env=None, is_file=None):
         path = next((str(p) for name in executable_names if (p := which(name))), None)
         if key == 'iscc' and path is None:
             path = next((str(p) for p in _inno_candidates(env) if is_file(p)), None)
+        if key in {'cmake', 'cxx'} and path is None:
+            candidates = []
+            for variable in ('ProgramFiles(x86)', 'ProgramFiles'):
+                if not env.get(variable):
+                    continue
+                for edition in ('BuildTools', 'Community', 'Professional', 'Enterprise'):
+                    installation = Path(env[variable]) / 'Microsoft Visual Studio' / '2022' / edition
+                    if key == 'cmake':
+                        candidates.append(installation / 'Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe')
+                    else:
+                        compiler_root = installation / 'VC/Tools/MSVC'
+                        if compiler_root.is_dir():
+                            candidates.extend(sorted(compiler_root.glob('*/bin/Hostx64/x64/cl.exe'), reverse=True))
+            path = next((str(p) for p in candidates if is_file(p)), None)
         result[key] = {'name': title, 'installed': bool(path), 'path': path}
     dotnet_path = result['dotnet']['path']
     sdk_versions = []

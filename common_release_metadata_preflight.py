@@ -1,6 +1,6 @@
 """Read-only metadata acceptance checks; never updates GitHub or active JSON files."""
 from dataclasses import dataclass
-from common_release_layout import layout, RELEASE_REPOSITORY
+from common_release_layout import layout
 from common_updater_compatibility import check_updater
 
 @dataclass(frozen=True)
@@ -12,7 +12,7 @@ def review(app, version, candidate, *, observed_tag=None, observed_assets=None):
  info=layout(app,version)
  errors=[]
  if not isinstance(candidate,dict) or any(candidate.get(k)!=v for k,v in (
-   ('app',app),('version',version),('tag',info.tag),('repository',RELEASE_REPOSITORY),
+   ('app',app),('version',version),('tag',info.tag),('repository',info.release_repository),
    ('metadata_directory',info.metadata_directory),('status','candidate'))):
   errors.append('Aday metadata uygulama, depo veya sürümle eşleşmiyor')
  if observed_tag is None or observed_assets is None:

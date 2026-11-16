@@ -22,8 +22,11 @@ def test_archive_source_is_detected_and_unpacked(tmp_path, format):
         with tarfile.open(archive, 'w:gz') as output:
             output.add(entry, arcname='project/main.py')
     else:
-        subprocess.run([tool, '--format=7zip', '-cf', str(archive),
-                        '-C', str(source), 'main.py'], check=True)
+        result = subprocess.run([tool, '--format=7zip', '-cf', str(archive),
+                                 '-C', str(source), 'main.py'], capture_output=True, text=True)
+        if result.returncode and 'Invalid archive format' in result.stderr:
+            pytest.skip('Installed tar cannot create 7z test fixtures')
+        result.check_returncode()
     assert discover_candidates(archive)['python_entries'] == ['main.py']
     assert preview_project_type(archive) == 'python'
     work = tmp_path / 'work'

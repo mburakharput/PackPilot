@@ -31,13 +31,48 @@ def recent_artifact(folder, started_at, max_files=1500):
     return str(max(found)[1]) if found else None
 
 
-def result_text(exit_code, folder, artifact, operation_kind=None):
+def result_text(exit_code, folder, artifact, operation_kind=None, messages=()):
     if exit_code == 130:
         return ('İşlem kullanıcı tarafından durduruldu. Başarı veya yeni paket varsayılmıyor.\n'
                 'Yeniden denemeden önce korunan çalışma alanı ve üretilmiş çıktıları kontrol edin.')
     if exit_code != 0:
         return ('İşlem başarısız oldu. İşlem günlüğünü inceleyin. '
                 'Başarılı bir paket veya yayın oluşturulduğu varsayılmıyor.')
+    if operation_kind in ('clean_release_review', 'universal_release_review'):
+        # A draft/publish verification reuses an existing Setup; it never writes a new build.
+        # Treat CLI success and remote verification as separate claims.
+        import json
+        verification = None
+        prefix = ('UNIVERSAL_RELEASE_VERIFIED=' if operation_kind == 'universal_release_review'
+                  else 'CLEAN_RELEASE_VERIFIED=')
+        for line in reversed(tuple(messages or ())):
+            if not line.startswith(prefix):
+                continue
+            try:
+                candidate = json.loads(line.split('=', 1)[1])
+            except (ValueError, TypeError):
+                break
+            if isinstance(candidate, dict) and candidate.get('verified') is True:
+                verification = candidate
+            break
+        if verification is None:
+            return ('Temiz kurulum yayın komutu tamamlandı ancak GitHub doğrulama '
+                    'kanıtı günlükte bulunamadı. Ayrıntılı günlüğü inceleyin; '
+                    'yeni Setup üretimi beklenmez ve yayın onaylanmış sayılmaz.')
+        if verification.get('draft') is True:
+            if operation_kind == 'universal_release_review':
+                return ('Ed25519 manifest imzası ve GitHub taslağındaki dosyalar doğrulandı.\n'
+                        'Sonraki adım: yayın türünü seçin ve son yayın onayını verin.')
+            return ('GitHub temiz kurulum taslağı ve yayın dosyaları doğrulandı.\\n'
+                    'Mevcut Setup kullanıldı; yeni bir yerel paket üretilmesi beklenmez.\\n'
+                    'Taslak henüz herkese açık yayın değildir. '
+                    'Windows temiz kurulum testi ve ayrı son yayın onayı gerekir.')
+        if verification.get('draft') is False:
+            return ('GitHub sürümü yayımlanmış olarak uzak sunucudan doğrulandı.\\n'
+                    'Mevcut Setup kullanıldı; yeni bir yerel paket üretilmesi beklenmez.\\n'
+                    'Kurulum uygunluğu için bağımsız Windows test kanıtlarını kontrol edin.')
+        return ('Yayın doğrulama kanıtı eksik veya belirsiz; '
+                'taslak ya da tamamlanmış yayın varsayılmıyor.')
     if operation_kind == 'local_sign':
         return ('Yerel Ed25519 imzalama komutu tamamlandı; yeni bir Setup üretilmesi beklenmez.\n'
                 'İmza ve SHA-256 doğrulamasını işlem günlüğünden kontrol edin. '
@@ -49,6 +84,10 @@ def result_text(exit_code, folder, artifact, operation_kind=None):
         return ('Seçili kurulum paketi salt okunur incelendi; yeni EXE veya Setup oluşturulmadı.\n'
                 'İmza, manifest ve önceki test/derleme kanıtlarının durumunu raporda kontrol edin.\n'
                 'İmza tek başına test, kurulum, yükseltme veya yayın onayı değildir.')
+    if operation_kind == 'common_draft_flow':
+        return ('Ortak kaynak/test/imza ve GitHub taslak akışı tamamlandı.\n'
+                'Yerel iş ve uzak dosya doğrulama ayrıntıları işlem günlüğündedir.\n'
+                'Resmî yayın yapılmadı; bağımsız Windows testleri ve ayrı yayın onayı gerekir.')
     if operation_kind == 'source_check':
         return ('Kaynak alma ve sürüm kontrolü tamamlandı.\n'
                 'Bu işlem yalnızca kaynakları doğrular; kurulum paketi oluşturmaz.\n'
@@ -76,6 +115,14 @@ def result_text(exit_code, folder, artifact, operation_kind=None):
 
 
 def friendly_failure(messages):
+    for line in reversed(messages):
+        npm_missing = re.fullmatch(
+            r'npm (?:error|ERR!) 404 Not Found - GET '
+            r'https://registry\.npmjs\.org/[^\s]+/-/([A-Za-z0-9._-]+\.tgz) - Not found',
+            line.strip(), re.IGNORECASE)
+        if npm_missing:
+            return (f'npm kayıt sunucusu {npm_missing[1]} bağımlılığını bulamadı (HTTP 404).',
+                    'Projenin package-lock.json dosyasındaki bu bağımlılığı kontrol edin.')
     failures = [line for line in messages if line.startswith('PAKET_HATASI=')]
     text = chr(10).join(failures or messages).casefold()
     if 'winerror 32' in text or 'başka bir işlem tarafından' in text:
@@ -153,7 +200,9 @@ def automatic_result_text(*, application, version, operation, exit_code, message
     if final_output:
         try:
             data = __import__('json').loads(final_output.split('=', 1)[1])
-            artifact_status = f"Doğrulandı · {Path(data['artifact']).name} · SHA-256 {data['sha256']}"
+            artifact_name = Path(data['artifact']).name
+            artifact_kind = 'Kaynak ZIP (Setup değil)' if artifact_name.lower().endswith('.zip') and 'Package-Pilotage-' in artifact_name else 'Paket'
+            artifact_status = f"Doğrulandı · {artifact_kind} · {artifact_name} · SHA-256 {data['sha256']}"
         except (ValueError, KeyError, TypeError):
             artifact_status = 'Doğrulanmadı'
     elif any(line.startswith('PACKAGE_REVIEW_STAGE=integrity-verified') for line in messages):
@@ -187,7 +236,7 @@ def automatic_result_text(*, application, version, operation, exit_code, message
     else:
         release = 'Atlandı · bu işlemde yayın kontrolü istenmedi'
 
-    cleanup_line = next((line for line in messages if line.startswith('WORKSPACE_CLEANUP=')), None)
+    cleanup_line = next((line for line in reversed(messages) if line.startswith('WORKSPACE_CLEANUP=')), None)
     if cleanup_line:
         state = cleanup_line.split('=', 1)[1].split(';', 1)[0]
         cleanup = {'completed': 'Tamamlandı', 'retained': 'Atlandı · yeniden deneme için korundu',
@@ -224,15 +273,23 @@ def automatic_result_text(*, application, version, operation, exit_code, message
                                    for line in messages) else 'Doğrulanmadı')
         lines.insert(6, f'EXE açılış kontrolü: {runtime}')
     if exit_code == 0 and artifact_status.startswith('Doğrulandı') and release != 'Açık onay için hazır; yayın yapılmadı':
-        lines.insert(3, 'Paket oluşturuldu — ek doğrulamalar gerekli (kurulum testi, imza ve yayın uygunluğu ayrı değerlendirilir).')
+        lines.insert(3, 'Paket oluşturuldu — kurulum ve açılış doğrulaması bekliyor.')
     missing = []
     if isinstance(release_readiness, dict):
         missing.extend(item.get('label', '') for item in release_readiness.get('checks', [])
                        if isinstance(item, dict) and item.get('status') != 'verified')
     if exit_code != 0:
-        friendly = friendly_failure(messages)
+        if any('Windows Setup değildir' in item or 'Windows Setup imzalama' in item for item in messages):
+            lines.extend(('Sorun: Kaynak ZIP’i doğrulandı ancak Windows Setup henüz üretilmedi.',
+                          'Sonraki adım: Önce gerçek EXE/Setup oluşturun ve Windows kabulünü doğrulayın; ardından Ed25519 imzasına geçin.'))
+            missing.append('Windows EXE/Setup ve açılış kanıtı')
+            friendly = None
+        else:
+            friendly = friendly_failure(messages)
         if friendly:
             lines.extend((f'Sorun: {friendly[0]}', f'Sonraki adım: {friendly[1]}'))
+        elif any('Windows Setup değildir' in item or 'Windows Setup imzalama' in item for item in messages):
+            pass  # The specific next action above is more useful than a generic error.
         elif exit_code == 130:
             lines.append('Sonraki adım: Korunan çalışma alanını inceleyip gerekirse yeniden deneyin.')
         else:
@@ -249,7 +306,7 @@ def automatic_result_text(*, application, version, operation, exit_code, message
     return '\n'.join(lines)
 
 
-def stage_summary(messages, exit_code, expected_stages=None):
+def stage_summary(messages, exit_code, expected_stages=None, *, preserve_titles=False):
     """Summarize observed stages and, when supplied, pending or skipped stages."""
     stages = {}
     for message in messages:
@@ -282,6 +339,16 @@ def stage_summary(messages, exit_code, expected_stages=None):
     if not stages and not expected_stages:
         return []
 
+    # A test failure is authoritative even if the worker emitted the next
+    # stage marker before the test runner returned. Never report tests as
+    # completed or imply that a blocked executable was built.
+    project_tests_failed = any(
+        message.startswith('PROJECT_TESTS_FAILED=') for message in messages)
+    test_stage = next((number for number, title in sorted(stages.items())
+                       if 'test' in title.casefold()), None)
+    if test_stage is None:
+        test_stage = next((number for number, title in enumerate(expected_stages, 1)
+                           if 'test' in title.casefold()), None)
     result = []
     cancelled = exit_code == 130
     last_observed = max(stages, default=0)
@@ -311,25 +378,54 @@ def stage_summary(messages, exit_code, expected_stages=None):
         elif not stages and number == 1:
             status = 'Başarısız'
         else:
-            status = 'Atlandı'
-        lowered = title.casefold()
-        if 'kaynak' in lowered:
+            status = ('Başlamadı · işlem durduruldu' if cancelled else
+                      'Başlamadı · önceki aşama başarısız' if exit_code != 0 else 'Atlandı')
+        if project_tests_failed and test_stage is not None:
+            if number == test_stage:
+                status = 'Başarısız'
+            elif number > test_stage:
+                status = 'Başlamadı · önceki aşama başarısız'
+        lowered = '' if preserve_titles else title.casefold()
+        if 'sürüm' in lowered and ('kaynak' in lowered or 'doğrula' in lowered):
+            title = 'Kaynak kimliğini ve sürümü doğrula'
+        elif 'kaynak' in lowered:
             title = 'Kaynakları hazırla ve kontrol et'
         elif any(token in lowered for token in ('doğrula', 'bütünlük', 'kanıt', 'verify')) and any(
                 token in lowered for token in ('paket', 'setup', 'çıktı', 'artifact')):
             title = 'Paket bütünlüğünü ve kanıtları doğrula'
         elif 'test' in lowered:
-            title = 'Testleri çalıştır'
+            title = 'Projede tanımlı testleri çalıştır ve sonuçlarını doğrula'
         elif any(token in lowered for token in ('paket', 'setup', 'derle', 'build')):
             title = 'Uygulamayı ve paketi hazırla'
         result.append({'number': number, 'title': title, 'status': status})
     return result
 
 
-def append_stage_summary(text, messages, exit_code, expected_stages=None):
-    stages = stage_summary(messages, exit_code, expected_stages)
+def append_stage_summary(text, messages, exit_code, expected_stages=None, *, preserve_titles=False):
+    stages = stage_summary(messages, exit_code, expected_stages, preserve_titles=preserve_titles)
     if not stages:
         return text
     lines = ['Gözlenen aşamalar:']
     lines.extend(f"{stage['number']}. {stage['title']} — {stage['status']}" for stage in stages)
     return text + '\n\n' + '\n'.join(lines)
+
+
+def compact_result_display(report):
+    """Readable, non-destructive summary for GUI; preserves every evidence line."""
+    lines = str(report).splitlines()
+    if not lines:
+        return ''
+    sections = {'Kaynak durumu:': 'KAYNAK', 'Test sonucu:': 'TESTLER',
+                'Paket dosyası:': 'PAKET / DOSYA', 'EXE açılış kontrolü:': 'WINDOWS',
+                'Otomatik kaynak kontrolleri:': 'KAYNAK TESTİ',
+                'Güvenlik imzası:': 'İMZALAMA', 'Yayın durumu:': 'YAYIN',
+                'Geçici dosyalar:': 'TEMİZLİK', 'Sorun:': 'HATA',
+                'Sonraki adım:': 'SONRAKİ ADIM'}
+    # Only reorganize spacing; raw status and hashes remain intact.
+    rendered = []
+    for line in lines:
+        label = next((value for prefix, value in sections.items() if line.startswith(prefix)), None)
+        if label in ('HATA', 'SONRAKİ ADIM') and rendered and rendered[-1] != '':
+            rendered.append('')
+        rendered.append(line)
+    return '\n'.join(rendered)

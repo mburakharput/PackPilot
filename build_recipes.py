@@ -4,7 +4,7 @@ from pathlib import Path
 # These entry points were checked against the private GitHub repositories.
 # Existence does not mean that a Windows build, signature, or installer is verified.
 RECIPES = {
-    'package-pilotage': ('main.py', 'Package-Pilotage.bat', 'requirements.txt'),
+    'packpilot': ('main.py', 'PackPilot.bat', 'requirements.txt'),
     'rundows': ('Windows_Kurulum_Olustur.ps1',),
     'izrota': ('manifest.json', 'popup.html'),
     'paranoya': ('requirements-build.txt',),
@@ -20,7 +20,7 @@ RECIPES = {
 }
 
 KINDS = {
-    'package-pilotage': 'Python / PySide6 kaynak paketi',
+    'packpilot': 'Python / PySide6 kaynak paketi',
     'rundows': 'Windows / Python-PySide6',
     'izrota': 'Chrome/Edge / Manifest V3',
     'paranoya': 'Windows / Python',

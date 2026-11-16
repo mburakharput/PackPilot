@@ -12,6 +12,13 @@ def test_standard_setup(tmp_path):
                  'Languages\\Turkish.isl', 'compiler:Default.isl', 'Flags: unchecked',
                  'Tasks: desktopicon', 'DefaultDirName={autopf}\\{#AppName}'):
         assert item in content
+    tasks = dict((line.split('"')[1], line) for line in content.splitlines() if line.startswith('Name: "')
+                 and 'GroupDescription:' in line)
+    assert '{cm:CreateStartMenuShortcut}' in tasks['startmenuicon']
+    assert 'unchecked' not in tasks['startmenuicon']
+    assert 'unchecked' in tasks['desktopicon']
+    assert 'tr.CreateStartMenuShortcut=Başlat menüsü kısayolu oluşturulsun' in content
+    assert 'en.CreateStartMenuShortcut=Create a Start menu shortcut' in content
 
 
 def test_does_not_overwrite(tmp_path):
@@ -19,6 +26,16 @@ def test_does_not_overwrite(tmp_path):
     write_setup(path, 'RunDows', '0.9.32', 'RunDows.exe')
     with pytest.raises(SetupTemplateError):
         write_setup(path, 'RunDows', '0.9.33', 'RunDows.exe')
+
+
+@pytest.mark.parametrize('language,excluded', [('tr', 'en'), ('en', 'tr')])
+def test_single_language_retains_only_its_shortcut_translation(language, excluded):
+    from inno_package_customization import rewrite_generated_template
+
+    template = generate_setup('Example', '1.2.3', 'Example.exe')
+    content, _ = rewrite_generated_template(template, {'setup_language': language})
+    assert f'{language}.CreateStartMenuShortcut=' in content
+    assert f'{excluded}.CreateStartMenuShortcut=' not in content
 
 @pytest.mark.parametrize('name,version,exe', [('Bad"Name', '1.0', 'x.exe'), ('RunDows','latest','x.exe'), ('RunDows','1.0','../x.exe')])
 def test_invalid_input(name, version, exe):

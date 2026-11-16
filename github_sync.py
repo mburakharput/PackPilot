@@ -11,6 +11,7 @@ from pathlib import Path
 from build_recipes import inspect_recipe
 
 REPOSITORIES = {
+    'packpilot': 'mburakharput/PackPilot',
     'rundows': 'mburakharput/RunDows',
     'izrota': 'mburakharput/izrota',
     'paranoya': 'mburakharput/ParaNoya',

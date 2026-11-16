@@ -20,9 +20,12 @@ class CandidateValidationError(ValueError):
 TECHNOLOGY_KINDS = {
     'python': ('python-executable-candidate',),
     'electron': ('electron-installer-candidate',),
+    'electron-app': ('electron-app-image-candidate',),
     'nextjs': ('web-build-candidate',),
     'node': ('web-build-candidate',),
     'dotnet': ('dotnet-publish-directory-candidate',),
+    'cpp': ('cpp-build-directory-candidate',),
+    'java': ('java-package-candidate',),
 }
 
 
@@ -42,8 +45,6 @@ def _files_in(root: Path) -> list[Path]:
             item = base / name
             if item.is_file():
                 files.append(item)
-                if len(files) > 20000:
-                    raise CandidateValidationError('Çıktı 20.000 dosya sınırını aşıyor.')
     return sorted(files, key=lambda path: path.relative_to(root).as_posix().casefold())
 
 
@@ -87,7 +88,7 @@ def verify_candidate(root, technology: str, *, output_kind: str | None = None):
         relative = lambda p: p.relative_to(root).as_posix()
         if not files:
             raise CandidateValidationError('Paket çıktı klasörü boş.')
-        if technology in ('python', 'electron', 'dotnet'):
+        if technology in ('python', 'electron', 'electron-app', 'dotnet', 'cpp'):
             exes = [path for path in files if path.suffix.casefold() == '.exe']
             if not exes:
                 raise CandidateValidationError('Windows EXE çıktısı bulunamadı.')
@@ -99,6 +100,19 @@ def verify_candidate(root, technology: str, *, output_kind: str | None = None):
                     raise CandidateValidationError('Tek bir Electron kurulum EXE dosyası doğrulanamadı.')
             for exe in exes:
                 verify_windows_pe(exe)
+        elif technology == 'java':
+            import zipfile
+            jars = [path for path in files if path.suffix.casefold() in {'.jar', '.war'}]
+            if not jars:
+                raise CandidateValidationError('Java JAR/WAR çıktısı bulunamadı.')
+            for jar in jars:
+                try:
+                    with zipfile.ZipFile(jar) as archive:
+                        if archive.testzip() is not None or not any(
+                                name.endswith('.class') for name in archive.namelist()):
+                            raise CandidateValidationError('Java arşivinde geçerli class bulunamadı.')
+                except zipfile.BadZipFile as exc:
+                    raise CandidateValidationError('Geçersiz Java arşivi.') from exc
         elif technology == 'nextjs':
             names = {relative(path) for path in files}
             if root.name == '.next':

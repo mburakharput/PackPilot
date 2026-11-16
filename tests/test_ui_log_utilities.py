@@ -19,10 +19,13 @@ def test_clear_affects_only_visible_log():
 
 
 def test_stage_shortcuts_are_retained_and_navigate_to_stage():
-    assert 'for stage_number in range(1, 8):' in SOURCE
+    assert 'for stage_number in range(1, 9):' in SOURCE
     assert "QKeySequence(f'Ctrl+{stage_number}')" in SOURCE
     assert 'self._stage_shortcuts.append(shortcut)' in SOURCE
-    assert 'self._select_stage(index)' in SOURCE
+    shortcuts = SOURCE.split('for stage_number in range(1, 9):', 1)[1].split(
+        'self._stage_shortcuts.append(shortcut)', 1)[0]
+    assert 'self._navigation_activate_route(' in shortcuts
+    assert 'NAVIGATION_GROUPS[2][2][index][0]' in shortcuts
 
 
 def test_copy_button_uses_clipboard_icon_and_copies_entire_log_even_when_collapsed():
