@@ -12,6 +12,7 @@ def test_workflow_mode_switch_is_embedded_near_sidebar():
 def test_actions_mode_hides_local_stage_and_local_mode_hides_runner_stage():
     source = (Path(__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8")
     assert "def _workflow_stage_labels" in source
-    assert "'GitHub Actions / Runner'" in source
-    assert "'Yerel EXE / Setup derleme ve test'" in source
+    labels = (Path(__file__).resolve().parents[1] / "workflow_label_rules.py").read_text(encoding="utf-8")
+    assert "'GitHub Actions / Runner'" in labels
+    assert "'Yerel EXE / Setup derleme ve test'" in labels
     assert "button.setVisible(False)" in source

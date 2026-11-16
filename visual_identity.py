@@ -1,15 +1,19 @@
 """Original Package Pilotage identity and a coherent vector action icon set."""
 from pathlib import Path
+from functools import lru_cache
 
-APP_NAME = 'Package Pilotage'
+APP_NAME = 'PackPilot'
 TAGLINE = 'Koddan pakete, kontrollü yayına.'
 ROOT = Path(__file__).resolve().parent
-LOGO = ROOT / 'assets' / 'package-pilotage-logo.png'
+LOGO = ROOT / 'assets' / 'packpilot-logo.png'
 
 # All paths are original, drawn on a 24-unit grid. No platform emoji glyphs.
 SHAPES = {
+    'home': '<path d="m3 10 9-7 9 7M5 9v12h5v-7h4v7h5V9"/>',
+    'automatic': '<path d="m13 2-8 12h6l-1 8 9-13h-7Z"/>',
     'package': '<path d="m3 7 9-4 9 4v10l-9 4-9-4Z M3 7l9 4 9-4 M12 11v10 M8 5l9 4v4"/>',
     'source': '<path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18"/>',
+    'source-inspect': '<path d="M5 3h9l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M14 3v5h5 M7 10h5 M7 14h3"/><circle cx="15" cy="15" r="3"/><path d="m17.2 17.2 3.3 3.3"/>',
     'build': '<path d="m4 20 8-8m-4-7 3-3 4 4-3 3m-1 0 9 9-3 3-9-9 M4 4l4 1-3 3Z"/>',
     'test': '<path d="M9 3h6m-5 0v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3 M8 14h8m-6 3 2 2 3-4"/>',
     'upload': '<path d="M12 16V3m-5 5 5-5 5 5 M4 15v5h16v-5"/>',
@@ -49,6 +53,7 @@ SHAPES = {
 }
 
 
+@lru_cache(maxsize=256)
 def icon(name, color='#5AAAF2', *, badge=False):
     from PySide6.QtCore import QByteArray, QRectF, Qt
     from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
@@ -83,6 +88,12 @@ PROJECT_ICONS = {'rundows': 'computer', 'paranoya': 'verify', 'mediasist': 'medi
 
 def action_name(label):
     text = label.casefold()
+    if 'ana sayfa' in text:
+        return 'home'
+    if text == 'otomatik mod':
+        return 'automatic'
+    if text == 'manuel mod':
+        return 'settings'
     if 'bilgisayar' in text or text in {'yerel derleme', 'yerel dosyadan derle', 'yerel kaynak'}:
         return 'computer'
     if text in {'otomatik', 'manuel'}:
@@ -112,18 +123,49 @@ def apply(window):
     from PySide6.QtGui import QIcon
     from PySide6.QtWidgets import QPushButton, QToolButton
     window.setWindowIcon(QIcon(str(LOGO)))
+    dark = window.theme.currentIndex() == 0
+    base = '#cbd5e1' if dark else '#334155'
+    palette = {'delete': '#f87171' if dark else '#b91c1c',
+               'cancel': '#f87171' if dark else '#b91c1c',
+               'verify': '#4ade80' if dark else '#15803d',
+               'package': '#60a5fa' if dark else '#2563eb',
+               'build': '#60a5fa' if dark else '#2563eb',
+               'key': '#fbbf24' if dark else '#a16207',
+               'sign': '#fbbf24' if dark else '#a16207', 'sun': '#fbbf24' if dark else '#a16207'}
     for button in window.findChildren(QPushButton) + window.findChildren(QToolButton):
+        # Stage progress is a pure numeric indicator: never inject the generic
+        # package icon, including during theme changes or navigation refresh.
+        if button.objectName() in ('dashboardHeaderRefresh', 'dashboardHeaderSettings'):
+            name = ('refresh' if button.objectName() == 'dashboardHeaderRefresh' else 'settings')
+            button.setText('')
+            button.setIcon(icon(name, '#cbd5e1' if dark else '#334155'))
+            button.setIconSize(QSize(20, 20))
+            continue
+        if button.objectName() == 'expertSourceNext':
+            # The arrow is part of the one-line label; no auto-icon or doubled glyph.
+            button.setIcon(QIcon())
+            button.setIconSize(QSize(0, 0))
+            continue
+        if button.objectName() in ('expertStageProgressDot', 'expertStageCard', 'releaseTaskCard'):
+            button.setIcon(QIcon())
+            button.setIconSize(QSize(0, 0))
+            continue
         if button is getattr(window, 'theme_toggle', None):
             name = 'sun'
         else:
             name = action_name(button.text() or button.toolTip())
-        button.setIcon(icon(name, '#172437', badge=True))
+        button.setIcon(icon(name, palette.get(name, base), badge=False))
         button.setIconSize(QSize(21, 21))
         text = button.text()
+        if text == '← Ana Sayfaya dön':
+            button.setProperty('navigationOnly', True)
+            button.setText('Ana Sayfaya dön')
         for prefix in ('⚙ ', '☷ '):
             if text.startswith(prefix):
                 button.setText(text[len(prefix):])
     for key, name in {'Kurulum dosyası oluştur': 'package', 'Yeni sürüm hazırla': 'upload',
                       'Hazır paketi kontrol et': 'verify', 'Önceki işlemler': 'history'}.items():
         if key in getattr(window, 'automatic_action_cards', {}):
-            window.automatic_action_cards[key].setIcon(icon(name, '#172437', badge=True))
+            window.automatic_action_cards[key].setIcon(icon(name, palette.get(name, base), badge=False))
+    from navigation_icons import apply_navigation_icons
+    apply_navigation_icons(window)

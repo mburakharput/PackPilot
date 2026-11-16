@@ -23,7 +23,7 @@ def desktop_path():
 def default_output(app, desktop=None):
     if not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,70}', app):
         raise ValueError('Geçersiz uygulama kimliği')
-    return (Path(desktop) if desktop is not None else desktop_path()) / 'Paketleme Merkezi' / app
+    return (Path(desktop) if desktop is not None else desktop_path()) / 'Package-Pilotage-Ciktilar' / app
 
 
 def output_location(app, custom=None, desktop=None):

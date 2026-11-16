@@ -18,4 +18,4 @@ def test_appearance_scrolls_without_hiding_save_button():
 def test_all_four_appearance_settings_have_adaptive_inputs():
     assert 'preferences.setRowWrapPolicy(QFormLayout.WrapAllRows)' in SOURCE
     assert "preferences.addRow('Pencere düzeni', self.settings_window_layout)" in SOURCE
-    assert 'combo.setMinimumHeight(34)' in SOURCE
+    assert 'combo.setMinimumHeight(44)' in SOURCE

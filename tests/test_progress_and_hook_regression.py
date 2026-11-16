@@ -7,15 +7,41 @@ import generic_exe
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_pytest_keeps_fixture_cleanup_markers_out_of_worker_progress(tmp_path):
+    import os
+    import subprocess
+    import sys
+    test = tmp_path / 'test_probe.py'
+    test.write_text('def test_probe():\n    print("WORKSPACE_CLEANUP=failed")\n    print("[5] fake stage")\n')
+    # Isolate nested collection from inherited pytest flags, third-party
+    # auto-loaded plugins, and Windows temporary directories (including
+    # short-lived PyInstaller _MEI* workspaces).
+    env = {**os.environ,
+           'PYTHONPATH': os.pathsep.join(filter(None, (str(ROOT), os.environ.get('PYTHONPATH')))),
+           'PYTEST_DISABLE_PLUGIN_AUTOLOAD': '1'}
+    env.pop('PYTEST_ADDOPTS', None)
+    env.pop('PYTEST_PLUGINS', None)
+    result = subprocess.run([sys.executable, '-m', 'pytest', str(test), '-q',
+                             '--rootdir', str(tmp_path), '--confcutdir', str(tmp_path),
+                             '--show-capture=no', '-p', 'packaging_test_progress',
+                             '-p', 'no:cacheprovider', '--basetemp', str(tmp_path / 'child-temp')],
+                            cwd=tmp_path, env=env,
+                            capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert 'WORKSPACE_CLEANUP=failed' not in result.stdout
+    assert '[5] fake stage' not in result.stdout
+    assert 'PACKAGING_PROGRESS=' in result.stdout
+
+
 def test_compact_progress_is_a_real_percentage_not_indeterminate():
     text = (ROOT / 'main.py').read_text(encoding='utf-8')
     assert 'def _set_stage_percentage(self, completed, total, result=None):' in text
-    assert "self.progress_status.setText(f'%{percent}')" in text
+    assert 'PACKAGING_PROGRESS=' in text
     assert 'journal_layout.addWidget(self.automatic_progress_panel)' not in text
     assert 'journal_left.addWidget(self.journal_stage_scroll)' in text
-    assert text.index('journal_left.addWidget(self.journal_stage_scroll)') < text.index('journal_layout.addLayout(self._journal_progress_heading)')
-    assert text.index('journal_body.addLayout(log_footer, 0)') < text.index('journal_layout.addLayout(self._journal_progress_heading)')
-    assert "self.operation_progress.setRange(0, 0)" not in text
+    assert text.index('journal_left.addWidget(self.journal_stage_scroll)') < text.index('progress_column.addLayout(self._journal_progress_heading)')
+    assert text.index('progress_column.addLayout(self._journal_progress_heading)') < text.index('compact_footer.addLayout(log_footer, 0)')
+    assert "self.operation_progress.setRange(0, 0)" in text
 
 
 def test_local_workflow_overrides_third_party_pyinstaller_metadata_hook(tmp_path, monkeypatch):
@@ -32,12 +58,19 @@ def test_local_workflow_overrides_third_party_pyinstaller_metadata_hook(tmp_path
         dist.mkdir()
         (dist / 'Pilotage.exe').write_bytes(b'fake build')
 
-    monkeypatch.setattr(generic_exe, 'run', fake_build)
+    # PyInstaller now streams compiler output through the owned process runner.
+    # This test checks workflow.py hook precedence, not the Qt icon decoder.
+    import process_tree
+    import windows_icon
+    monkeypatch.setattr(process_tree, 'run_owned_command_streaming',
+                        lambda command, *, cwd, **kwargs: fake_build(command, cwd))
+    monkeypatch.setattr(windows_icon, 'prepare_icon', lambda icon, destination: icon)
     verified = []
     monkeypatch.setattr(generic_exe, 'verify_windows_pe', verified.append)
     import generic_windows_setup
+    (source / 'app.ico').write_bytes((ROOT / 'assets/packpilot.ico').read_bytes())
     monkeypatch.setattr(generic_windows_setup, 'choose_icon', lambda source, icon: source / 'app.ico')
-    monkeypatch.setattr(generic_windows_setup, 'write_version_info', lambda path, *args: path)
+    monkeypatch.setattr(generic_windows_setup, 'write_version_info', lambda path, *args, **kwargs: path)
     monkeypatch.setattr('importlib.util.find_spec', lambda name: object())
     args = SimpleNamespace(name='Pilotage', version='1.1.2', publisher='Publisher', icon=None,
                            window=True, cancel_file=None)
@@ -49,6 +82,14 @@ def test_local_workflow_overrides_third_party_pyinstaller_metadata_hook(tmp_path
     hook_dir = Path(commands[-1][commands[-1].index('--additional-hooks-dir') + 1])
     assert (hook_dir / 'hook-workflow.py').exists()
     assert 'copy_metadata' not in (hook_dir / 'hook-workflow.py').read_text(encoding='utf-8')
+    import pytest
+    work = tmp_path / 'failed-work'
+    work.mkdir()
+    monkeypatch.setattr(generic_exe, 'python_project_checks', lambda *a, **kw: False)
+    before = len(commands)
+    with pytest.raises(ValueError, match='kurulum üretimi ve teslim engellendi'):
+        generic_exe.python_build(args, work, source, source / 'main.py')
+    assert len(commands) == before, 'Başarısız kaynak testi derleyiciyi başlatmamalı'
 
 
 def test_python_project_checks_discover_module_and_documented_examples(tmp_path):
@@ -190,7 +231,8 @@ def test_cpp_launch_contract_runs_before_portable_archive(tmp_path, monkeypatch)
 
     def fake_build(*args, **kwargs):
         executable.parent.mkdir(parents=True)
-        executable.write_bytes(b'fake executable')
+        import shutil, sys
+        shutil.copy2(sys.executable, executable)
 
     def fake_launch(path, cwd, env, recipe):
         assert path == executable

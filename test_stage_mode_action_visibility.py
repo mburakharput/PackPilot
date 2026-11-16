@@ -1,23 +1,21 @@
+"""The common stage surface keeps execution-mode tools in the build stage."""
 from pathlib import Path
 
 SOURCE = (Path(__file__).parent / 'main.py').read_text(encoding='utf-8')
+STAGE = (Path(__file__).parent / 'expert_stage_layout.py').read_text(encoding='utf-8')
 
 
-def test_stage_counter_filters_by_mode_not_registered_buttons():
-    assert "available = [button for button in info['actions'] if button.property('modeAvailable') is not False]" in SOURCE
-    assert "f'{len(available)} işlem mevcut'" in SOURCE
+def test_runner_tools_are_grouped_with_build_not_test():
+    assert "'3  ·  GitHub Runner kurulumu', []" in SOURCE
+    assert '[self.automate, *runner_buttons, *github_buttons[:3]]' in SOURCE
 
 
-def test_local_actions_only_show_local_review_not_actions_tools():
-    assert "button is self.local_package_review if self.execution_mode == 'local'" in SOURCE
-    assert "self._refresh_stage_tool_group(4)" in SOURCE
+def test_mode_visibility_cannot_be_overridden_by_action_search():
+    assert "button.setVisible(not extension and self.execution_mode == 'actions')" in SOURCE
+    assert 'stageActionSearch' not in SOURCE + STAGE
+    assert 'def _filter_stage_actions' not in SOURCE
 
 
-def test_disclosure_disappears_when_no_secondary_actions():
-    assert "toggle.setVisible(has_secondary and primary_available)" in SOURCE
-    assert "info['pane'].setVisible(has_secondary and (not primary_available or toggle.isChecked()))" in SOURCE
-
-
-def test_search_does_not_resurrect_disabled_mode_actions():
-    assert "for button in info['actions']" in SOURCE
-    assert "button.setVisible(button in matching)" in SOURCE
+def test_package_review_remains_available_for_local_mode():
+    assert 'self.local_package_review.setVisible(True)' in SOURCE
+    assert "section['advanced'].addWidget(review)" in STAGE

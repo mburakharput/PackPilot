@@ -46,8 +46,9 @@ def test_gh_requires_auth_and_never_logs_token():
                 available_repositories()
 
 
-def test_gh_lists_accessible_repos_deduplicated():
+def test_gh_lists_accessible_repos_deduplicated(monkeypatch):
     import subprocess
+    monkeypatch.setattr(subprocess, 'CREATE_NO_WINDOW', 0x08000000, raising=False)
     pages = [[{'full_name':'Team/Tool', 'name':'Tool','private':True,'html_url':'https://github.com/Team/Tool'},
               {'full_name':'team/tool', 'name':'Tool', 'private':True}],
              [{'full_name':'Org/App','name':'App','private':False},
@@ -60,6 +61,7 @@ def test_gh_lists_accessible_repos_deduplicated():
     assert [r['repository'].casefold() for r in repos] == ['org/app', 'team/tool']
     assert repos[-1]['private'] is True
     assert run.call_args_list[1].args[0][:3] == ['gh','api','--paginate']
+    assert all(call.kwargs['creationflags'] == 0x08000000 for call in run.call_args_list)
 
 
 def test_saved_and_single_use_sources_share_packing_form():

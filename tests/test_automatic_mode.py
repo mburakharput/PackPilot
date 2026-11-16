@@ -11,6 +11,66 @@ def test_automatic_mode_is_default_and_persisted_separately_from_executor_mode()
     assert "self.execution_mode = self.config.get('default_execution_mode', 'local')" in MAIN
 
 
+def test_automatic_continues_with_shared_builder_only_after_matching_test():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from main import MainWindow
+
+    context = (None, 'github', 'owner/project')
+    pending = {'context': context, 'phase': 'test', 'release': True}
+    host = SimpleNamespace(
+        _expert_profile_context=lambda: context,
+        _expert_source_commit='tested-commit',
+        _expert_last_test=(context, 'tested-commit', 1),
+        _start_expert_stage_package=Mock(),
+        thread=None,
+    )
+    MainWindow._continue_automatic_build(host, pending)
+    host._start_expert_stage_package.assert_not_called()
+    host._expert_last_test = (context, 'older-commit', 0)
+    MainWindow._continue_automatic_build(host, pending)
+    host._start_expert_stage_package.assert_not_called()
+    host._expert_last_test = (context, 'tested-commit', 0)
+    MainWindow._continue_automatic_build(host, pending)
+    host._start_expert_stage_package.assert_called_once_with(automatic=True)
+
+
+def test_automatic_publication_uses_verified_approval_without_second_prompt(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    import recovery_storage
+    import release_preparation_dialog as dialog
+    import universal_release
+
+    package = {'artifact': tmp_path / 'PackPilot.exe', 'receipt': tmp_path / 'receipt.json',
+               'destination': object(), 'app': 'PackPilot', 'version': '1.3.25'}
+    approval = 'PUBLISH owner/release v1.3.25 verified-digest'
+    context = {'profile': str(tmp_path / 'profile.json'), 'key': str(tmp_path / 'key.pem'),
+               'universal_approval': approval, 'evidence': 'test.json',
+               'signature': 'test.sig', 'test_key': 'test.pem'}
+    host = SimpleNamespace(config={}, _save_config=Mock())
+    monkeypatch.setattr(universal_release, 'load_profile', lambda *a, **k: {'trusted_fingerprint': 'verified'})
+    monkeypatch.setattr(universal_release, 'trusted_public', Mock())
+    monkeypatch.setattr(recovery_storage, 'read', lambda _path: {'delivery': {}})
+    prompt = Mock(side_effect=AssertionError('Extra publication prompt'))
+    launch = Mock(return_value=True)
+    monkeypatch.setattr(dialog, 'ask_publication_approval', prompt)
+    monkeypatch.setattr(dialog, 'launch', launch)
+
+    assert dialog.start_universal(host, tmp_path, tmp_path / 'signing.json', package, context,
+                                  'universal-publish', automatic_first_release=False)
+    options = launch.call_args.args[4]
+    assert options[options.index('--approval') + 1] == approval
+    assert options[-6:] == ['--test-evidence', 'test.json', '--test-signature', 'test.sig',
+                            '--trusted-test-key', 'test.pem']
+    assert dialog.start_universal(host, tmp_path, tmp_path / 'signing.json', package, context,
+                                  'universal-publish', automatic_first_release=True)
+    options = launch.call_args.args[4]
+    assert options[options.index('--approval') + 1] == 'PUBLISH FIRST owner/release v1.3.25 verified-digest'
+    assert '--first-release' in options
+    prompt.assert_not_called()
+
+
 def test_home_cards_route_to_existing_workflows():
     for label in ('Kurulum dosyası oluştur', 'Yeni sürüm hazırla',
                   'Hazır paketi kontrol et', 'Önceki işlemler'):
@@ -19,21 +79,22 @@ def test_home_cards_route_to_existing_workflows():
     assert 'self._prepare_full_draft' in MAIN
     assert "str(ROOT / 'recovery_cli.py'), 'import-package'" in MAIN
     assert 'self._open_history_page(automatic=True)' in MAIN
-    assert "QLabel('Sürüm')" in MAIN
+    assert "QLabel('Hedef sürüm')" in MAIN
     assert 'self._suggest_version' in MAIN
     assert 'self.version.setText(value)' in MAIN
 
 
 def test_automatic_workflow_tracks_planned_stages_without_leaving_home():
-    automate = MAIN.split('    def _automate(', 1)[1].split('    def ', 1)[0]
+    automate = MAIN.split('    def _check_registered_source(', 1)[1].split('    def ', 1)[0]
     launch = MAIN.split('    def _launch(', 1)[1].split('    def ', 1)[0]
     worker_line = MAIN.split('    def _worker_line(', 1)[1].split('    def ', 1)[0]
     assert 'workflow_stages=workflow_stages' in automate
     assert 'self._workflow_stage_plan = tuple(workflow_stages or ())' in launch
     assert 'self._refresh_stage_journal()' in worker_line
     percent = MAIN.split('    def _set_stage_percentage(', 1)[1].split('    def ', 1)[0]
-    assert "self.progress_stage_count.setText(f'{completed}/{total} aşama tamamlandı')" in percent
-    assert 'self.operation_progress.setValue(percent)' in percent
+    assert "self.progress_stage_count.setText(f'{completed}/{total} tamamlandı')" in percent
+    assert '(completed * 100 // total)' not in percent
+    assert 'self._render_overall_progress()' in percent
     assert "self.operation_phase.setText(current['title'])" in worker_line
     assert 'self.stage_stack.setCurrentIndex' not in automate
 
@@ -48,18 +109,27 @@ def test_cancel_result_and_stage_plan_reach_persistent_and_visible_summaries():
     finished = MAIN.split('    def _finished(self, result):', 1)[1].split('    def ', 1)[0]
     assert 'error=message, cancelled=result == 130' in finished
     assert 'stage_results = stage_summary' in finished
-    assert 'workflow_stages)' in finished
+    assert 'workflow_stages, preserve_titles=preserve_titles)' in finished
 
 
 def test_local_source_entrypoint_flows_through_auto_worker_without_ui_scan():
-    choose = MAIN.split('    def _choose_local_source(', 1)[1].split('    def ', 1)[0]
+    select = MAIN.split('    def _accept_automatic_local_source(', 1)[1].split('    def ', 1)[0]
     args = MAIN.split('    def _local_source_argument(', 1)[1].split('    def ', 1)[0]
-    automate = MAIN.split('    def _automate(', 1)[1].split('    def ', 1)[0]
-    assert "self._local_source_entries[app] = str(entry)" in choose
+    automate = MAIN.split('    def _check_registered_source(', 1)[1].split('    def ', 1)[0]
+    assert 'self._local_source_entries[app] = str(entrypoint)' in select
     assert "'--local-entrypoint', entrypoint" in args
     assert 'workflow.py' in automate
-    assert 'inspect_project(' not in choose
-    assert 'QFileDialog.getExistingDirectory' not in choose
+    assert 'inspect_project(' not in select
+    assert 'QFileDialog.getExistingDirectory' not in select
+
+
+def test_automatic_local_source_uses_one_visible_picker_and_safe_drop_target():
+    segment = MAIN.split('    def _build_automatic_home(', 1)[1].split('    def _refresh_automatic_home(', 1)[0]
+    assert "QPushButton('Kaynak dosyası seç…')" in segment
+    assert 'AutomaticSourceDropField()' in segment
+    assert 'AutomaticSourceDropPage()' in segment
+    assert 'self.automatic_folder_browse' not in segment
+    assert 'sourceDropped.connect(self._accept_automatic_local_source)' in segment
 
 
 def test_local_receipt_is_consumed_on_worker_and_not_dumped_to_log():
@@ -70,12 +140,11 @@ def test_local_receipt_is_consumed_on_worker_and_not_dumped_to_log():
     assert 'self._local_source_receipt = receipt' in worker_line
 
 
-def test_auto_mode_signs_only_apps_with_pinned_updater_profiles():
-    automate = MAIN.split('    def _automate(', 1)[1].split('    def ', 1)[0]
-    assert 'from automatic_signing import signing_support' in automate
-    assert 'sign_update = not check_only and signing_support(app)' in automate
-    assert "'--sign-update', '--signing-config'" in automate
-    assert 'key_status(SIGNING_SETTINGS, app)' in automate
+def test_registered_source_check_does_not_start_a_build_or_update_signing():
+    check = MAIN.split('    def _check_registered_source(', 1)[1].split('    def ', 1)[0]
+    assert "command.append('--check-only')" in check
+    assert '--release-review' not in check
+    assert '--sign-update' not in check
 
 
 def test_automatic_package_review_uses_pinned_key_and_existing_status_ui():
@@ -100,12 +169,10 @@ def test_unsupported_windows_signing_is_reported_as_unsigned():
     assert "signing_evidence.get('status') == 'verified'" in finished
 
 
-def test_supported_windows_auto_sign_requires_existing_enrolled_key_before_build():
-    automate = MAIN.split('    def _automate(', 1)[1].split('    def ', 1)[0]
-    assert "sign_update = not check_only and signing_support(app)" in automate
-    assert 'if key_status(SIGNING_SETTINGS, app) is None:' in automate
-    assert "'--sign-update', '--signing-config'" in automate
-    assert 'yeni anahtar oluşturulmadı' in automate.casefold()
+def test_automatic_setup_enters_common_pipeline_before_release_preparation():
+    automatic = MAIN.split('    def _automatic_prepare_publish(', 1)[1].split('    def ', 1)[0]
+    assert 'self._start_automatic_stages(release=True)' in automatic
+    assert 'self._offer_automatic_release_preparation(' in MAIN
 
 
 def test_both_modes_keep_stage_navigation_available():
@@ -127,5 +194,4 @@ def test_changing_project_keeps_automatic_home_visible():
 
 def test_settings_return_to_automatic_home():
     method = MAIN.split('    def _close_settings(self):', 1)[1].split('    def ', 1)[0]
-    assert "if self.usage_mode == 'automatic':" in method
-    assert 'self.stage_stack.setCurrentIndex(self.home_page_index)' in method
+    assert 'self._open_dashboard()' in method

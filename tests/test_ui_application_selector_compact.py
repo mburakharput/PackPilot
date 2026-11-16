@@ -5,8 +5,8 @@ SOURCE = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='u
 
 def test_category_and_app_share_one_compact_row():
     assert 'top = QHBoxLayout()' in SOURCE
-    assert 'top.addWidget(self.category_choice, 1)' in SOURCE
-    assert 'top.addWidget(self.app_choice, 2)' in SOURCE
+    assert 'expert_source_layout.addWidget(self.category_choice, 0, 1)' in SOURCE
+    assert 'expert_source_layout.addWidget(app_choice_frame, 1, 1)' in SOURCE
     assert 'top.addWidget(self.theme,' not in SOURCE
 
 

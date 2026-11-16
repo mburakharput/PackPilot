@@ -66,8 +66,9 @@ def github_logo(repository, slug, *, runner=subprocess.run, cache_root=None):
     """Only GitHub API endpoints for a validated owner/repo; no arbitrary URL downloads."""
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository):
         raise ValueError('Geçersiz GitHub deposu')
+    no_console = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
     tree = runner(['gh', 'api', f'repos/{repository}/git/trees/HEAD?recursive=1'],
-                  capture_output=True, timeout=30, check=True)
+                  capture_output=True, timeout=30, check=True, creationflags=no_console)
     entries = json.loads(tree.stdout.decode('utf-8'))
     if entries.get('truncated'):
         return None
@@ -79,7 +80,7 @@ def github_logo(repository, slug, *, runner=subprocess.run, cache_root=None):
     from urllib.parse import quote
     target = f'repos/{repository}/contents/{quote(selected, safe="/")}'
     response = runner(['gh', 'api', '-H', 'Accept: application/vnd.github.raw+json', target],
-                      capture_output=True, timeout=30, check=True)
+                      capture_output=True, timeout=30, check=True, creationflags=no_console)
     extension = Path(selected).suffix.lower()
     blob = response.stdout
     if not valid_image(blob, extension):

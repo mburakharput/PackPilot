@@ -13,6 +13,6 @@ def test_source_actions_precede_pr_actions_and_are_two_columns():
 
 
 def test_status_texts_appear_with_heading_not_on_separate_row():
-    assert 'progress_heading.addWidget(self.operation_progress, 0, Qt.AlignRight)' in SRC
-    assert 'self.statusBar().addWidget(self.progress_stage_count)' in SRC
+    assert 'progress_heading.addWidget(self.operation_progress)' in SRC
+    assert 'progress_title_row.addWidget(self.progress_stage_count' in SRC
     assert 'layout.addLayout(status_row)' not in SRC

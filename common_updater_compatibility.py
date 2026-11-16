@@ -10,8 +10,12 @@ class UpdaterCheck:
 
 # Confirmed from the old conversation's updater-code inspection. Others fail closed.
 ASSET_PREFIX = {'rundows':'RunDows', 'playlist-studio':'PlaylistStudio',
-                'kanalizasyon':'Kanal-i-zasyon', 'mediasist':'MediAsist', 'mizansen':'Mizansen'}
+                'kanalizasyon':'Kanal-i-zasyon', 'mediasist':'MediAsist', 'mizansen':'Mizansen',
+                'packpilot':'Package-Pilotage'}
 TAG_PREFIX = {key: value+'-v' for key,value in ASSET_PREFIX.items()}
+
+def packpilot_setup_name(version: str) -> str:
+ return f'PackPilot-{version}-64bit.exe'
 
 
 def required_assets(app: str, version: str) -> tuple[str, ...]:
@@ -21,7 +25,8 @@ def required_assets(app: str, version: str) -> tuple[str, ...]:
  if not isinstance(version,str) or not VERSION.fullmatch(version):
   raise ValueError('Geçersiz sürüm')
  prefix = f'{ASSET_PREFIX[app]}-{version}'
- return (f'{prefix}-Setup-x64.exe', f'{prefix}-manifest.json', f'{prefix}-manifest.json.sig')
+ setup = packpilot_setup_name(version) if app == 'packpilot' else f'{prefix}-Setup-x64.exe'
+ return (setup, f'{prefix}-manifest.json', f'{prefix}-manifest.json.sig')
 
 
 def check_updater(app: str, version: str, tag: str, assets) -> UpdaterCheck:

@@ -1,6 +1,7 @@
+from ui_contract_sources import read_ui_contract
 from pathlib import Path
 
-SOURCE = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+SOURCE = read_ui_contract(Path(__file__).resolve().parents[1])
 
 
 def test_package_checkbox_has_explicit_checked_and_unchecked_states():

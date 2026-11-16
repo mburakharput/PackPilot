@@ -5,7 +5,9 @@ from job_lock import locked
 
 
 @pytest.fixture
-def job(tmp_path):
+def job(tmp_path, monkeypatch):
+    from common_release_layout import RELEASE_REPOSITORY
+    monkeypatch.setattr('common_release_layout.target_for', lambda *args: RELEASE_REPOSITORY)
     path = create(tmp_path / 'Jobs', 'rundows', '1.2.3')
     record(path, 'draft', {'plan': {'app': 'rundows', 'version': '1.2.3', 'tag': 'RunDows-v1.2.3',
                                    'repository': 'mburakharput/uygulama-guncellemeleri'}})
@@ -67,6 +69,42 @@ def test_valid_cleanup_leaves_other_jobs_and_completion_record(job):
     assert cleanup(job, proof(), app='rundows', version='1.2.3', remote_checker=lambda *a, **k: proof())
     assert not job.exists() and other.exists()
     assert (job.parent / (job.name + '.completed.json')).exists()
+
+
+def test_readonly_managed_file_is_removed_after_remote_verification(job):
+    import stat
+    file = job / 'source' / 'readonly.txt'
+    file.write_text('owned source copy')
+    file.chmod(stat.S_IREAD)
+    record(job, 'remote_verify', proof())
+    assert cleanup(job, proof(), app='rundows', version='1.2.3', remote_checker=lambda *a, **k: proof())
+    assert not job.exists()
+
+
+def test_failed_cleanup_does_not_write_completion_record(job, monkeypatch, capsys):
+    import common_job_workspace
+    record(job, 'remote_verify', proof())
+    def locked(*args, **kwargs):
+        raise PermissionError(13, 'synthetic locked file', str(job / 'source'))
+    monkeypatch.setattr(common_job_workspace.shutil, 'rmtree', locked)
+    with pytest.raises(PermissionError):
+        cleanup(job, proof(), app='rundows', version='1.2.3', remote_checker=lambda *a, **k: proof())
+    assert job.exists()
+    assert not (job.parent / (job.name + '.completed.json')).exists()
+    assert 'WORKSPACE_CLEANUP_DETAIL=' in capsys.readouterr().out
+
+
+def test_owner_change_during_remote_check_blocks_removal(job):
+    record(job, 'remote_verify', proof())
+    def remote(*args, **kwargs):
+        marker = job / '.job-owner.json'
+        data = json.loads(marker.read_bytes())
+        data['nonce'] = 'changed-during-remote-check'
+        marker.write_text(json.dumps(data))
+        return proof()
+    with pytest.raises(ValueError, match='sahiplik'):
+        cleanup(job, proof(), app='rundows', version='1.2.3', remote_checker=remote)
+    assert job.exists()
 
 
 def test_same_job_cannot_run_concurrently_and_lock_released_on_error(job):

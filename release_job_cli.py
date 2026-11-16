@@ -41,18 +41,25 @@ def execute(args):
         result = verify_draft(path, args.trusted_key)
         print('Taslak uzak bayt doğrulaması:', json.dumps(result, ensure_ascii=False))
     elif args.action == 'publish':
-        if not all((args.trusted_key, args.test_evidence, args.test_signature, args.trusted_test_key, args.approval)):
-            raise ValueError('Yayın onayı ve bağımsız imzalı Windows kurulum testi gereklidir')
+        if not all((args.trusted_key, args.approval)):
+            raise ValueError('Güvenilir yayın açık anahtarı ve son onay gerekli')
         from common_job_workspace import state
         saved = state(path)['steps'].get('draft')
         if not saved:
             raise ValueError('Doğrulanmış taslak bulunamadı')
+        from common_release_final import first_release_approval
+        first_release = getattr(args, 'first_release', False)
         expected = approval_text(saved['plan'])
+        if first_release:
+            expected = first_release_approval(expected)
         if args.approval != expected:
             raise ValueError('Yayın onayı hedef ve dosya özetleriyle eşleşmiyor')
         result = finalize(path, args.trusted_key, approval=args.approval,
                           test_evidence=args.test_evidence, test_signature=args.test_signature,
-                          trusted_test_key=args.trusted_test_key, clean=False)
+                          trusted_test_key=args.trusted_test_key, clean=False,
+                          **({'windows_test_override': args.windows_test_override}
+                             if getattr(args, 'windows_test_override', None) else {}),
+                          **({'first_release': True} if first_release else {}))
         print('GitHub yayını uzak baytlarla doğrulandı:', json.dumps(result, ensure_ascii=False))
     else:
         raise ValueError('Bilinmeyen eylem')
@@ -69,9 +76,11 @@ def main(argv=None):
     parser.add_argument('--approve-draft', action='store_true')
     parser.add_argument('--notes', help='Kullanıcı tarafından gözden geçirilmiş Türkçe sürüm notları')
     parser.add_argument('--approval')
+    parser.add_argument('--first-release', action='store_true')
     parser.add_argument('--test-evidence')
     parser.add_argument('--test-signature')
     parser.add_argument('--trusted-test-key')
+    parser.add_argument('--windows-test-override')
     args = parser.parse_args(argv)
     try:
         return execute(args)

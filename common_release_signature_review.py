@@ -15,10 +15,12 @@ def review(data, trusted_public_key):
         raise ValueError('Paket imzası eksik')
     from pathlib import Path
     checksum = by_name.get(artifact['name'] + '.sha256')
-    if checksum is None or Path(checksum['path']).read_text(encoding='ascii').strip() != artifact['sha256'] + '  ' + artifact['name']:
+    if checksum is None or Path(checksum['path']).read_text(encoding='utf-8').strip() != artifact['sha256'] + '  ' + artifact['name']:
         raise ValueError('SHA-256 yan dosyasının içeriği paketle uyuşmuyor')
     result = verify_release_artifact(artifact['path'], signature['path'], trusted_public_key, artifact['sha256'])
-    if data.get('source_commit'):
+    if data.get('source_commit') or data.get('source_kind') or data['receipt'].get('source_sha256'):
+        from source_provenance import describe
+        describe(data['receipt'])
         import json
         import hashlib
         from cryptography.hazmat.primitives import serialization

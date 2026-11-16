@@ -5,6 +5,7 @@ import os
 import sys
 from pathlib import Path
 from release_flow import kind_for
+from path_safety import resolve_existing
 
 
 class NoTestRecipe(ValueError):
@@ -18,14 +19,17 @@ def describe(source, app, version):
     suites = [name for name in ('tests', 'update_tests') if (source / name).is_dir()]
     files = []
     python_suite_files = [path for name in suites for path in (source / name).rglob('*.py')]
-    if app == 'package-pilotage':
-        from pilotage_package import TEST_FILES
+    own_source = all((source / name).is_file() for name in
+                     ('packpilot_package.py', 'frozen_cli.py', 'tools/build_packpilot_payload.py'))
+    if app == 'packpilot' or own_source:
+        from packpilot_package import TEST_FILES
         mode = 'pilotage-smoke'
-        commands = [[sys.executable, str(source / 'pilotage_package.py'), str(source), version, '--test']]
-        files = [source / name for name in (*TEST_FILES, 'pilotage_package.py', 'tools/run_audit_tests.py')]
+        source_version = (source / 'VERSION.txt').read_text(encoding='utf-8-sig').strip() if own_source else version
+        commands = [[os.path.normcase(sys.executable), 'packpilot_package.py', '.', source_version, '--test']]
+        files = [source / name for name in (*TEST_FILES, 'packpilot_package.py', 'tools/run_audit_tests.py')]
     elif suites and (python_suite_files or 'python' in technology['root_technologies']):
         mode = 'pytest'
-        commands = [[sys.executable, '-m', 'pytest', '-q', *suites]]
+        commands = [[os.path.normcase(sys.executable), '-m', 'pytest', '-q', *suites]]
         files += python_suite_files
         files += [source / name for name in ('pytest.ini', 'pyproject.toml', 'setup.cfg', 'conftest.py') if (source / name).is_file()]
     elif 'node' in technology['root_technologies'] and (source / 'package.json').is_file():
@@ -62,6 +66,8 @@ def describe(source, app, version):
                          'test' in path.stem.casefold()
                          or any(part.casefold() in ('test', 'tests')
                                 for part in path.relative_to(source).parts[:-1])]
+        if not test_projects:
+            raise NoTestRecipe('Tek bir doğrulanabilir .NET test projesi gerekli')
         if len(test_projects) != 1:
             raise ValueError('Tek bir doğrulanabilir .NET test projesi gerekli')
         mode = 'dotnet-tests'
@@ -89,7 +95,7 @@ def describe(source, app, version):
             test_sources = sorted(path for path in (source / 'src' / 'test').rglob('*.java')
                                   if not path.is_symlink()) if (source / 'src' / 'test').is_dir() else []
             if not test_sources:
-                raise ValueError('Maven için src/test altında Java test kaynağı bulunamadı')
+                raise NoTestRecipe('Maven için src/test altında Java test kaynağı bulunamadı')
             mode = 'maven-tests'
             maven = 'mvn.cmd' if os.name == 'nt' else 'mvn'
             commands = [[maven, '-B', 'test']]
@@ -101,7 +107,7 @@ def describe(source, app, version):
             test_sources = sorted(path for path in (source / 'src' / 'test').rglob('*.java')
                                   if not path.is_symlink()) if (source / 'src' / 'test').is_dir() else []
             if not test_sources:
-                raise ValueError('Gradle için src/test altında Java test kaynağı bulunamadı')
+                raise NoTestRecipe('Gradle için src/test altında Java test kaynağı bulunamadı')
             wrapper = source / ('gradlew.bat' if os.name == 'nt' else 'gradlew')
             gradle_executable = str(wrapper) if wrapper.is_file() and not wrapper.is_symlink() else ('gradle.bat' if os.name == 'nt' else 'gradle')
             mode = 'gradle-tests'
@@ -111,11 +117,41 @@ def describe(source, app, version):
                                         source / 'gradle' / 'wrapper' / 'gradle-wrapper.properties')
                       if path.is_file() and not path.is_symlink()]
         else:
-            raise ValueError('Java projesi için tek bir Maven veya Gradle test tarifi gerekli')
+            raise NoTestRecipe('Java projesi için tek bir Maven veya Gradle test tarifi gerekli')
+    elif 'rust' in technology['root_technologies']:
+        manifest = source / 'Cargo.toml'
+        if manifest.is_symlink() or not manifest.is_file():
+            raise NoTestRecipe('Rust için Cargo.toml bulunamadı')
+        mode = 'cargo-tests'
+        commands = [['cargo', 'test', '--locked'] if (source / 'Cargo.lock').is_file()
+                    else ['cargo', 'test']]
+        files = [manifest]
+        files += [source / name for name in ('Cargo.lock', 'rust-toolchain.toml', 'rust-toolchain')
+                  if (source / name).is_file()]
+        files += [path for base in ('src', 'tests') if (source / base).is_dir()
+                  for path in (source / base).rglob('*.rs')
+                  if not path.is_symlink() and not any(part in {'.git', 'target'} for part in path.relative_to(source).parts)]
+    elif 'go' in technology['root_technologies']:
+        manifest = source / 'go.mod'
+        if manifest.is_symlink() or not manifest.is_file():
+            raise NoTestRecipe('Go için go.mod bulunamadı')
+        go_tests = [path for path in source.rglob('*_test.go')
+                    if not path.is_symlink() and not any(part in {'.git', 'vendor', 'build', 'dist'}
+                    for part in path.relative_to(source).parts)]
+        if not go_tests:
+            raise NoTestRecipe('Go projesinde çalıştırılabilir *_test.go bulunamadı')
+        mode = 'go-tests'
+        commands = [['go', 'test', './...']]
+        files = [manifest]
+        files += [source / name for name in ('go.sum', 'go.work', 'go.work.sum')
+                  if (source / name).is_file()]
+        files += [path for path in source.rglob('*.go')
+                  if not path.is_symlink() and not any(part in {'.git', 'vendor', 'build', 'dist'}
+                  for part in path.relative_to(source).parts)]
     elif 'cpp' in technology['root_technologies']:
         preset_file = source / 'CMakePresets.json'
         if preset_file.is_symlink() or not preset_file.is_file():
-            raise ValueError('CMake için açık bir CMakePresets.json test tarifi gerekli')
+            raise NoTestRecipe('CMake için açık bir CMakePresets.json test tarifi gerekli')
         try:
             presets = json.loads(preset_file.read_text(encoding='utf-8-sig'))
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:
@@ -150,9 +186,9 @@ def describe(source, app, version):
         mode = 'pytest'
         commands = [[sys.executable, '-m', 'pytest', '-q', *suites]]
         files = [source / name for name in ('pytest.ini', 'pyproject.toml', 'setup.cfg', 'conftest.py') if (source / name).is_file()]
-    elif kind_for(app) == 'extension':
+    elif app != 'generic-project' and kind_for(app) == 'extension':
         mode = 'extension-checks'
-        commands = [[sys.executable, str(Path(__file__).with_name('paketleyici.py')), '--app', app,
+        commands = [[os.path.normcase(sys.executable), str(Path(__file__).with_name('paketleyici.py')), '--app', app,
                      '--source', str(source), '--expected-version', version]]
         files = [source / 'manifest.json']
         for script in sorted(source.rglob('*.js')):
@@ -162,8 +198,9 @@ def describe(source, app, version):
     else:
         raise NoTestRecipe('Yerel test tarifi bulunamadı')
     fingerprints = {}
+    resolved_source = resolve_existing(source)
     for path in sorted(set(files)):
-        if path.is_symlink() or not path.is_file() or not path.resolve().is_relative_to(source.resolve()):
+        if path.is_symlink() or not path.is_file() or not resolve_existing(path).is_relative_to(resolved_source):
             raise ValueError('Test tarifi dosyası eksik veya kaynak dışında')
         fingerprints[path.relative_to(source).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
     return {'mode': mode, 'commands': commands, 'fingerprints': fingerprints}

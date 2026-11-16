@@ -1,40 +1,47 @@
-"""Persistent primary navigation: source-level regression, no Qt dependency."""
+"""Unified six-entry navigation regression (source-level, no Qt required)."""
 from pathlib import Path
 import ast
+from navigation_structure import NAVIGATION_GROUPS, group_for
 
 SOURCE = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+NAV_SOURCE = (Path(__file__).resolve().parents[1] / 'navigation_controller.py').read_text(encoding='utf-8')
 
 
 def _method(name):
-    tree = ast.parse(SOURCE)
-    cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'MainWindow')
-    node = next(node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == name)
-    return ast.get_source_segment(SOURCE, node)
+    file_source = NAV_SOURCE if name.startswith('_navigation_') else SOURCE
+    tree = ast.parse(file_source)
+    cls_name = 'NavigationControllerMixin' if name.startswith('_navigation_') else 'MainWindow'
+    cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == cls_name)
+    node = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == name)
+    return ast.get_source_segment(file_source, node)
 
 
-def test_main_navigation_always_visible_when_switching_modes():
-    mode = _method('_set_usage_mode')
-    assert 'self._update_primary_navigation_layout()' in mode
-    assert 'self._update_workflow_visibility()' in mode
-
-
-def test_navigation_buttons_have_live_callbacks():
-    for name in ('Projeden paket hazırla', 'Projelerim', 'Otomatik Mod', 'Manuel Mod',
-                 'İşlem Geçmişi', 'Windows Test Merkezi', 'Ayarlar'):
-        assert repr(name) in SOURCE
-    assert 'nav_button.clicked.connect(handler)' in SOURCE
+def test_six_main_destinations_keep_real_callbacks():
+    assert [key for key, _, _ in NAVIGATION_GROUPS] == [
+        'home', 'automatic', 'manual', 'release-center', 'history', 'settings']
+    for label in ('Ana Sayfa', 'Otomatik Mod', 'Uzman Modu', 'Yayın Merkezi', 'İşlem Geçmişi', 'Ayarlar'):
+        assert label in [caption for _, caption, _ in NAVIGATION_GROUPS]
+    assert 'nav_button.clicked.connect(lambda checked=False, k=key: self._navigation_activate_primary(k))' in SOURCE
     assert 'workspace.addWidget(self.primary_navigation, 0)' in SOURCE
 
 
-def test_workflow_does_not_hide_primary_menu():
+def test_all_secondary_entries_use_same_horizontal_tab_navigation():
+    assert 'self.section_tabs_scroll = QScrollArea()' in SOURCE
+    assert "button.setObjectName('sectionTabButton')" in NAV_SOURCE
+    assert "button.setProperty('navigationOnly', True)" in NAV_SOURCE
+    assert 'self._navigation_activate_route(r)' in NAV_SOURCE
+    assert not any('nested_layout.addWidget' in SOURCE for _ in [0])
+    assert group_for('expert-release') == 'manual'
+    assert group_for('publish-jobs') == 'release-center'
+
+
+def test_workflow_retains_primary_menu_and_journal():
     assert 'self._update_primary_navigation_layout()' in _method('_launch')
     assert 'self._update_primary_navigation_layout()' in _method('_return_to_automatic_home')
+    assert 'compact_footer.addLayout(log_footer, 0)' in SOURCE
 
 
-def test_journal_layout_does_not_pass_unsupported_alignment_argument():
-    assert 'journal_body.addLayout(log_footer, 0)' in SOURCE
-    assert 'journal_body.addLayout(log_footer, 0, Qt.AlignBottom)' not in SOURCE
-
-
-def test_settings_uses_embedded_page_and_primary_menu():
+def test_settings_stays_embedded_with_navigation_guard():
     assert "self._mark_primary_navigation('settings')" in _method('_open_settings')
+    assert '_settings_form_values()' in _method('_navigation_can_leave')
+    assert 'self._navigation_can_leave(group_for(route))' in _method('_navigation_activate_route')

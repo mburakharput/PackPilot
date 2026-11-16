@@ -14,8 +14,19 @@ def _version_tuple(value):
     return parts + (0,) * (4 - len(parts))
 
 
-def latest_stable_version(app, *, api=gh):
+def version_from_tag(app, tag):
+    """Read known historical capitalization variants, never another app's prefix."""
+    prefix = layout(app, '0.0.0').tag[:-5]
+    if not isinstance(tag, str) or not tag.casefold().startswith(prefix.casefold()):
+        return None
+    version = tag[len(prefix):]
+    return version if VERSION.fullmatch(version) else None
+
+
+def release_history(app, *, api=gh, repository=None):
     info = layout(app, '0.0.0')
+    if repository is not None and repository.casefold() != info.release_repository.casefold():
+        raise ValueError('Yayın deposu doğrulama sırasında değişti.')
     try:
         response = api('api', '--paginate', '--slurp',
                        f'repos/{info.release_repository}/releases?per_page=100')
@@ -31,17 +42,51 @@ def latest_stable_version(app, *, api=gh):
         releases = [item for page in releases for item in page]
     if any(not isinstance(item, dict) for item in releases):
         raise ValueError('GitHub sürüm listesi geçersiz; yayın kilitlendi')
+    return releases
 
-    prefix = layout(app, '0.0.0').tag[:-5]
-    stable = []
-    for item in releases:
-        tag = item.get('tag_name', '')
-        if item.get('draft') is True or item.get('prerelease') is True or not isinstance(tag, str) or not tag.startswith(prefix):
+
+def require_first_release(app, *, api=gh, repository=None, manifest_app=''):
+    prefix = layout(app, '0.0.0').tag[:-5].casefold()
+    for release in release_history(app, api=api, repository=repository):
+        tag = release.get('tag_name')
+        if not isinstance(tag, str):
+            raise ValueError('GitHub sürüm etiketi doğrulanamadı.')
+        if release.get('draft') is True:
             continue
-        version = _version_tuple(tag[len(prefix):])
+        version = tag.casefold().removeprefix('v')
+        legacy = False
+        if manifest_app and VERSION.fullmatch(version):
+            product = manifest_app.casefold()
+            assets = release.get('assets')
+            if not isinstance(assets, list):
+                raise ValueError('Önceki GitHub yayın dosyaları doğrulanamadı.')
+            names = [item.get('name') for item in assets if isinstance(item, dict)]
+            if len(names) != len(assets) or any(not isinstance(name, str) for name in names):
+                raise ValueError('Önceki GitHub yayın dosyaları doğrulanamadı.')
+            legacy = any(re.fullmatch(rf'{re.escape(product)}-(?:setup-{re.escape(version)}|{re.escape(version)}-setup)(?:-[\w.-]+)?\.exe',
+                                     name.casefold()) for name in names)
+        if tag.casefold().startswith(prefix) or legacy:
+            raise ValueError('Bu uygulamanın GitHub yayın geçmişi var. Mevcut sürümün güncellemesini seçin.')
+
+
+def stable_releases(app, *, api=gh, repository=None):
+    stable = []
+    for item in release_history(app, api=api, repository=repository):
+        text = version_from_tag(app, item.get('tag_name'))
+        if text is None:
+            continue
+        if type(item.get('draft')) is not bool or type(item.get('prerelease')) is not bool:
+            raise ValueError('GitHub sürüm durumu doğrulanamadı; yayın kilitlendi')
+        if item['draft'] or item['prerelease']:
+            continue
+        version = _version_tuple(text)
         if version is not None:
-            stable.append(version)
-    return max(stable) if stable else None
+            stable.append((version, text, item))
+    return stable
+
+
+def latest_stable_version(app, *, api=gh):
+    return max((version for version, _, _ in stable_releases(app, api=api)), default=None)
 
 
 def require_newer(app, version, *, api=gh):

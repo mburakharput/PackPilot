@@ -36,7 +36,8 @@ def verify_windows_pe(path):
 
 def receipt(path, app, version, *, kind, before_sha256=None):
  from release_flow import kind_for
- if kind_for(app)!=kind: raise ReceiptError('Uygulama ve paket türü uyuşmuyor')
+ self_desktop = app == 'packpilot' and kind == 'windows'
+ if kind_for(app)!=kind and not self_desktop: raise ReceiptError('Uygulama ve paket türü uyuşmuyor')
  if Path(path).is_symlink(): raise ReceiptError('Bağlantı paketi reddedildi')
  from path_safety import resolve_existing
  path=resolve_existing(path)
@@ -46,7 +47,7 @@ def receipt(path, app, version, *, kind, before_sha256=None):
   if path.suffix.lower()!='.zip':raise ReceiptError('ZIP bekleniyor')
   verify_extension_zip(path,app,version)
  elif kind=='source-zip':
-  from pilotage_package import verify_archive
+  from packpilot_package import verify_archive
   try:
    verify_archive(path, version)
   except zipfile.BadZipFile as exc:
@@ -55,8 +56,10 @@ def receipt(path, app, version, *, kind, before_sha256=None):
   if path.suffix.lower()!='.exe':raise ReceiptError('EXE bekleniyor')
   verify_windows_pe(path)
   from artifact_guard import WINDOWS_OUTPUTS
+  from common_updater_compatibility import packpilot_setup_name
   expected=WINDOWS_OUTPUTS.get(app)
-  if not expected or path.name!=expected[1].format(version=version): raise ReceiptError('Kurulum dosyası uygulaması veya sürümü uyuşmuyor')
+  expected_name = packpilot_setup_name(version) if self_desktop else expected[1].format(version=version) if expected else None
+  if path.name != expected_name: raise ReceiptError('Kurulum dosyası uygulaması veya sürümü uyuşmuyor')
  else: raise ReceiptError('Bilinmeyen paket türü')
  digest=sha256(path)
  if before_sha256==digest: raise ReceiptError('Önceki paketle aynı; yeni derleme doğrulanmadı')
@@ -64,6 +67,9 @@ def receipt(path, app, version, *, kind, before_sha256=None):
          'size':path.stat().st_size,'status':'candidate','signed':False,'published':False}
 
 def verify_receipt(path, data):
+ if isinstance(data,dict) and data.get('schema') == 2:
+  from generic_test_receipt import normalize
+  return normalize(path,data)
  required={'app','version','kind','file','sha256','size'}
  if not isinstance(data,dict) or not required.issubset(data) or type(data.get('size')) is not int or data['size']<=0:
   raise ReceiptError('Paket kaydı biçimi geçersiz')

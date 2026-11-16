@@ -38,8 +38,9 @@ def test_main_ui_has_result_panel():
     assert "self.result_panel.setVisible(False)" in source
     assert "getattr(self, 'operation_kind', None)" in source
     finished = source.split('    def _finished(self, result):', 1)[1].split('    def ', 1)[0]
-    assert 'self.stage_stack.setCurrentWidget(self.result_panel)' in finished
-    assert 'self.result_description.setPlainText(summary)' in finished
+    assert 'self.stage_stack.setCurrentWidget(self.result_panel)' not in finished
+    assert 'self._journal_report_ready = True' in finished
+    assert 'self.result_description.setPlainText(compact_result_display(summary))' in finished
     assert 'self.result_folder_button.setVisible(result == 0 and artifact is not None)' in finished
 
 
@@ -95,7 +96,7 @@ def test_observed_workflow_stages_are_summarized_without_inventing_later_steps()
     ]
     stages = stage_summary(messages, 1)
     assert [stage['status'] for stage in stages] == ['Tamamlandı', 'Tamamlandı', 'Başarısız']
-    assert stages[-1]['title'] == 'Testleri çalıştır'
+    assert stages[-1]['title'] == 'Projede tanımlı testleri çalıştır ve sonuçlarını doğrula'
     assert 'İmza' not in append_stage_summary('Özet', messages, 1)
 
 
@@ -114,13 +115,13 @@ def test_running_workflow_shows_current_and_waiting_stages():
 def test_failed_workflow_marks_unstarted_stages_as_skipped():
     messages = ['[1] Kaynakları GitHub’dan al / güncelle', '[2] Kaynakları ve sürümü doğrula']
     stages = stage_summary(messages, 1, ['Kaynakları hazırla', 'Kaynağı doğrula', 'Paket oluştur'])
-    assert [item['status'] for item in stages] == ['Tamamlandı', 'Başarısız', 'Atlandı']
+    assert [item['status'] for item in stages] == ['Tamamlandı', 'Başarısız', 'Başlamadı · önceki aşama başarısız']
 
 
 def test_cancelled_workflow_is_not_success_and_skips_later_stages():
     messages = ['[1] Kaynakları hazırla', '[2] Testleri çalıştır']
     stages = stage_summary(messages, 130, ['Kaynakları hazırla', 'Testleri çalıştır', 'Paket oluştur'])
-    assert [item['status'] for item in stages] == ['Tamamlandı', 'Durduruldu', 'Atlandı']
+    assert [item['status'] for item in stages] == ['Tamamlandı', 'Durduruldu', 'Başlamadı · işlem durduruldu']
 
 
 def test_unstructured_output_does_not_claim_stage_success():
@@ -146,8 +147,16 @@ def test_automatic_summary_distinguishes_skipped_test_and_unsupported_signing():
     assert 'Test sonucu: Atlandı' in report
     assert 'Güvenlik imzası: Desteklenmiyor' in report
     assert 'Yayın durumu: Hazır değil' in report
-    assert 'Geçici dosyalar: Tamamlandı' in report
     assert 'Eksik doğrulamalar: Test kanıtı' in report
+
+
+def test_final_cleanup_result_overrides_nested_project_test_output():
+    report = automatic_result_text(application='App', version='1.3.3', operation='Paketle', exit_code=1,
+        messages=['WORKSPACE_CLEANUP=failed;workspace path: test-fixture',
+                  'PROJECT_TESTS_FAILED=pytest', 'WORKSPACE_CLEANUP=completed'], artifact=None)
+    assert 'Geçici dosyalar: Tamamlandı' in report
+    assert 'İşlem sonucu: Başarısız' in report
+    assert 'Geçici dosyalar: Tamamlandı' in report
 
 
 @pytest.mark.parametrize(('technical', 'expected'), [
@@ -160,3 +169,50 @@ def test_technical_failures_get_plain_language_next_steps(technical, expected):
     assert message is not None
     assert expected in message[0]
     assert message[1]
+
+
+def test_project_test_failure_marks_tests_failed_and_build_not_completed():
+    messages = [
+        '[1] Kaynakları hazırla',
+        '[2] Proje türünü ve yapılandırmayı kontrol et',
+        '[3] Projede tanımlı testleri çalıştır',
+        '[4] Windows EXE oluşturuluyor',
+        'PROJECT_TESTS_FAILED=pytest · tests',
+    ]
+    stages = stage_summary(messages, 1, [
+        'Kaynakları hazırla', 'Proje türünü tanı', 'Testleri çalıştır',
+        'Windows EXE oluşturuluyor', 'Paket bütünlüğünü ve kanıtları doğrula'])
+    assert [s['status'] for s in stages] == [
+        'Tamamlandı', 'Tamamlandı', 'Başarısız', 'Başlamadı · önceki aşama başarısız', 'Başlamadı · önceki aşama başarısız']
+    assert '3. Projede tanımlı testleri çalıştır ve sonuçlarını doğrula — Başarısız' in append_stage_summary('Özet', messages, 1)
+
+
+def test_clean_release_draft_does_not_claim_missing_local_package(tmp_path):
+    import json
+    payload = {'verified': True, 'draft': True, 'app': 'sample', 'version': '2.0',
+               'files': {'Setup.exe': 'abc'}}
+    summary = result_text(0, tmp_path, None, 'clean_release_review',
+                          ['CLEAN_RELEASE_VERIFIED=' + json.dumps(payload)])
+    assert 'taslağı' in summary
+    assert 'yeni bir yerel paket üretilmesi beklenmez' in summary
+    assert 'herkese açık yayın değildir' in summary
+    assert 'yeni paket dosyası doğrulanamadı' not in summary
+
+
+def test_clean_release_requires_remote_verification_marker(tmp_path):
+    summary = result_text(0, tmp_path, None, 'clean_release_review', [])
+    assert 'kanıtı günlükte bulunamadı' in summary
+    assert 'yayın onaylanmış sayılmaz' in summary
+
+
+def test_clean_release_failure_cannot_claim_verified(tmp_path):
+    summary = result_text(1, tmp_path, None, 'clean_release_review',
+                          ['CLEAN_RELEASE_VERIFIED={"verified":true,"draft":true}'])
+    assert 'başarısız' in summary
+
+
+def test_clean_release_published_verification_is_distinct(tmp_path):
+    summary = result_text(0, tmp_path, None, 'clean_release_review',
+                          ['CLEAN_RELEASE_VERIFIED={"verified":true,"draft":false}'])
+    assert 'yayımlanmış olarak' in summary
+    assert 'taslağı' not in summary

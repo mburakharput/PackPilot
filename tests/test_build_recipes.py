@@ -25,6 +25,21 @@ def test_missing_recipe_does_not_execute(tmp_path):
     assert not found and 'packaging/build_windows.py' in missing
 
 
+def test_python_recipe_normalizes_windows_interpreter_path(tmp_path, monkeypatch):
+    import os
+    import test_recipes
+
+    (tmp_path / 'main.py').write_text('print("app")')
+    tests = tmp_path / 'tests'
+    tests.mkdir()
+    (tests / 'test_app.py').write_text('def test_app(): pass')
+    monkeypatch.setattr(test_recipes.sys, 'executable', r'C:\Tools\Python314\python.exe')
+
+    recipe = describe(tmp_path, 'custom-python-app', '1.0.0')
+
+    assert recipe['commands'][0][0] == os.path.normcase(test_recipes.sys.executable)
+
+
 def test_ogretmen_asistani_is_not_misclassified_as_python():
     assert 'Next.js' in KINDS['ogretmen-asistani']
     assert 'doğrulanmadı' in KINDS['ogretmen-asistani']
@@ -197,8 +212,12 @@ def test_detection_reports_existing_build_and_installer_entrypoints(tmp_path):
     (tmp_path / 'desktop' / 'build-windows.ps1').write_text('npm run build')
     (tmp_path / 'desktop' / 'setup.iss').write_text('[Setup]')
     result = detect_project(tmp_path)
-    assert result['build_entrypoints'] == ['desktop/build-windows.ps1']
-    assert result['installer_recipes'] == ['desktop/setup.iss']
+    # A sole desktop/ wrapper is intentionally unwrapped to its project root.
+    # Both recipes must still be discoverable from the same resolved root.
+    from project_roots import resolve_project_root
+    assert resolve_project_root(tmp_path) == tmp_path / 'desktop'
+    assert result['build_entrypoints'] == ['build-windows.ps1']
+    assert result['installer_recipes'] == ['setup.iss']
     assert 'Inno Setup' in result['engine_candidates']
 
 

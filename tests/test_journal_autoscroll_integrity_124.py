@@ -22,17 +22,17 @@ def test_bad_hash_or_failure_does_not_complete_verification():
         stages = stage_summary(LOG + ['FINAL_OUTPUT_VERIFIED=' + output], 0, PLAN)
         assert stages[4]['status'] == 'Atlandı'
     stages = stage_summary(LOG + [f'FINAL_OUTPUT_VERIFIED={{"artifact":"Setup.exe","sha256":"{SHA}"}}'], 1, PLAN)
-    assert stages[4]['status'] == 'Atlandı'
+    assert stages[4]['status'] == 'Başlamadı · önceki aşama başarısız'
 
 
 def test_stage_scroll_follows_current_operation_in_fixed_viewport():
-    assert 'self.journal_stage_scroll.setFixedHeight(86)' in MAIN
+    assert 'self.journal_stage_scroll.setFixedHeight(118)' in MAIN
     assert 'self.journal_stage_scroll.setWidget(self.journal_stage_panel)' in MAIN
     assert 'self.journal_stage_scroll.ensureWidgetVisible(self.journal_stage_rows[current]' in MAIN
     assert 'visible_stages = stages[start:start + 2]' not in MAIN
-    assert 'journal_layout.addLayout(self._journal_progress_heading)' in MAIN
-    assert 'progress_heading.addWidget(self.operation_progress, 0, Qt.AlignRight)' in MAIN
-    assert 'progress_heading.addWidget(self.progress_status, 0, Qt.AlignRight)' in MAIN
+    assert 'progress_column.addLayout(self._journal_progress_heading)' in MAIN
+    assert 'progress_heading.addWidget(self.operation_progress)' in MAIN
+    assert 'progress_title_row.addWidget(self.progress_status, 0, Qt.AlignRight)' in MAIN
 
 
 def test_signed_release_not_implied_by_verified_exe():

@@ -9,11 +9,13 @@ from recovery_storage import read, write
 from common_release_layout import VERSION, layout
 from catalog import SELF_APP
 
+GENERIC_VERSION = re.compile(r'[0-9]+(?:\.[0-9]+){1,3}(?:[-+][A-Za-z0-9][A-Za-z0-9.-]{0,62})?\Z')
+
 
 def _validate_identity(app, version):
-    if app != SELF_APP:
+    if app not in (SELF_APP, 'generic-project'):
         layout(app, version)
-    elif not isinstance(version, str) or not VERSION.fullmatch(version):
+    elif not isinstance(version, str) or not (GENERIC_VERSION if app == 'generic-project' else VERSION).fullmatch(version):
         raise ValueError('Geçersiz sürüm')
 
 
@@ -120,6 +122,18 @@ def cleanup(path, verification, *, app, version, remote_checker=None):
     # deletion based solely on invented success booleans.
     if remote_checker(plan, draft=False) != verification:
         raise ValueError('Temizlik öncesi uzak yayın tekrar doğrulanamadı')
-    write(path.parent / (path.name + '.completed.json'), {'owner': owner, 'verification': verification}, exclusive=True)
-    shutil.rmtree(path)
+    completion_record = path.parent / (path.name + '.completed.json')
+    if completion_record.exists() or completion_record.is_symlink():
+        raise ValueError('Mevcut tamamlanma kaydı üzerine temizlik yapılamaz')
+    from cleanup_support import checked_rmtree, report_failure
+    def recheck_owner():
+        _, current = validate(path, app, version)
+        if current != owner:
+            raise ValueError('Temizlik sırasında iş sahipliği değişti')
+    try:
+        checked_rmtree(path, owner_check=recheck_owner)
+    except (OSError, ValueError) as exc:
+        report_failure(exc, path)
+        raise
+    write(completion_record, {'owner': owner, 'verification': verification}, exclusive=True)
     return True

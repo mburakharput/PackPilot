@@ -87,7 +87,7 @@ def _managed_rundows_build_job(jobs, app, version, monkeypatch, public_key='0' *
     report.write_text('<testsuite><testcase name="sample" /></testsuite>', encoding='utf-8')
     recipe = describe(source, app, version)
     record_job(job, 'test', {'commit': commit, 'report': report.name,
-                             'sha256': sha256(report), 'recipe': recipe})
+                             'sha256': sha256(report), 'recipe': recipe, 'tests': 1})
     artifact = job / 'output' / f'RunDows-{version}-Setup-x64.exe'
     pe = bytearray(256)
     pe[:2] = b'MZ'
@@ -222,9 +222,9 @@ def test_import_finds_same_artifact_build_and_test_evidence_by_path_and_sha(tmp_
     prior = result['previous_operation_evidence'][-1]
     assert prior['job_id'] == job
     assert prior['artifact_file_evidence_verified'] is True
-    assert result['build_evidence_verified'] is True
-    assert result['test_evidence_verified'] is True
-    assert 'previous_test_evidence' not in result['missing']
+    assert result['build_evidence_verified'] is False
+    assert result['test_evidence_verified'] is False
+    assert 'previous_test_evidence' in result['missing']
 
 
 def test_signed_package_does_not_inherit_missing_test_evidence(tmp_path):
@@ -235,7 +235,7 @@ def test_signed_package_does_not_inherit_missing_test_evidence(tmp_path):
     OperationHistory(queue.path).record_file(job, artifact)
     result = review_existing_package('rundows', artifact, trusted_public,
                                      history_path=queue.path)
-    assert result['build_evidence_verified'] is True
+    assert result['build_evidence_verified'] is False
     assert result['test_evidence_verified'] is False
     assert 'previous_test_evidence' in result['missing']
     assert result['release_eligible'] is False
@@ -371,3 +371,23 @@ def test_invalid_package_does_not_create_review_job(tmp_path, capsys, monkeypatc
         recovery_cli.main(['import-package', '--jobs', str(jobs), '--app', 'rundows',
                            '--artifact', str(artifact)])
     assert not jobs.exists()
+
+
+def test_recorded_sign_hash_cannot_override_invalid_cryptographic_signature(tmp_path, monkeypatch):
+    from build_receipt import sha256
+    key = Ed25519PrivateKey.generate()
+    private, public = _pem_files(tmp_path, 'publisher', key)
+    raw = key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw).hex()
+    job, artifact = _managed_rundows_build_job(tmp_path / 'Jobs', 'rundows', '1.2.3', monkeypatch, raw)
+    config = tmp_path / 'signing.json'
+    enroll_key(config, 'rundows', private, fingerprint(key))
+    from common_job_sign import execute
+    execute(job, config, public)
+    artifact.with_name(artifact.name + '.sig').write_bytes(bytes(64))
+    assert state(job)['steps']['sign']['sha256'] == sha256(artifact)
+    report = review_existing_package('rundows', artifact, public,
+        jobs_directory=tmp_path / 'Jobs', history_path=tmp_path / 'history.json')
+    assert report['package_signature_verified'] is False
+    assert report['updater_manifest_verified'] is False
+    assert report['managed_job_evidence']['sign_evidence_verified'] is False
+    assert report['release_eligible'] is False

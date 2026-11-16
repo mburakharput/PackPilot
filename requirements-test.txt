@@ -1,0 +1,4 @@
+# Windows and local test environment (includes build-tool integration tests).
+-r requirements-build.txt
+pytest>=8,<10
+pytest-qt>=4.4,<5

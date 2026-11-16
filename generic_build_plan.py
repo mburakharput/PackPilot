@@ -24,7 +24,15 @@ def _json_object(path):
 
 def check_plan_tools(plan, *, locator=None):
     """Read-only check for executable tools required by a resolved candidate plan."""
-    locator = locator or shutil.which
+    if locator is None:
+        from tool_check import check_tools
+        installed = check_tools()
+        def locator(name):
+            direct = shutil.which(name)
+            if direct:
+                return direct
+            return next((item['path'] for item in installed.values()
+                         if item.get('path') and Path(item['path']).stem.lower() == Path(name).stem.lower()), None)
     missing, found, seen = [], [], set()
     if plan.get('issues') or not plan.get('steps'):
         return {'ready': False, 'found': found, 'missing': missing,
@@ -53,7 +61,8 @@ def plan_candidate(source, output, *, selected_recipe=None):
     """Produce explicit argv steps for an untrusted source tree without running it."""
     from technology_detection import detect_project
 
-    root = resolve_existing(Path(source).expanduser())
+    from project_roots import resolve_project_root
+    root = resolve_project_root(resolve_existing(Path(source).expanduser()))
     output = Path(output).expanduser().absolute()
     detected = detect_project(root)
     root_technologies = set(detected['root_technologies'])
@@ -73,6 +82,11 @@ def plan_candidate(source, output, *, selected_recipe=None):
     selection_required = False
 
     if 'electron' in root_technologies:
+        from electron_project import inspect_project as inspect_electron_project
+        desktop = inspect_electron_project(root)
+        if desktop and desktop['nextjs'] and desktop['app_dir'] != '.':
+            from next_electron_adapter import plan
+            return plan(root,output,desktop)
         package = _json_object(root / 'package.json')
         if package is None:
             issues.append('Kök Electron package.json okunamadı')
@@ -154,10 +168,22 @@ def plan_candidate(source, output, *, selected_recipe=None):
             issues.append('.NET uygulama projesi bulunamadı')
 
     elif 'java' in root_technologies:
+        from java_windows_adapter import source_plan
+        direct = None
+        try:
+            direct = source_plan(root, output)
+        except (OSError, ValueError) as exc:
+            issues.append(str(exc))
         pom = root / 'pom.xml'
         gradle = [root / name for name in ('build.gradle', 'build.gradle.kts')
                   if (root / name).is_file() and not (root / name).is_symlink()]
-        if pom.is_file() and not pom.is_symlink() and not gradle:
+        if direct is not None and (pom.exists() or gradle):
+            issues.append('JDK ve Maven/Gradle tarifleri birlikte tanımlanamaz; tek yöntem seçin.')
+        elif direct is not None:
+            engine = 'JDK'
+            steps = direct
+            output_kind = 'java-package-candidate'
+        elif pom.is_file() and not pom.is_symlink() and not gradle:
             engine = 'Maven'
             steps = [['mvn.cmd', '-B', 'package']]
             output_kind = 'java-package-candidate'

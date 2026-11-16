@@ -3,10 +3,11 @@ from pathlib import Path
 S = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
 
 
-def test_source_panel_has_single_compact_connection_row():
+def test_settings_github_page_owns_single_compact_connection_row():
     assert 'github_account_row.addWidget(self.github_login_button)' in S
     assert 'github_account_row.addWidget(self.github_check_button)' in S
-    assert 'source_form.addLayout(github_account_row)' in S
+    assert 'github_layout.addLayout(self.github_account_row)' in S
+    assert 'source_form.addLayout(github_account_row)' not in S
     assert 'github_account_state' not in S
     assert 'githubAccountState' not in S
 

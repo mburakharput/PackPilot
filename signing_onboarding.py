@@ -28,7 +28,8 @@ def provision_missing_key(config_path, app, *, key_directory=None):
         if info['fingerprint'] != existing['fingerprint']:
             raise SigningError('Kayıtlı imza parmak izi uyuşmuyor; otomatik değiştirme yasak')
         return existing, False
-    directory = Path(key_directory).expanduser() if key_directory is not None else config.parent / 'private-signing-keys'
+    from signing_key_directory import key_directory as configured_key_directory
+    directory = Path(key_directory).expanduser() if key_directory is not None else configured_key_directory(config)
     if directory.is_symlink():
         raise SigningError('Anahtar dizini sembolik bağlantı olamaz')
     directory.mkdir(parents=True, exist_ok=True)

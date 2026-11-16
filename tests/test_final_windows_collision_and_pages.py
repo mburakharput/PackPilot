@@ -34,4 +34,4 @@ def test_history_and_release_are_embedded():
     assert "('_history_page')" not in main or 'self._open_history_page' in main
     assert 'self._queue_dialog.embedded_history_callback = self._open_history_page' in main
     assert 'self._queue_dialog.embedded_release_callback = self._open_release_status_page' in main
-    assert 'self.statusBar().addWidget(self.progress_stage_count)' in main
+    assert 'progress_title_row.addWidget(self.progress_stage_count' in main

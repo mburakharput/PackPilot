@@ -22,10 +22,10 @@ def test_rejects_job_not_owned_by_manager():
         release_job_cli.execute(args('inspect'))
 
 
-def test_missing_evidence_blocks_before_remote_calls():
+def test_missing_key_and_approval_block_before_remote_calls():
     with patch.object(release_job_cli, 'validate', return_value=(Path('/fake'), {'app':'mizansen'})), \
          patch.object(release_job_cli, 'finalize') as finalize:
-        with pytest.raises(ValueError, match='bağımsız imzalı'):
+        with pytest.raises(ValueError, match='açık anahtarı ve son onay gerekli'):
             release_job_cli.execute(args())
         finalize.assert_not_called()
 

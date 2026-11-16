@@ -1,22 +1,22 @@
-"""Protect compact action groups without requiring a Windows Qt display."""
+"""Protect the shared stage disclosure without requiring a Windows Qt display."""
 from pathlib import Path
 
-SOURCE = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+ROOT = Path(__file__).resolve().parents[1]
+STAGE = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
 
 
-def test_secondary_actions_are_collapsible_for_long_stages():
-    assert "secondary_toggle.setCheckable(True)" in SOURCE
-    assert "secondary_toggle.setChecked(len(controls) < 6)" in SOURCE
-    assert "secondary_panel.setVisible(secondary_toggle.isChecked())" in SOURCE
+def test_advanced_actions_start_collapsed_for_every_stage():
+    assert "toggle = QPushButton('Gelişmiş araçlar  ▾')" in STAGE
+    assert 'toggle.setCheckable(True)' in STAGE
+    assert 'advanced_widget.hide()' in STAGE
 
 
-def test_search_expands_hidden_secondary_results():
-    assert "search.textChanged.connect(lambda query, toggle=secondary_toggle:" in SOURCE
-    assert "toggle.setChecked(True) if query.strip() and toggle.isVisible() else None" in SOURCE
-    assert "self._refresh_stage_tool_group(stage)" in SOURCE
+def test_duplicate_action_search_is_not_part_of_the_stage_surface():
+    assert 'search.textChanged.connect' not in STAGE
+    assert 'Gelişmiş araçlar  ▾' in STAGE
 
 
-def test_collapse_does_not_rewire_or_remove_actions():
-    assert "secondary_layout.addLayout(grid)" in SOURCE
-    assert "grid.addWidget(button, index // 2, index % 2)" in SOURCE
-    assert "pane.setVisible(checked)" in SOURCE
+def test_disclosure_only_changes_visibility_and_keeps_real_action_grid():
+    assert 'advanced_widget.setVisible(checked)' in STAGE
+    assert 'toggle.toggled.connect(disclose)' in STAGE
+    assert 'advanced.addLayout(button_grid(host, advanced_widget, controls))' in STAGE

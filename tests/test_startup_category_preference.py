@@ -7,7 +7,7 @@ SOURCE = (ROOT / "main.py").read_text(encoding="utf-8")
 def test_default_startup_category_selector_available():
     assert "self.settings_start_category.addItem('Uygulamalar', 'applications')" in SOURCE
     assert "self.settings_start_category.addItem('Eklentiler', 'extensions')" in SOURCE
-    assert "preferences.addRow('Başlangıç kategorisi', self.settings_start_category)" in SOURCE
+    assert "preferences.addRow('Otomatik Mod başlangıç kategorisi', self.settings_start_category)" in SOURCE
 
 
 def test_startup_category_is_restored_before_initial_app_population():
@@ -18,3 +18,9 @@ def test_startup_category_is_restored_before_initial_app_population():
 def test_startup_category_is_saved_and_settings_ui_refreshed():
     assert "self.config['default_start_category'] = self.settings_start_category.currentData()" in SOURCE
     assert "self.settings_start_category.setCurrentIndex(1 if self.config.get('default_start_category') == 'extensions' else 0)" in SOURCE
+
+
+def test_automatic_startup_category_now_affects_actual_selection():
+    assert "self.usage_mode == 'automatic'" in SOURCE
+    assert "self.config.get('default_start_category') == 'extensions'" in SOURCE
+    assert "else 'Windows Uygulamaları'" in SOURCE

@@ -164,7 +164,14 @@ def trusted_updater_public_pem(app):
     """Return only the public key pinned for package review; never load a private key."""
     raw_hex = PINNED_UPDATE_PUBLIC_KEYS.get(app)
     if not isinstance(raw_hex, str) or not re.fullmatch(r'[0-9a-fA-F]{64}', raw_hex):
-        raise SigningError('Bu uygulama için bağımsız updater açık anahtarı doğrulanmadı')
+        raise SigningError(
+            'Güncelleme imzası için güvenilir açık anahtar tanımlı veya doğrulanmış değil. '
+            'İşlem durduruldu; yayın yapılmadı. '
+            'PackPilot > Uzman Modu > İmza ve Güvenlik > Gelişmiş araçlar bölümünde '
+            '"Anahtarı tanıt / değiştir" ile mevcut uygulama anahtarını kontrol edin. '
+            'Kayıtlı anahtarın parmak izi, kurulu uygulamanın güvendiği açık anahtar ile '
+            'bağımsız olarak eşleştirilmelidir. Yalnızca anahtar eklemek güven ilişkisini '
+            'otomatik kurmaz; yeni anahtar oluşturup eski sürümlerin güncellemesini bozmayın.')
     try:
         from cryptography.hazmat.primitives import serialization
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey

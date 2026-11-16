@@ -10,7 +10,7 @@ from operation_result_summary import friendly_failure
 
 
 def test_locked_cleanup_does_not_hide_output_result(tmp_path, monkeypatch, capsys):
-    def locked(path):
+    def locked(path, **kwargs):
         raise PermissionError('WinError 32: source locked')
 
     monkeypatch.setattr(generic_exe.shutil, 'rmtree', locked)
@@ -20,7 +20,7 @@ def test_locked_cleanup_does_not_hide_output_result(tmp_path, monkeypatch, capsy
 
 
 def test_locked_cleanup_keeps_original_failure(tmp_path, monkeypatch):
-    def locked(path):
+    def locked(path, **kwargs):
         raise PermissionError('cleanup locked')
 
     monkeypatch.setattr(generic_exe.shutil, 'rmtree', locked)

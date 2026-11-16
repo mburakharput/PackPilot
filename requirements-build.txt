@@ -1,0 +1,3 @@
+# Windows build tools; not bundled as runtime requirements.
+-r requirements.txt
+PyInstaller>=6,<7

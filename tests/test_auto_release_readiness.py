@@ -319,11 +319,12 @@ def test_report_never_grants_publication_authority(tmp_path, monkeypatch):
 
 def test_manual_mode_does_not_request_auto_release_review():
     source = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
-    automatic = source.split('    def _automate(self, check_only=False):', 1)[1].split(
+    automatic = source.split('    def _check_registered_source(self):', 1)[1].split(
         '    def _runner_status(self):', 1)[0]
     manual = source.split('    def _start(self):', 1)[1].split(
         '    def _set_github_connection_ui(self, status, *, checked=True):', 1)[0]
-    assert "command.append('--release-review')" in automatic
+    assert "command.append('--check-only')" in automatic
+    assert '--release-review' not in automatic
     assert '--release-review' not in manual
 
 

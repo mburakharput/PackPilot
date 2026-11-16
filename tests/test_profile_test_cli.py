@@ -88,3 +88,40 @@ def test_profile_runs_python_source_analysis_without_repeating_recipe(tmp_path, 
     assert result['source_analysis']['behavior_tests_passed'] is False
     assert any(line.startswith('PROFILE_PROJECT_TESTS_FAILED=') for line in messages)
     assert any(line.startswith('PROFILE_SOURCE_ANALYSIS=') for line in messages)
+
+
+def test_nested_recipe_does_not_inherit_parent_operation_control(tmp_path, monkeypatch):
+    """A child pytest must not mistake its fixture jobs for the parent app."""
+    import os
+    import sys
+    (tmp_path / 'recipe.txt').write_text('fixed', encoding='utf-8')
+    recipe = {'commands': [[sys.executable, '-c',
+        "import os; assert 'PILOTAGE_CONTROL_FILE' not in os.environ; "
+        "assert 'PILOTAGE_CONTROL_TOKEN' not in os.environ"]],
+        'fingerprints': {'recipe.txt': hashlib.sha256(b'fixed').hexdigest()},
+        'mode': 'pytest'}
+    monkeypatch.setattr(profile_test_cli, 'describe', lambda *args: recipe)
+    monkeypatch.setenv('PILOTAGE_CONTROL_FILE', str(tmp_path / 'outer-operation.json'))
+    monkeypatch.setenv('PILOTAGE_CONTROL_TOKEN', 'f' * 32)
+    result = profile_test_cli.execute('packpilot', tmp_path, '1.3.24',
+                                      emit=lambda _: None, source_analysis=False)
+    assert result['command_count'] == 1
+    assert os.environ['PILOTAGE_CONTROL_TOKEN'] == 'f' * 32
+
+
+def test_nested_recipe_injected_runner_receives_isolated_environment(tmp_path, monkeypatch):
+    (tmp_path / 'recipe.txt').write_text('fixed', encoding='utf-8')
+    recipe = {'commands': [['python', '-m', 'pytest']],
+              'fingerprints': {'recipe.txt': hashlib.sha256(b'fixed').hexdigest()},
+              'mode': 'pytest'}
+    monkeypatch.setattr(profile_test_cli, 'describe', lambda *args: recipe)
+    monkeypatch.setenv('PILOTAGE_CONTROL_FILE', 'outer.json')
+    monkeypatch.setenv('PILOTAGE_CONTROL_TOKEN', 'a' * 32)
+    calls = []
+    def runner(command, **kwargs):
+        calls.append(kwargs)
+        return subprocess.CompletedProcess(command, 0, '', '')
+    profile_test_cli.execute('packpilot', tmp_path, '1.3.24', runner=runner,
+                             emit=lambda _: None, windows=False, source_analysis=False)
+    assert 'PILOTAGE_CONTROL_FILE' not in calls[0]['env']
+    assert 'PILOTAGE_CONTROL_TOKEN' not in calls[0]['env']

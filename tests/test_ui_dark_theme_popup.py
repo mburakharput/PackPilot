@@ -1,6 +1,7 @@
+from ui_contract_sources import read_ui_contract
 from pathlib import Path
 
-SRC = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+SRC = read_ui_contract(Path(__file__).resolve().parents[1])
 
 def test_popup_has_explicit_styled_list_view():
     assert 'QListView(combo)' in SRC

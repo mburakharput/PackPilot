@@ -46,6 +46,8 @@ def _is_test_command(tokens):
         return '-m' in args and 'pytest' in args
     if executable in ('npm', 'npm.cmd'):
         return bool(args and args[0] == 'test')
+    if executable in ('node', 'node.exe'):
+        return bool(args and args[0] == '--test')
     if executable in ('npx', 'npx.cmd'):
         if args[:2] == ['--yes', 'tsx']:
             return '--test' in args

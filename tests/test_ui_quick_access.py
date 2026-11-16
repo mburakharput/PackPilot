@@ -9,4 +9,4 @@ def test_duplicate_quick_buttons_removed():
 def test_status_still_tracks_worker():
     assert "self.quick_status.setText('● İşlem sürüyor')" in SOURCE
     assert "self.quick_status.setText('● Başarılı' if result == 0 else '● Durduruldu' if result == 130 else '● Hata')" in SOURCE
-    assert 'progress_heading.addWidget(self.operation_progress, 0, Qt.AlignRight)' in SOURCE
+    assert 'progress_heading.addWidget(self.operation_progress)' in SOURCE

@@ -14,7 +14,7 @@ def test_build_advanced_keeps_regular_build_and_review_visible():
     assert "QPushButton('Test paketi hazırla')" in SOURCE
     assert "QPushButton('Dosyaları al ve kontrol et')" in SOURCE
     assert 'build_form.addWidget(self.playlist_review)' in SOURCE
-    assert 'advanced_form.addWidget(self.auto_sign)' in SOURCE
+    assert 'autoSignOption' not in SOURCE
 
 
 def test_build_advanced_contains_paths_and_capability():

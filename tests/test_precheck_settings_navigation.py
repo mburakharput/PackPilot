@@ -1,6 +1,7 @@
 from pathlib import Path
 
 SOURCE = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+QSS = (Path(__file__).resolve().parents[1] / 'theme_stylesheet.py').read_text(encoding='utf-8')
 
 
 def test_precheck_tools_button_opens_tools_tab():
@@ -12,9 +13,9 @@ def test_precheck_tools_button_opens_tools_tab():
 
 
 def test_active_stage_is_visibly_highlighted_in_both_themes():
-    assert 'QPushButton#stageHeader:checked' in SOURCE
-    style = SOURCE.split('QPushButton#stageHeader:checked {{', 1)[1].split('}}', 1)[0]
-    assert 'background:' in style and '#245384' in style and '#c8e1fa' in style
+    assert 'QPushButton#stageHeader:checked' in QSS
+    style = QSS.split('QPushButton#stageHeader:checked {{', 1)[1].split('}}', 1)[0]
+    assert 'background:' in style and '{accent}' in style
     assert 'border-left: 5px' in style
     assert 'font-weight: 700' in style
 

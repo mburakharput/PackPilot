@@ -30,6 +30,7 @@ def _plan():
 def _verified_create(data, api):
     with patch.object(common_release_draft, 'recheck'), \
             patch.object(common_release_draft, 'review'), \
+            patch.object(common_release_draft, 'require_public_target'), \
             patch.object(common_release_draft, 'require_plan_newer'):
         return common_release_draft.create(data, 'trusted-key', authorized=True, api=api)
 

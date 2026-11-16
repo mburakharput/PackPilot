@@ -13,9 +13,10 @@ TEST = (ROOT / 'tests' / 'test_automatic_mode_ui.py').read_text(encoding='utf-8'
 def test_journal_heading_remains_visible_when_details_are_closed():
     block = GUI.split('    def _set_detail_log_visible(self, visible):', 1)[1].split('    def ', 1)[0]
     assert 'self.log_title.setVisible(True)' in block
-    assert 'self.log.setVisible(bool(visible) or self.usage_mode == \'manual\')' in block
+    assert "self.log.setVisible(bool(visible) or (self.usage_mode == 'manual' and not bool(getattr(self, '_current_journal_stages', ()))))" in block
     assert 'assert window.log_title.isVisible()' in TEST
-    assert 'assert not window.log_title.isVisible()' not in TEST
+    assert 'window.journal_reveal.click()' in TEST
+    assert 'self.log_title.setVisible(opened)' in GUI
 
 
 def test_obsolete_progress_panel_stays_hidden_during_and_after_operation():
@@ -28,7 +29,10 @@ def test_obsolete_progress_panel_stays_hidden_during_and_after_operation():
 def test_failed_and_skipped_states_are_not_silenced_by_ui_changes():
     test = TEST.split('def test_failed_progress_marks_active_failed_and_later_steps_skipped', 1)[1].split('\ndef ', 1)[0]
     assert "window._automatic_progress_states['source'] == 'Başarısız'" in test
-    assert "window._automatic_progress_states['tests'] == 'Atlandı'" in test
+    assert "window._automatic_progress_states['tests'] == 'Başlamadı · önceki aşama başarısız'" in test
+    # Skipped-on-success is a distinct state; do not conflate it with a blocked failure.
+    skipped = TEST.split('def test_progress_only_marks_observed_steps_and_skips_unrun_tests', 1)[1].split('\ndef ', 1)[0]
+    assert "window._automatic_progress_states['tests'] == 'Atlandı'" in skipped
     assert "window.automatic_action_grid.isVisible()" in test
 
 

@@ -15,7 +15,46 @@ class RuntimePayloadError(ValueError):
     pass
 
 
-def _safe_dir(root: Path, relative: str) -> Path:
+def copy_runtime_payload(source, destination, *, cancelled=None):
+    """Copy a compiled tree without source filters; verify every delivered file."""
+    import shutil
+    from candidate_validation import _files_in, _digest
+    from local_source_prepare import _path_has_link_component
+    source, destination = Path(source), Path(destination)
+    if _path_has_link_component(source) or _path_has_link_component(destination):
+        raise RuntimePayloadError('Çalışma zamanı yolu bağlantı içeremez.')
+    if destination.exists() or destination.resolve().is_relative_to(source.resolve()):
+        raise RuntimePayloadError('Yeni ve kaynak dışında çalışma zamanı hedefi gerekli.')
+    def check():
+        if cancelled and cancelled():
+            raise InterruptedError('Çalışma zamanı kopyalaması durduruldu.')
+    files = _files_in(source)
+    inventory = {}
+    for path in files:
+        check()
+        inventory[path.relative_to(source)] = _digest(path)
+    check()
+    destination.mkdir()
+    for current, dirs, names in os.walk(source, followlinks=False):
+        check()
+        for name in dirs:
+            (destination / (Path(current)/name).relative_to(source)).mkdir(parents=True, exist_ok=True)
+    for relative, digest in inventory.items():
+        check()
+        original, target = source/relative, destination/relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(original, target)
+        if _digest(target) != digest or _digest(original) != digest:
+            raise RuntimePayloadError('Çalışma zamanı aktarımında dosya değişti: ' + relative.as_posix())
+    check()
+    if {p.relative_to(source) for p in _files_in(source)} != set(inventory):
+        raise RuntimePayloadError('Çalışma zamanı dosya listesi aktarım sırasında değişti.')
+    if {p.relative_to(destination) for p in _files_in(destination)} != set(inventory):
+        raise RuntimePayloadError('Kurulum çalışma zamanı dosyaları eksik veya fazla.')
+    return destination
+
+
+def _safe_dir(root: Path, relative: str, *, runtime=False) -> Path:
     if (not relative or '\\' in relative or ':' in relative or
             any(part in ('', '.', '..') for part in relative.split('/'))):
         raise RuntimePayloadError('Geçersiz kaynak yolu: ' + relative)
@@ -33,7 +72,7 @@ def _safe_dir(root: Path, relative: str) -> Path:
             if item.is_symlink() or (hasattr(item, 'is_junction') and item.is_junction()):
                 raise RuntimePayloadError('Kaynak içeriğinde bağlantı var: ' + relative)
             count += 1
-            if count > MAX_RESOURCE_FILES:
+            if not runtime and count > MAX_RESOURCE_FILES:
                 raise RuntimePayloadError('Kaynak içerik sınırı aşıldı: ' + relative)
     return current
 
@@ -57,6 +96,7 @@ def verify_runtime_payload(root, technology, *, source=None):
         raise RuntimePayloadError('Güvenli derleme çıktı klasörü gerekli.')
     technology = technology.lower()
     checks = []
+    required_frameworks = []
     if technology == 'dotnet':
         exes = [p for p in root.glob('*.exe') if _regular(p)]
         if len(exes) != 1:
@@ -73,6 +113,16 @@ def verify_runtime_payload(root, technology, *, source=None):
             raise RuntimePayloadError('.NET runtimeconfig.json geçersiz.') from exc
         if not isinstance(runtime, dict) or not isinstance(runtime.get('runtimeOptions'), dict):
             raise RuntimePayloadError('.NET runtime yapılandırması geçersiz.')
+        options = runtime['runtimeOptions']
+        required_frameworks = options.get('frameworks', [])
+        if not isinstance(required_frameworks, list):
+            raise RuntimePayloadError('.NET gerekli framework listesi geçersiz.')
+        if options.get('framework'):
+            required_frameworks = [*required_frameworks, options['framework']]
+        if not isinstance(required_frameworks, list) or any(
+                not isinstance(item, dict) or not isinstance(item.get('name'), str)
+                or not isinstance(item.get('version'), str) for item in required_frameworks):
+            raise RuntimePayloadError('.NET gerekli framework listesi geçersiz.')
         if not ((root / (stem + '.deps.json')).is_file() or (root / 'hostfxr.dll').is_file()):
             raise RuntimePayloadError('.NET deps.json veya self-contained hostfxr.dll eksik.')
         checks.append('dotnet-runtime-manifest-present')
@@ -108,6 +158,7 @@ def verify_runtime_payload(root, technology, *, source=None):
     else:
         raise RuntimePayloadError('Bu teknoloji için çalışma bileşeni adaptörü yok.')
     return {'schema': 1, 'technology': technology, 'checks': checks,
+            'required_frameworks': required_frameworks,
             'installation_tested': False, 'launch_tested': False,
             'release_eligible': False}
 
@@ -123,8 +174,8 @@ def prepare_nextjs_standalone(source, next_output, destination):
     standalone = next_output / 'standalone'
     if not standalone.is_dir():
         raise RuntimePayloadError('Next.js standalone çıktı klasörü yok.')
-    _safe_dir(next_output, 'standalone')
-    _safe_dir(next_output, 'static')
+    _safe_dir(next_output, 'standalone', runtime=True)
+    _safe_dir(next_output, 'static', runtime=True)
     if destination.exists():
         raise RuntimePayloadError('Next.js hedef çalışma klasörü önceden var.')
     shutil.copytree(standalone, destination)

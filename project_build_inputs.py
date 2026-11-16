@@ -38,6 +38,14 @@ def required_public_settings(root, technology):
                                   and not any(word in key for word in ('SECRET', 'PASSWORD', 'PRIVATE', 'SERVICE_ROLE'))}))
             if names:
                 return filename, names
+    if technology == 'electron':
+        from electron_project import inspect_project
+        desktop = inspect_project(root)
+        if desktop and desktop['nextjs']:
+            from next_electron_adapter import public_fields
+            names = public_fields(root)
+            if names:
+                return '.env.local', names
     return None, ()
 
 

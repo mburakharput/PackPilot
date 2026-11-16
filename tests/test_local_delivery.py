@@ -185,6 +185,18 @@ def test_cleanup_preserves_original_package_and_evidence(tmp_path, source):
     assert {p.name: p.read_bytes() for p in source.iterdir()} == original
 
 
+def test_cleanup_removes_readonly_source_copy(tmp_path, source):
+    import stat
+    job = prepare(tmp_path, source)
+    api = GitHub()
+    delivery.upload(job, authorized=True, api=api)
+    manifest = job / 'source' / 'manifest.json'
+    manifest.chmod(stat.S_IREAD)
+    assert delivery.cleanup_source(job, authorized=True, api=api)
+    assert not list((job / 'source').iterdir())
+    assert (source / 'manifest.json').exists()
+
+
 def test_remote_tamper_prevents_source_cleanup(tmp_path, source):
     job = prepare(tmp_path, source)
     api = GitHub()

@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QFileDialog, QMessageBox, QTableWidget, QTableWidgetItem, QHeaderView, QTextEdit, QApplication, QGridLayout, QWidget, QSizePolicy)
+    QFileDialog, QMessageBox, QTableWidget, QTableWidgetItem, QHeaderView, QTextEdit, QApplication, QGridLayout, QWidget, QSizePolicy, QCheckBox)
 from windows_test_workspace import create_session, read_session, verify_session
 from common_windows_test_center import LABELS
 from windows_install_test_gate import CHECKS
@@ -26,21 +26,51 @@ class CommandWorker(QThread):
             self.failed.emit(str(exc))
 
 
+class IndependentTestWorker(QThread):
+    completed = Signal(object)
+    failed = Signal(str)
+
+    def __init__(self, artifact, receipt, profile, parent):
+        super().__init__(parent)
+        self.artifact = artifact
+        self.receipt = receipt
+        self.profile = profile
+
+    def run(self):
+        from independent_windows_test import run
+        try:
+            self.completed.emit(run(self.artifact, self.receipt, self.profile))
+        except Exception as exc:
+            self.failed.emit(str(exc))
+
+
 
 class WindowsTestCenterDialog(QDialog):
+    release_requested = Signal(str, object)
+    independent_profile_changed = Signal(str)
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle('Windows Kurulum ve Güncelleme Test Merkezi')
         self.resize(820, 590)
         self.paths = {}
+        self._linked_setup = None
         self.worker = None
+        self._verified_evidence = None
+        self.independent_profile = ''
         layout = QVBoxLayout(self)
-        intro = QLabel('Test oturumu ve imzalı kanıt kontrolü. Test komutları yalnızca açık onayla çalıştırılır; bağımsız kanıt ve yayın izni verilmez.')
+        intro = QLabel('Önce Setup dosyasını ve ona ait paket kaydını seçin. Test oturumu oluşturmak kurulumu başlatmaz. Yerel test komutları yalnız açık onayla çalıştırılır.')
         intro.setWordWrap(True)
         layout.addWidget(intro)
         file_grid = QGridLayout()
         file_grid.setHorizontalSpacing(14)
         file_grid.setVerticalSpacing(5)
+        self.extra_files = QWidget()
+        extra_grid = QGridLayout(self.extra_files)
+        extra_grid.setContentsMargins(0, 0, 0, 0)
+        extra_grid.setHorizontalSpacing(14)
+        extra_grid.setVerticalSpacing(8)
+        self.extra_files_toggle = QCheckBox('Ek doğrulama dosyaları · test tarifi, bağımsız kanıt ve imza')
+        self.extra_files_toggle.toggled.connect(self.extra_files.setVisible)
         for field_index, (key, label, filter_text) in enumerate((
             ('artifact', 'Kurulum EXE', 'EXE (*.exe)'),
             ('receipt', 'Paket kaydı (JSON)', 'JSON (*.json)'),
@@ -56,9 +86,15 @@ class WindowsTestCenterDialog(QDialog):
             status.setWordWrap(True)
             line.addWidget(button)
             line.addWidget(status, 1)
-            file_grid.addLayout(line, field_index // 2, field_index % 2)
+            if field_index < 2:
+                file_grid.addLayout(line, 0, field_index)
+            else:
+                extra_grid.addLayout(line, (field_index - 2) // 2, (field_index - 2) % 2)
             self.paths[key] = (None, status)
         layout.addLayout(file_grid)
+        layout.addWidget(self.extra_files_toggle)
+        layout.addWidget(self.extra_files)
+        self.extra_files.hide()
         self.table = QTableWidget(len(CHECKS), 2)
         self.table.setHorizontalHeaderLabels(['Windows testi', 'Durum'])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
@@ -82,11 +118,21 @@ class WindowsTestCenterDialog(QDialog):
         self.run_button = QPushButton('Onayla ve yerel test komutlarını çalıştır')
         self.run_button.clicked.connect(self.run_commands)
         self.action_buttons.append(self.run_button)
+        self.independent_button = QPushButton('Bağımsız Windows testini çalıştır')
+        self.independent_button.clicked.connect(self.start_independent)
+        self.action_buttons.append(self.independent_button)
+        self.independent_settings = QPushButton('Bağımsız test ortamını seç…')
+        self.independent_settings.clicked.connect(self.select_independent_profile)
+        extra_grid.addWidget(self.independent_settings, 2, 0, 1, 2)
         layout.addLayout(self.action_grid)
+        self.release_button = QPushButton('Bu paketle yayın hazırlığına dön')
+        self.release_button.clicked.connect(self._continue_release)
+        self.release_button.hide()
+        layout.addWidget(self.release_button)
         self._reflow_action_buttons()
         self.details = QTextEdit()
         self.details.setReadOnly(True)
-        self.details.setPlainText('Önce kurulum dosyasını ve ona ait paket kaydını seçin.')
+        self.details.setPlainText('1. Setup ve paket kaydını seçin.\n2. Test oturumu oluşturun veya kayıtlı oturumu açın.\n3. Yerel test için Ek doğrulama dosyaları bölümünden test tarifini seçin.\nİmzalı bağımsız kanıt ayrı değerlendirilir; bu ekran yayın yapmaz.')
         self.details.setMinimumHeight(60)
         layout.addWidget(self.details, 1)
 
@@ -107,10 +153,99 @@ class WindowsTestCenterDialog(QDialog):
     def pick(self, key, filter_text):
         filename, _ = QFileDialog.getOpenFileName(self, 'Dosya seç', '', filter_text)
         if filename:
-            _, label = self.paths[key]
-            self.paths[key] = (filename, label)
-            label.setText(Path(filename).name)
-            label.setToolTip(filename)
+            if key == 'artifact':
+                self.use_setup(filename)
+            else:
+                self.set_file(key, filename)
+                if key == 'receipt':
+                    self.release_button.setVisible(self._linked_setup == (self.paths['artifact'][0], filename))
+
+    def set_file(self, key, filename):
+        if self.paths[key][0] != filename:
+            self._verified_evidence = None
+        _, label = self.paths[key]
+        self.paths[key] = (filename, label)
+        label.setText(Path(filename).name if filename else 'Seçilmedi')
+        label.setToolTip(filename or '')
+
+    def use_setup(self, filename):
+        from release_from_result import setup_receipt_path
+
+        filename = str(filename)
+        self._linked_setup = None
+        if self.paths['artifact'][0] != filename:
+            for key in ('receipt', 'evidence', 'signature', 'test_key', 'plan'):
+                self.set_file(key, None)
+            for row in range(len(CHECKS)):
+                self.table.item(row, 1).setText('Çalıştırılmadı')
+        self.set_file('artifact', filename)
+        try:
+            _, receipt = setup_receipt_path(filename)
+        except (OSError, ValueError):
+            self.release_button.hide()
+            self.details.setPlainText('Setup seçildi. İlgili paket kaydını seçin.')
+        else:
+            self.set_file('receipt', str(receipt))
+            self._linked_setup = (filename, str(receipt))
+            self.release_button.show()
+            self.details.setPlainText('Setup ve paket kaydı seçildi. Test oturumu oluşturabilirsiniz.')
+
+    def _continue_release(self):
+        if self._linked_setup and self._linked_setup == tuple(self.paths[key][0] for key in ('artifact', 'receipt')):
+            self.release_requested.emit(self._linked_setup[0], self._verified_evidence or {})
+
+    def select_independent_profile(self):
+        from independent_windows_test import load_profile
+
+        filename, _ = QFileDialog.getOpenFileName(self, 'Bağımsız Windows test ortamı', '', 'Test ortamı profili (*.json)')
+        if not filename:
+            return False
+        try:
+            load_profile(filename)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            QMessageBox.warning(self, 'Test ortamı doğrulanamadı', str(exc))
+            return False
+        self.independent_profile = filename
+        self.independent_profile_changed.emit(filename)
+        return True
+
+    def start_independent(self, *, return_to_release=False):
+        from independent_windows_test import load_profile
+
+        if self.worker is not None and self.worker.isRunning():
+            return
+        try:
+            artifact, receipt = self.required('artifact', 'receipt')
+            if not self.independent_profile and not self.select_independent_profile():
+                return
+            endpoint, _, _ = load_profile(self.independent_profile)
+            if QMessageBox.question(self, 'Bağımsız Windows testi',
+                    f'{Path(artifact).name} dosyası {endpoint.netloc} test ortamına gönderilsin mi?',
+                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+                return
+            self.worker = IndependentTestWorker(artifact, receipt, self.independent_profile, self)
+            self.worker.return_to_release = return_to_release
+            self.worker.completed.connect(self.independent_completed)
+            self.worker.failed.connect(self.commands_failed)
+            self.worker.finished.connect(lambda: self.setEnabled(True))
+            self.details.setPlainText('Setup bağımsız Windows ortamında test ediliyor.')
+            self.setEnabled(False)
+            self.worker.start()
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            QMessageBox.warning(self, 'Bağımsız test başlatılamadı', str(exc))
+
+    def independent_completed(self, result):
+        if (self.worker.artifact, self.worker.receipt) != tuple(
+                self.paths[key][0] for key in ('artifact', 'receipt')):
+            return
+        for key, value in result.items():
+            self.set_file(key, value)
+        self._verified_evidence = result
+        for row in range(len(CHECKS)):
+            self.table.item(row, 1).setText('İmzalı kanıt doğrulandı')
+        self.details.setPlainText('Bağımsız Windows test kanıtı doğrulandı. Aynı Setup ile yayın hazırlığına dönebilirsiniz.')
+        if self.worker.return_to_release:
+            self._continue_release()
 
     def required(self, *keys):
         paths = [self.paths[k][0] for k in keys]
@@ -121,12 +256,16 @@ class WindowsTestCenterDialog(QDialog):
     def prepare(self):
         try:
             artifact, receipt = self.required('artifact', 'receipt')
-            target, _ = QFileDialog.getSaveFileName(self, 'Yeni oturum kaydı', '', 'JSON (*.json)')
-            if not target:
-                return
-            session = create_session(artifact, receipt, target)
+            if (artifact, receipt) == self._linked_setup:
+                from windows_test_workspace import resume_package_session
+                session, target = resume_package_session(artifact, receipt)
+            else:
+                target, _ = QFileDialog.getSaveFileName(self, 'Yeni oturum kaydı', '', 'JSON (*.json)')
+                if not target:
+                    return
+                session = create_session(artifact, receipt, target)
             self.show_session(session)
-            self.details.setPlainText('Test oturumu oluşturuldu: ' + target + '\nGerçek Windows testleri ayrıca yürütülmelidir. Yayın yetkisi verilmedi.')
+            self.details.setPlainText(f'Test oturumu hazır · {target}\nWindows testleri çalıştırılmayı bekliyor.')
         except Exception as exc:
             QMessageBox.warning(self, 'Oturum oluşturulamadı', str(exc))
 
@@ -149,12 +288,14 @@ class WindowsTestCenterDialog(QDialog):
         try:
             artifact, receipt, evidence, signature, key = self.required('artifact', 'receipt', 'evidence', 'signature', 'test_key')
             result = verify_session(artifact, receipt, evidence, signature, key)
+            self._verified_evidence = {'evidence': evidence, 'signature': signature, 'test_key': key}
             for row in range(len(CHECKS)):
                 self.table.item(row, 1).setText('İmzalı kanıt doğrulandı')
             self.details.setPlainText('Bağımsız test kanıtı doğrulandı.\nOturum: ' + result['session_id']
                 + '\nPaket SHA-256: ' + result['artifact_sha256']
                 + '\nYayın yetkisi verilmedi. Yayın için ayrı onay gereklidir.')
         except Exception as exc:
+            self._verified_evidence = None
             for row in range(len(CHECKS)):
                 self.table.item(row, 1).setText('Doğrulanmadı')
             self.details.setPlainText('Doğrulama başarısız: ' + str(exc))
@@ -165,7 +306,8 @@ class WindowsTestCenterDialog(QDialog):
             return
         try:
             artifact, receipt_path, plan_path = self.required('artifact', 'receipt', 'plan')
-            receipt = json.loads(Path(receipt_path).read_text(encoding='utf-8'))
+            from windows_test_workspace import load_receipt
+            receipt = load_receipt(receipt_path, artifact)
             steps = load_plan(plan_path, artifact, receipt)
             summary = '\n'.join(f"{step['check']}: {' '.join(step['command'])}" for step in steps)
             response = QMessageBox.question(self, 'Windows test komutları için onay',

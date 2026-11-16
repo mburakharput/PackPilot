@@ -42,11 +42,38 @@ def recheck_inputs(job):
     return evidence
 
 
+def execute_local_tests(path, *, tester=None, emit=print):
+    """One real recipe execution and source-bound command-exit evidence writer."""
+    from profile_test_cli import execute
+    from test_recipes import describe
+    from common_job_workspace import validate
+    import xml.etree.ElementTree as ET
+    path, owner = validate(path)
+    app, version = owner['app'], owner['version']
+    evidence = read(path / 'local-inputs.json')
+    recheck_inputs(path)
+    recipe = describe(path / 'source', app, version)
+    result = (tester or execute)(app, path / 'source', version, emit=emit)
+    if type(result.get('command_count')) is not int or result['command_count'] < 1:
+        raise ValueError('Başarılı test komutu kanıtı yok')
+    recheck_inputs(path)
+    if describe(path / 'source', app, version) != recipe:
+        raise ValueError('Test sırasında tarif değişti')
+    report = path / 'local-tests.xml'
+    suite = ET.Element('testsuite', tests=str(result['command_count']), failures='0', errors='0')
+    for number in range(result['command_count']):
+        ET.SubElement(suite, 'testcase', name=f'command-exit-{number + 1}')
+    ET.ElementTree(suite).write(report, encoding='utf-8', xml_declaration=True)
+    record(path, 'test', {**result, 'source_sha256': evidence['source_sha256'],
+        'report': report.name, 'sha256': sha256(report), 'tests': result['command_count'],
+        'recipe': recipe, 'report_kind': 'command-exit-checks'})
+    return result
+
+
 def prepare(jobs, app, version, source, entrypoint, *, runner=None, tester=None,
-            emit=print, cancelled=None):
+            emit=print, cancelled=None, expected_source_sha256=None):
     from catalog import VERIFIED_BUILD
     from workflow import commands, eligible_test_artifact
-    from profile_test_cli import execute as test
     from common_artifact_receipt import create as receipt
     from windows_artifact_check import capture_before, validate_after
     from windows_output_stage import stage
@@ -69,8 +96,12 @@ def prepare(jobs, app, version, source, entrypoint, *, runner=None, tester=None,
     evidence = {'source_sha256': _source_fingerprint(files), 'files': files}
     if evidence['source_sha256'] != prepared['source_sha256']:
         raise ValueError('Yerel kaynak özeti uyuşmuyor')
+    if expected_source_sha256 is not None and evidence['source_sha256'] != expected_source_sha256:
+        raise ValueError('Seçilen kaynak Setup’ın paket kaydındaki kaynakla eşleşmiyor.')
     write(path / 'local-inputs.json', evidence, exclusive=True)
     record(path, 'source', {'kind': 'local-snapshot', 'source_sha256': evidence['source_sha256'], 'commit': None})
+    from operation_control import bind, checkpoint
+    bind(source=path / 'source', job=path)
     emit('JOB_CREATED=' + str(path))
     emit('LOCAL_SOURCE_RECEIPT=' + json.dumps({
         'source_type': 'local', 'app': app, 'version': version,
@@ -81,17 +112,13 @@ def prepare(jobs, app, version, source, entrypoint, *, runner=None, tester=None,
                     local_source=source, local_entrypoint=entrypoint)
     # The first step has already copied and independently fingerprinted source.
     for index, (title, command) in enumerate(plan[1:], 2):
+        checkpoint(title, cancelled=cancelled)
         if cancelled():
             raise InterruptedError('Güvenli aşama sınırında iptal edildi; iş korundu: ' + str(path))
         recheck_inputs(path)
         emit(f'[{index}] ' + title)
         if title == 'Uygulama testlerini çalıştır':
-            result = (tester or test)(app, path / 'source', version, emit=emit)
-            if not result.get('command_count'):
-                raise ValueError('Başarılı test komutu kanıtı yok')
-            recheck_inputs(path)
-            record(path, 'test', {**result, 'source_sha256': evidence['source_sha256'],
-                                  'report_kind': 'command-exit-checks'})
+            execute_local_tests(path, tester=tester, emit=emit)
             continue
         is_build = title == 'Yerel test paketini oluştur'
         before = capture_before(path / 'source', app, version) if is_build and app in WINDOWS_OUTPUTS else None
@@ -258,10 +285,12 @@ def main(argv=None):
             print(str(exc), flush=True)
             return 130
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+            from cleanup_support import report_failure
+            report_failure(exc, Path(args.job) / 'source')
             print('TEMİZLİK DURDURULDU: ' + str(exc), flush=True)
             return 1
     if args.app == SELF_APP and not args.build_only:
-        parser.error('Package Pilotage yalnız bu bilgisayarda paketlenebilir')
+        parser.error('PackPilot yalnız bu bilgisayarda paketlenebilir')
     if args.build_only and not args.authorized:
         parser.error('Yerel test ve derleme için açık onay gerekli')
     if not args.build_only and not args.approve_draft:
@@ -277,6 +306,9 @@ def main(argv=None):
             if not args.source or not args.entrypoint:
                 parser.error('Kaynak ve giriş dosyası gerekli')
             job = prepare(args.jobs, args.app, args.version, args.source, args.entrypoint, cancelled=cancelled)
+        from operation_control import bind, checkpoint
+        bind(source=job / 'source', job=job)
+        checkpoint('Teslim veya taslak yükleme öncesi', cancelled=cancelled)
         if cancelled():
             raise InterruptedError('Yükleme başlamadan iptal edildi; iş korundu: ' + str(job))
         if args.build_only:
@@ -352,7 +384,8 @@ def cleanup_source(job, *, authorized=False, api=None, cancelled=None):
     if cancelled():
         raise InterruptedError('Kaynak temizliği iptal edildi; dosyalar korundu')
     # Every recursive deletion target is the validated, owned /Jobs/job-.../source.
-    shutil.rmtree(source)
+    from cleanup_support import checked_rmtree
+    checked_rmtree(source, owner_check=lambda: recheck_inputs(path), protect_env=True)
     source.mkdir()
     write(path / 'local-source-cleaned.json', {'source_sha256': result['source_sha256'],
                                               'verified_candidate_tag': plan['tag'], 'outputs_preserved': True})

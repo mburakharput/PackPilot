@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 import time
+import pytest
 from pathlib import Path
 from process_tree import force_stop_owned_tree, popen_group_options
 
@@ -21,7 +22,15 @@ def test_force_stop_owned_process_group():
     process = subprocess.Popen([sys.executable, '-c', 'import time;time.sleep(60)'],
                                **popen_group_options())
     try:
-        assert force_stop_owned_tree(process)
+        try:
+            stopped = force_stop_owned_tree(process)
+        except OSError as exc:
+            denied = ('kullanıcı adı veya parola hatalı', 'user name or password is incorrect',
+                      'access is denied', 'erişim engellendi')
+            if os.name == 'nt' and any(text in str(exc).casefold() for text in denied):
+                pytest.skip('Windows bu testin süreç ağacı sonlandırma yetkisini reddetti; başarı sayılmaz')
+            raise
+        assert stopped
         process.wait(timeout=8)
         assert process.poll() is not None
     finally:
@@ -31,7 +40,7 @@ def test_force_stop_owned_process_group():
 
 
 def test_cancel_button_is_in_log_footer_not_top():
-    assert 'log_footer.addWidget(self.cancel_button)' in SOURCE
+    assert 'journal_toggle_row.addWidget(self.cancel_button)' in SOURCE
     assert 'layout.addWidget(self.cancel_button)' not in SOURCE
     assert "self.cancel_button.setText('Zorla sonlandır…')" in SOURCE
     assert 'def _confirm_force_stop(self):' in SOURCE

@@ -9,5 +9,5 @@ def acquire(path):
     lock = QLockFile(str(path))
     lock.setStaleLockTime(0)
     if not lock.tryLock(0):
-        raise RuntimeError('Paketleme Merkezi zaten açık veya işlem kilidi doğrulanamıyor. Açık pencereyi kullanın.')
+        raise RuntimeError('PackPilot zaten açık veya işlem kilidi doğrulanamıyor. Açık pencereyi kullanın.')
     return lock

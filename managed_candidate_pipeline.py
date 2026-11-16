@@ -17,14 +17,19 @@ def prepare_candidate(jobs, app, version):
 
     if not app or not version:
         raise ValueError('Uygulama ve sürüm gerekli')
+    from operation_control import bind, checkpoint
+    checkpoint('Kaynak hazırlama öncesi')
     path = prepare(jobs, app, version)
+    bind(source=path / 'source', job=path)
     print('JOB_CREATED=' + str(path), flush=True)
     audit = inspect_job(path)
     if not audit.get('ready_for_build'):
         raise ValueError('Derleme tarifi hazır değil; iş korundu: ' + str(path))
     print('AŞAMA: Kaynak ve tarif denetimi geçti', flush=True)
+    checkpoint('Test öncesi')
     test(path, authorized=True)
     print('AŞAMA: Test kanıtı oluşturuldu', flush=True)
+    checkpoint('Derleme öncesi')
     build(path, authorized=True)
     print('AŞAMA: Derleme ve çıktı doğrulaması tamamlandı', flush=True)
     validate(path, app=app, version=version)

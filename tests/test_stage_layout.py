@@ -7,7 +7,7 @@ TREE = ast.parse(SOURCE)
 
 
 def test_stage_sections_are_ordered_and_complete():
-    assert SOURCE.count('self._add_stage(self.sidebar_layout,') == 7
+    assert SOURCE.count('self._add_stage(self.sidebar_layout,') == 8
     for name in ('Hazırlık ve gerekli araçlar', 'Kaynak kodu ve sürüm kontrolü',
                  'GitHub Runner kurulumu', 'Derleme ve test paketleme',
                  'Artifact ve test kanıtlarını doğrulama',
@@ -15,16 +15,14 @@ def test_stage_sections_are_ordered_and_complete():
         assert name in SOURCE
 
 
-def test_stage_panels_expand_and_collapse_without_cutting_buttons():
-    method = next(n for n in ast.walk(TREE)
-                  if isinstance(n, ast.FunctionDef) and n.name == '_add_stage')
-    code = ast.unparse(method)
-    assert 'setCheckable(True)' in code
-    assert 'self.stage_stack.addWidget(stage_scroll)' in code
-    assert 'stage_scroll.setWidget(panel)' in code
-    assert 'self._select_stage(i)' in code
+def test_stage_panels_use_the_shared_scrollable_surface():
+    stage_source = Path(__file__).resolve().parents[1].joinpath('expert_stage_layout.py').read_text(encoding='utf-8')
+    ast.parse(stage_source)
+    assert 'create_stage(self, layout, title, controls' in SOURCE
+    assert 'scroll.setWidget(panel)' in stage_source
+    assert 'host.stage_stack.addWidget(page)' in stage_source
+    assert 'host._navigation_activate_route(r)' in stage_source
     assert 'self.stage_stack.setCurrentIndex(index)' in SOURCE
-    assert 'index // 2, index % 2' in code
 
 
 def test_source_and_packaging_options_live_under_stages():

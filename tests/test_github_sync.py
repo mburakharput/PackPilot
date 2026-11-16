@@ -7,9 +7,13 @@ import github_sync
 from github_sync import REPOSITORIES, sync
 
 
-def test_all_ten_have_repository():
-    assert len(REPOSITORIES) == 10
-    assert len(set(REPOSITORIES.values())) == 10
+def test_all_registered_builtin_apps_have_distinct_repositories():
+    # Package Pilotage was added to the catalog; the historical fixed count
+    # must not invalidate otherwise valid repository registrations.
+    from catalog import APPLICATIONS
+    assert set(APPLICATIONS.values()).issubset(REPOSITORIES)
+    assert len(set(REPOSITORIES.values())) == len(REPOSITORIES)
+    assert REPOSITORIES['packpilot'] == 'mburakharput/PackPilot'
 
 
 def test_unknown_app_is_rejected(tmp_path):
