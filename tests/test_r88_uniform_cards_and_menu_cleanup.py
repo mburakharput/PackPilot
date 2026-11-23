@@ -18,7 +18,7 @@ def test_release_grid_without_featured_first():
     assert "header.setObjectName('releaseTaskCompactHeader')" in source
 
 def test_header_has_one_settings_entry():
-    source=read('main.py')
+    source=read('main_navigation_workspace.py') + read('main_window_chrome.py')
     assert "self.section_settings_button.hide()" in source
     assert "self.section_settings_button.hide()" in read("navigation_controller.py")
     assert "self.settings_button.clicked.connect(self._open_settings)" in source
@@ -32,7 +32,7 @@ def test_queue_columns_readable():
 
 def test_history_embedded_has_no_duplicate_navigation():
     source = read('operation_queue_dialog.py')
-    main = read('main.py')
+    main = read('integrated_tool_pages.py')
     assert 'def use_embedded_navigation(self):' in source
     assert 'self.history_button.hide()' in source
     assert 'self.release_status_button.hide()' in source

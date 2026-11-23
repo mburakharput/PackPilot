@@ -25,6 +25,11 @@ def _app_id(host):
     """
     context_method = getattr(host, '_expert_profile_context', None)
     context = context_method() if callable(context_method) else ()
+    selected = getattr(host, 'selected_source_component', None)
+    component = selected() if callable(selected) else None
+    if component is not None and len(context) >= 3 and context[2]:
+        digest = hashlib.sha256(('\0'.join(map(str, context)) + '\0' + component).encode('utf-8')).hexdigest()
+        return 'component-' + digest
     if len(context) >= 3 and context[2]:
         if context[0]:
             return str(context[0])
@@ -43,7 +48,18 @@ def load(host):
     app = _app_id(host)
     raw = host.config.get('package_profiles', {})
     app_prefs = dict(raw.get(app,{})) if app and isinstance(raw,dict) and isinstance(raw.get(app,{}),dict) else {}
-    return merged_preferences(host.config.get('package_defaults', {}), app_prefs)
+    values = merged_preferences(host.config.get('package_defaults', {}), app_prefs)
+    from output_paths import startup_output_root
+    destination = startup_output_root()
+    if destination is not None:
+        values['output'] = str(destination)
+    elif values.get('output'):
+        # Previously saved output directories are disposable. A deleted path
+        # is not a startup prerequisite and must not block the editor.
+        saved = Path(str(values['output'])).expanduser()
+        if not saved.is_dir():
+            values['output'] = ''
+    return values
 
 
 def save(host, values):
@@ -78,9 +94,12 @@ def install_panel(host, layout, primary, *, actions_widget=None):
             panel.addRow(caption,field)
         else:
             row = QHBoxLayout()
-            row.addWidget(field)
-            row.addWidget(indicator)
-            row.addStretch()
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(0)
+            # Give the editor the remaining row width instead of letting an
+            # artificial spacer shrink only the target-version input.
+            row.addWidget(field, 1)
+            row.addWidget(indicator, 0)
             panel.addRow(caption, row)
         fields[key]=field
         return field
@@ -107,11 +126,26 @@ def install_panel(host, layout, primary, *, actions_widget=None):
     name=text_row(identity,'Görünen uygulama adı','name','Proje Yapılandırması ile aynı')
     publisher=text_row(identity,'Yayıncı','publisher','Proje Yapılandırması ile aynı')
 
+    from delivery_mode_policy import LABELS, saved_mode, store_mode
+    delivery_choice = QComboBox()
+    delivery_choice.setObjectName('packageCustomizeDeliveryMode')
+    delivery_choice.setFixedHeight(EDITOR_HEIGHT)
+    delivery_choice.setMaximumWidth(520)
+    for caption, mode_code in LABELS:
+        delivery_choice.addItem(caption, mode_code)
+    identity.addRow('Üretim yöntemi', delivery_choice)
+    delivery_choice.currentIndexChanged.connect(lambda _idx: setattr(host, '_expert_package_customization_verified', None))
+
     files=tab('Dosyalar ve çıktı')
     output=text_row(files,'Çıktı klasörü','output','Varsayılan uygulama çıktı klasörü')
     browse=QPushButton('Klasör seç…'); browse.setObjectName('packageCustomizeBrowseOutput')
     browse.setFixedSize(144, EDITOR_HEIGHT)
     browse.setProperty('skipButtonStandardization', True)
+    from output_paths import startup_output_root
+    if startup_output_root() is not None:
+        output.setReadOnly(True)
+        browse.setEnabled(False)
+        browse.setToolTip('Ortak hedefi Ayarlar → Geliştirici Profili bölümünden değiştirin')
     browse.clicked.connect(lambda: output.setText(QFileDialog.getExistingDirectory(host,'Çıktı klasörünü seç',output.text() or str(Path.home())) or output.text()))
     files.addRow('',browse)
     setup_name = text_row(files,'Kurulum EXE adı','setup_name','Örn. Kapcatch-1.0.0-64bit.exe')
@@ -258,6 +292,9 @@ def install_panel(host, layout, primary, *, actions_widget=None):
         saved = host.config.get('package_profiles', {}).get(_app_id(host), {})
         saved = saved if isinstance(saved, dict) else {}
         refresh_version()
+        delivery_choice.blockSignals(True)
+        delivery_choice.setCurrentIndex(max(0, delivery_choice.findData(saved_mode(host.config, _app_id(host)))))
+        delivery_choice.blockSignals(False)
         adapter = supported_customization_adapter(getattr(host, '_expert_source_detected_profile', {}))
         for key in DEFAULTS:
             fields[key].setEnabled(not validate_settings({key: 'selected'}, adapter=adapter))
@@ -268,7 +305,9 @@ def install_panel(host, layout, primary, *, actions_widget=None):
             default=(profile.get(key).text() if key in profile else '') if key in ('name','publisher') else ''
             if key=='output':
                 default=str(host._output_destination(_app_id(host))) if _app_id(host) else ''
-            value=saved.get(key, default) if key in ('name','publisher','output') else prefs.get(key,DEFAULTS.get(key,default))
+            from output_paths import startup_output_root
+            global_output = startup_output_root() if key == 'output' else None
+            value=(str(global_output) if global_output is not None else saved.get(key, default)) if key in ('name','publisher','output') else prefs.get(key,DEFAULTS.get(key,default))
             if key in DEFAULTS and not widget.isEnabled():
                 value = DEFAULTS[key]
             if not value and key in ('name','publisher','output'):value=default
@@ -302,18 +341,25 @@ def install_panel(host, layout, primary, *, actions_widget=None):
         if values['output']:
             out=Path(values['output']).expanduser()
             if not out.is_absolute() or not out.is_dir():
-                QMessageBox.warning(host,'Çıktı klasörü','Var olan, mutlak bir çıktı klasörü seçin.');return
+                QMessageBox.warning(host, 'Çıktı klasörü',
+                    'Kaydedilmiş çıktı klasörü silinmiş olabilir. Yeni bir klasör seçin veya oluşturun.');return
         from source_package_adapter import supported_customization_adapter
         adapter = supported_customization_adapter(getattr(host, '_expert_source_detected_profile', {}))
         problems=validate_settings(values, adapter=adapter)
         # Save intent for later editing but never silently use unsupported requests.
         save(host,values)
+        store_mode(host.config, delivery_choice.currentData(), _app_id(host))
+        host._save_config()
         # Update the intended release version only; the Project Configuration
         # version is the immutable inspected source value.
         host.version.setText(values['version'])
         from expert_profile_confirmation import synchronize_package_identity
         synchronize_package_identity(host, values)
         if values['output']:
+            from output_paths import configured_output_root
+            active = configured_output_root()
+            if active is not None:
+                values['output'] = str(active)
             host.config.setdefault('output_dirs',{})[_app_id(host)]=values['output']
             if hasattr(host,'expert_package_output_folder'):
                 host.expert_package_output_folder.setText(values['output'])
@@ -371,6 +417,7 @@ def install_panel(host, layout, primary, *, actions_widget=None):
     reset_button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
     def reset_defaults():
         nonlocal automatic_name
+        delivery_choice.setCurrentIndex(max(0, delivery_choice.findData(saved_mode(host.config))))
         for key, control in fields.items():
             if key not in DEFAULTS:
                 continue

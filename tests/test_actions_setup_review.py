@@ -4,6 +4,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+pytestmark = pytest.mark.usefixtures('registered_sample_projects')
 
 from actions_setup_review import stage_setup
 

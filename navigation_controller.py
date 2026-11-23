@@ -16,6 +16,13 @@ class NavigationControllerMixin:
         if group == 'manual':
             self._open_expert_section(route)
             return
+        if group == 'test-center':
+            from test_center_workspace import open_test_center_overview, open_test_center_route
+            if route == 'tests-home':
+                open_test_center_overview(self)
+            else:
+                open_test_center_route(self, route)
+            return
         if route == 'auto-source':
             self._set_usage_mode('automatic')
         elif route == 'auto-projects':
@@ -78,6 +85,9 @@ class NavigationControllerMixin:
         if group == 'manual':
             if self._navigation_can_leave('manual'):
                 self._open_expert_overview()
+            return
+        if group == 'test-center':
+            self._navigation_activate_route('tests-home')
             return
         entries = next(children for key, _title, children in NAVIGATION_GROUPS if key == group)
         route = entries[0][0]
@@ -166,7 +176,7 @@ class NavigationControllerMixin:
                 widget.setParent(None)
                 widget.deleteLater()
         active_route = route or self._section_last_route.get(group)
-        if entries and group not in ('home', 'release-center'):
+        if entries and group not in ('home', 'release-center', 'test-center') and group != 'manual':
             valid = {child_route for child_route, _label in entries}
             if active_route not in valid:
                 active_route = entries[0][0]
@@ -220,7 +230,7 @@ class NavigationControllerMixin:
                             self.category_choice_label, self.tools_check_button):
                 control.hide()
             # Reuse the *same* category combo/model inside the Source stage.
-            self.category_choice.setVisible(group == 'manual' and route == 'expert-source')
+            self.category_choice.setVisible(group == 'manual' and route == 'expert-source' and self.source_mode == 'github')
         self._active_nested_route = route
         destination = (group, route)
         requested = getattr(self, '_navigation_requested_route', None)

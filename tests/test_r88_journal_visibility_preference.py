@@ -1,7 +1,10 @@
 """Obsolete journal height choice is replaced by a startup visibility preference."""
 from pathlib import Path
 
-MAIN = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+MAIN = "\n".join(
+    (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
+    for filename in ('main.py', 'main_page_builders.py', 'operation_journal_setup.py', 'worker_operation_start.py')
+)
 
 
 def test_journal_visibility_setting_replaces_dead_height_choice():

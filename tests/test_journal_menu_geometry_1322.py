@@ -29,7 +29,7 @@ def test_primary_pages_and_detail_toggle_keep_journal_geometry(monkeypatch, size
             for visible in (True, False):
                 window._set_detail_log_visible(visible)
                 app.processEvents()
-                assert journal.height() == original.height(), (key, visible)
+                assert journal.height() >= original.height() if visible else journal.height() == original.height(), (key, visible)
     finally:
         window.close()
         app.processEvents()

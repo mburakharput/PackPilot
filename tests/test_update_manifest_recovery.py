@@ -10,7 +10,7 @@ from signing_manager import load_private, fingerprint
 
 
 @pytest.fixture
-def signed_manifest(tmp_path):
+def signed_manifest(tmp_path, registered_test_apps):
     key = Ed25519PrivateKey.generate()
     artifact, manifest, signature = [tmp_path / n for n in required_assets('rundows', '1.2.3')]
     artifact.write_bytes(b'installer test bytes')
@@ -62,7 +62,7 @@ def test_existing_hex_seed_read_without_rewriting(tmp_path):
     assert path.read_text(encoding='ascii') == content
 
 
-def test_playlist_contract_matches_reviewed_source():
+def test_playlist_contract_matches_reviewed_source(registered_test_apps):
     assert required_assets('playlist-studio', '4.3.4')[0] == 'PlaylistStudio-4.3.4-Setup-x64.exe'
     assert layout('playlist-studio', '4.3.4').tag == 'PlaylistStudio-v4.3.4'
 

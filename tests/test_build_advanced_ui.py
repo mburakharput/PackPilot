@@ -1,6 +1,9 @@
 from pathlib import Path
 
-SOURCE = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+SOURCE = ("\n".join((
+    (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8'),
+    (Path(__file__).resolve().parents[1] / 'source_tool_controls.py').read_text(encoding='utf-8'),
+)))
 
 
 def test_build_advanced_toggle_is_collapsible_and_closed_by_default():

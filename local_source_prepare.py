@@ -146,7 +146,12 @@ def _project_dependencies(root, *, scan_dotnet=True):
 def inspect_project(entry, app):
     """Resolve one selected file through the app profile and read-only detectors."""
     if app not in APPLICATIONS.values():
-        raise ValueError('Seçili uygulama için kayıtlı proje profili bulunamadı')
+        # Read-only inspection also accepts actual user-registered projects.
+        # Registration is not a build/sign/release authorization; legacy
+        # local_delivery and workflow routes still fail closed.
+        from project_registry import load, registry_path
+        if not any(item['id'] == app and item.get('enabled') for item in load(registry_path())):
+            raise ValueError('Seçili uygulama için kayıtlı proje profili bulunamadı')
     root = project_root_for_entry(entry)
     detected = detect_project(root)
     if detected['issues']:
@@ -198,9 +203,16 @@ def inspect_project(entry, app):
     except (OSError, ValueError, KeyError) as exc:
         test_problem = str(exc)
     technologies = detected['technologies']
+    catalog_name = next((name for name, slug in APPLICATIONS.items() if slug == app), '')
+    if not catalog_name:
+        from project_registry import load, registry_path
+        catalog_name = next((item['name'] for item in load(registry_path())
+                             if item['id'] == app and item.get('enabled')), '')
+    if not catalog_name:
+        raise ValueError('Seçili uygulama için kayıtlı proje profili bulunamadı')
     return {
         'app': app,
-        'application_name': next(name for name, slug in APPLICATIONS.items() if slug == app),
+        'application_name': catalog_name,
         'application_identity': {'status': 'profile-validated', 'evidence': identity_values,
                                  'profile_files': existing},
         'project_root': str(root),
@@ -246,18 +258,52 @@ def _is_excluded(name):
             or Path(name).suffix.lower() in SENSITIVE_SUFFIXES)
 
 
-def _file_manifest(root, *, heartbeat=None):
+def _required_local_package_files(root):
+    """Allow only verified, required local packages through excluded output dirs.
+
+    Normal build/dist output remains excluded. A private package archive in a
+    SHA-256 manifest and an exact wheel required by requirements.txt are the
+    only exceptions. Their bytes are included in the source-copy receipt.
+    """
+    root = Path(root)
+    result = set()
+    if (root / 'packpilot-test-wheels.json').is_file():
+        from test_local_package_sources import verified_sources
+        result.update(record['path'].relative_to(root).as_posix()
+                      for record in verified_sources(root))
+    from test_wheel_recovery import wheel_candidates
+    from project_test_environment import _PINNED
+    # Source copying must not impose stricter requirements parsing than source
+    # inspection. Unsupported pip syntax is handled later by test preparation.
+    for filename in ('requirements.txt', 'requirements-test.txt', 'requirements-dev.txt'):
+        path = root / filename
+        if not path.is_file() or path.is_symlink() or path.is_junction() or path.stat().st_size > 256 * 1024:
+            continue
+        for line in path.read_text(encoding='utf-8-sig', errors='replace').splitlines():
+            match = _PINNED.fullmatch(line.partition('#')[0].strip())
+            if match:
+                for candidate in wheel_candidates(root, match.group(1), match.group(2)):
+                    result.add(candidate.relative_to(root).as_posix())
+    return frozenset(result)
+
+
+def _file_manifest(root, *, heartbeat=None, excluded_root_directories=()):
     root = Path(root)
     files = {}
     total_bytes = 0
+    local_packages = _required_local_package_files(root)
     for current, directories, filenames in os.walk(root, topdown=True, followlinks=False):
         current_path = Path(current)
         retained = []
         for name in directories:
             path = current_path / name
+            if current_path == root and name in excluded_root_directories:
+                continue
             if _is_link_or_junction(path):
                 raise ValueError('Kaynakta sembolik bağlantı veya junction bulundu; güvenlik için işlem durduruldu')
-            if not _is_excluded(name):
+            relative_dir = path.relative_to(root).as_posix()
+            if not _is_excluded(name) or any(
+                    item.startswith(relative_dir + '/') for item in local_packages):
                 retained.append(name)
         directories[:] = sorted(retained)
         for name in filenames:
@@ -265,7 +311,12 @@ def _file_manifest(root, *, heartbeat=None):
             if _is_link_or_junction(path):
                 raise ValueError('Kaynakta sembolik bağlantı veya junction bulundu; güvenlik için işlem durduruldu')
             relative = path.relative_to(root)
-            if _is_excluded(name):
+            # When an excluded output directory is retained solely for one
+            # verified package, other files in that directory stay excluded.
+            if (relative.parts and relative.parts[0].casefold() in EXCLUDED_NAMES
+                    and relative.as_posix() not in local_packages):
+                continue
+            if _is_excluded(name) and relative.as_posix() not in local_packages:
                 if (len(relative.parts) != 4 or relative.parts[:2] != ('assets', 'release-trust')
                         or name != 'publisher-public.pem'):
                     continue
@@ -310,7 +361,7 @@ def copy_project(source, destination, *, progress=None):
         now = time.monotonic()
         if progress is not None and now >= next_update:
             progress(phase)
-            next_update = now + 20
+            next_update = now + 0.75
 
     def begin(message):
         nonlocal phase, next_update
@@ -322,23 +373,39 @@ def copy_project(source, destination, *, progress=None):
     before, total_bytes = _file_manifest(source, heartbeat=report if progress else None)
     copied_bytes = 0
     copied_files = 0
+    next_copy_update = 0.0
     if destination.exists():
         raise ValueError('Çalışma klasörü zaten var; mevcut dosyalar korunuyor')
     def ignored(directory, names):
         relative = Path(directory).relative_to(source)
-        return {name for name in names if _is_excluded(name)
-                and (relative / name).as_posix() not in before}
+        selected = set(before)
+        ignored_names = set()
+        for name in names:
+            candidate = (relative / name).as_posix()
+            if _is_excluded(name) and candidate not in selected and not any(
+                    f.startswith(candidate + '/') for f in selected):
+                ignored_names.add(name)
+            # Inside a retained but otherwise excluded directory, only the
+            # explicitly selected package path is copied.
+            elif relative.parts and relative.parts[0].casefold() in EXCLUDED_NAMES:
+                if candidate not in selected and not any(f.startswith(candidate + '/') for f in selected):
+                    ignored_names.add(name)
+        return ignored_names
     try:
         def copy_file(src, dst):
-            nonlocal copied_bytes, copied_files
+            nonlocal copied_bytes, copied_files, next_copy_update
             report()
             result = shutil.copy2(src, dst)
             copied_bytes += Path(dst).stat().st_size
             copied_files += 1
-            if progress:
+            # Keep the on-screen journal responsive without one JSON line per
+            # file. Always report the final count, even for very short copies.
+            now = time.monotonic()
+            if progress and (copied_files == len(before) or now >= next_copy_update):
                 event = dict(phase='source-copy', completed=copied_bytes, total=total_bytes,
                              unit='bytes', files_completed=copied_files, files_total=len(before))
                 progress('PACKAGING_PROGRESS=' + json.dumps(event))
+                next_copy_update = now + 0.2
             return result
 
         begin(f'{len(before)} kaynak dosyası çalışma klasörüne kopyalanıyor.')

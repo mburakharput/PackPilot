@@ -1,7 +1,11 @@
 """Regression: one local-source selector, shared 44-pixel source geometry."""
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-MAIN=(ROOT/'main.py').read_text(encoding='utf-8')
+MAIN=("\n".join((
+    (ROOT/'main.py').read_text(encoding='utf-8'),
+    (ROOT/'main_page_builders.py').read_text(encoding='utf-8'),
+    (ROOT/'main_workflow_actions.py').read_text(encoding='utf-8'),
+)))
 
 
 def test_single_action_uses_non_native_qt_dialog_for_file_or_folder():

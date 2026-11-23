@@ -23,7 +23,9 @@ def test_cli_invalid_candidate_is_safe_failure(tmp_path):
 
 
 def test_gui_has_separate_confirmed_reviewed_candidate_action():
-    source = (ROOT/'main.py').read_text(encoding='utf-8')
+    source = '\n'.join((ROOT / name).read_text(encoding='utf-8') for name in
+                       ('main.py', 'source_tool_controls.py', 'worker_event_handlers.py',
+                        'worker_operation_start.py', 'release_workflow_actions.py'))
     ast.parse(source)
     assert 'self.candidate_sign_button.clicked.connect(self._sign_reviewed_candidate)' in source
     assert "'--operator-approved'" in source

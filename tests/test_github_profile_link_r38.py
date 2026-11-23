@@ -1,4 +1,6 @@
 """Remote source metadata is used as suggestions, never signed evidence."""
+from legacy_card_expectations import legacy_card
+
 from pathlib import Path
 import expert_project_profile as profile
 import github_repository_preview as remote
@@ -32,7 +34,7 @@ def test_local_mode_never_uses_remote_fetch(monkeypatch, tmp_path):
 
 def test_remote_preview_suggests_declared_entry_without_running_it():
     paths = {'package.json', 'src/main.js'}
-    result = remote._identity_from_files('u/demo', paths, lambda name: {'main': 'src/main.js'} if name == 'package.json' else {})
+    result = legacy_card('u/demo', paths, lambda name: {'main': 'src/main.js'} if name == 'package.json' else {})
     assert result['entry'] == 'src/main.js'
 
 
@@ -44,7 +46,12 @@ def test_remotely_unknown_version_stays_unknown(monkeypatch):
 
 
 def test_inspection_worker_uses_actual_source_mode_and_has_request_guard():
-    main = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
-    assert 'inspect_profile(context[2], mode=context[1], include_icon=True)' in main
+    main = "\n".join(
+        (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
+        for filename in ('main.py', 'expert_profile_actions.py')
+    )
+    worker = (Path(__file__).resolve().parents[1] / 'source_inspection_worker.py').read_text(encoding='utf-8')
+    assert 'inspect_profile(context[2], mode=context[1], include_icon=True)' in worker
+    assert 'start_source_inspection(' in main
     assert 'request_id != self._profile_inspection_id' in main
     assert "chosen_folder.append(str(folders[0]) if folders else dialog.directory().absolutePath())" in main

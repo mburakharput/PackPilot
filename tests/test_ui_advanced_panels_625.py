@@ -1,7 +1,10 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = (ROOT / 'main.py').read_text(encoding='utf-8')
+SOURCE = "\n".join(
+    (ROOT / filename).read_text(encoding="utf-8-sig")
+    for filename in ('main.py', 'main_page_builders.py', 'source_tool_controls.py')
+)
 
 
 def test_source_advanced_profile_controls_are_grouped():
@@ -23,7 +26,8 @@ def test_no_empty_signing_advanced_panel_or_dead_toggle():
 
 
 def test_advanced_toggles_use_shared_arrow_and_visibility_handler():
-    assert "publisher_layout.addWidget(QLabel('Windows yayıncısı · Seçili depo'))" in SOURCE
+    assert "profile_heading('Windows Yayıncısı')" in SOURCE
+    assert "publisher_layout.addWidget(self.settings_publisher_name)" in SOURCE
     assert "setObjectName('buildAdvancedToggle')" in SOURCE
     assert 'pane.setVisible(checked)' in SOURCE
     assert 'toggle.setArrowType(Qt.DownArrow if checked else Qt.RightArrow)' in SOURCE

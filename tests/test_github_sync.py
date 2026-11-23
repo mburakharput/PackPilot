@@ -7,11 +7,31 @@ import github_sync
 from github_sync import REPOSITORIES, sync
 
 
-def test_all_registered_builtin_apps_have_distinct_repositories():
-    # Package Pilotage was added to the catalog; the historical fixed count
-    # must not invalidate otherwise valid repository registrations.
+@pytest.fixture(autouse=True)
+def github_projects_are_user_registered(tmp_path, monkeypatch):
+    """Only explicit, enabled catalog records enable repository sync."""
+    import project_registry
+    from recovery_storage import write
+    registry = tmp_path / "projects.json"
+    records = [dict(id=slug, name=slug, repository=f"mburakharput/{repo}",
+                    source_type="github", kind="windows", enabled=True)
+               for slug, repo in (("izrota", "izrota"), ("rundows", "RunDows"),
+                                  ("packpilot", "PackPilot"))]
+    write(registry, {"schema": 1, "projects": records})
+    monkeypatch.setattr(project_registry, "registry_path", lambda: registry)
+    monkeypatch.setattr(github_sync, "registry_path", lambda: registry)
+    # Older tests inspect the mutable compatibility map; populate only the
+    # exact isolated registry, never permanent built-in application names.
+    REPOSITORIES.clear()
+    REPOSITORIES.update({record["id"]: record["repository"] for record in records})
+    yield
+    REPOSITORIES.clear()
+
+
+def test_registered_repositories_are_user_owned_not_builtin():
     from catalog import APPLICATIONS
-    assert set(APPLICATIONS.values()).issubset(REPOSITORIES)
+    assert APPLICATIONS == {}  # no hardcoded project inventory
+    assert REPOSITORIES == github_sync.repositories()
     assert len(set(REPOSITORIES.values())) == len(REPOSITORIES)
     assert REPOSITORIES['packpilot'] == 'mburakharput/PackPilot'
 
@@ -98,7 +118,7 @@ def test_fresh_clone_is_staged_and_records_full_commit_receipt(tmp_path):
     assert receipt['branch'] == 'main'
     assert receipt['commit_sha'] == commit
     assert 'Commit: ' + commit in message
-    assert receipt['profile_files'] == ['manifest.json', 'popup.html']
+    assert receipt['profile_files'] == ['manifest.json']
     assert not list(destination.parent.glob('.pm-source-*'))
 
 
@@ -107,7 +127,7 @@ def test_wrong_profile_is_rejected_before_clone_is_promoted(tmp_path):
     destination.parent.mkdir()
     fake_run, _ = _fake_clone_run(missing_profile=True)
     with patch('github_sync.run', side_effect=fake_run):
-        with pytest.raises(ValueError, match='profili'):
+        with pytest.raises(ValueError, match='proje/teknoloji yapılandırması'):
             sync('izrota', destination)
     assert not destination.exists()
     assert not github_sync.receipt_path(destination).exists()
@@ -154,7 +174,7 @@ def _write_valid_source_receipt(destination, commit='a' * 40):
     github_sync.receipt_path(destination).write_text(json.dumps({
         'schema': 1, 'app': 'izrota', 'repository': REPOSITORIES['izrota'],
         'branch': 'main', 'commit_sha': commit,
-        'profile_files': ['manifest.json', 'popup.html'],
+        'profile_files': ['manifest.json'],
     }), encoding='utf-8')
 
 

@@ -8,7 +8,7 @@ def source(name):
 
 
 def test_automatic_selection_uses_two_columns_and_compact_fallback():
-    code = source('main.py')
+    code = source('main.py') + source('main_page_builders.py')
     assert 'self.automatic_selection_grid = automatic_selection' in code
     assert 'self._reflow_automatic_selectors(width)' in code
     assert 'compact = width < 740' in code
@@ -26,11 +26,15 @@ def test_projects_page_keeps_real_callbacks_without_floating_job_widgets():
     assert "self.job.hide()  # The Expert Source stage owns the visible job selector." in code
     assert "self.job_status.hide()  # Do not float over the Uygulamalarım header." in code
     assert "self.project_filter.setPlaceholderText('Uygulamalarda ara...')" in code
-    assert 'self.projects.setMaximumHeight(370)' in code
+    assert 'self.projects.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)' in code
     assert 'self.remove_project_button.clicked.connect(self.remove)' in code
     assert 'edit_button.clicked.connect(self.edit)' in code
     assert 'self.repository_button.clicked.connect(self.open_repository_settings)' in code
-    assert "self.host.release_center_panel._open_release_task(2)" in code
+    assert "selected = self.selected()" in code
+    assert "save_project(self.registry, updated, replace=True)" in code
+    route = code.split('def open_repository_settings(self):', 1)[1].split('def _sync_host_projects', 1)[0]
+    assert route.index("selected.get('source_type') == 'local'") < route.index('panel._open_release_task(2)')
+    assert "panel.mapping_app.findData(selected['id'])" in route
     assert 'self.projects.currentItemChanged.connect(self._project_selection_changed)' in code
 
 

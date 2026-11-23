@@ -56,6 +56,14 @@ def test_layout_uses_profile_without_changing_default(tmp_path, monkeypatch):
     import pathlib
     import common_release_layout
     monkeypatch.setattr(pathlib.Path, 'home', lambda: tmp_path)
+    import project_registry
+    from recovery_storage import write
+    registry = tmp_path / 'projects.json'
+    write(registry, {'schema': 1, 'projects': [dict(id='rundows', name='RunDows',
+        repository='mburakharput/RunDows', source_type='github', kind='windows', enabled=True)]})
+    monkeypatch.setattr(project_registry, 'registry_path', lambda: registry)
+    import github_sync
+    monkeypatch.setattr(github_sync, 'registry_path', lambda: registry)
     chosen = common_release_layout.layout('rundows', '1.2.3')
     assert chosen.release_repository == DEFAULT_PUBLIC_REPOSITORY
     save_mapping(tmp_path / '.package-pilotage' / 'release-center.json',
@@ -67,7 +75,10 @@ def test_layout_uses_profile_without_changing_default(tmp_path, monkeypatch):
 
 def test_new_sidebar_and_release_center_are_connected():
     root = Path(__file__).parent
-    main = (root / 'main.py').read_text('utf-8')
+    main = "\n".join(
+        (root / filename).read_text(encoding="utf-8-sig")
+        for filename in ('main.py', 'main_navigation_workspace.py')
+    )
     panel = (root / 'release_center_panel.py').read_text('utf-8')
     assert "'release-center': self._open_release_center" in main
     assert "('release-center', 'Yayın Merkezi'" in (root / 'navigation_structure.py').read_text('utf-8')

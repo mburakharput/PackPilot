@@ -4,6 +4,8 @@ from pathlib import Path, PurePosixPath
 MARKERS = {'package.json','pyproject.toml','setup.py','requirements.txt','PACKAGE_INFO.json',
            'packpilot-package.json', 'windows-build.json', 'build-windows.ps1', 'pilotage-package.json','manifest.json','RELEASE-INFO.json','CMakeLists.txt','pom.xml','build.gradle','build.gradle.kts','Cargo.toml','go.mod','pubspec.yaml'}
 PROOFS = {'kaynak-sha256-manifest.json','kaynak-paketi-manifest.json','sha256sums','sha256sums.txt','checksums.txt'}
+MARKERS.update({'pubspec.yml', 'Package.swift', 'Info.plist'})
+MARKERS.add('project.godot')
 
 
 def proof(name):
@@ -23,7 +25,13 @@ def proof(name):
 
 
 def has_marker(names):
-    return bool(set(names) & MARKERS) or any(name.endswith(('.csproj','.fsproj','.sln')) for name in names)
+    return bool(set(names) & MARKERS) or any(name.endswith(('.csproj','.fsproj','.sln', '.uproject', '.yyp')) for name in names)
+
+
+def has_unity_settings(root):
+    from local_source_prepare import _path_has_link_component
+    marker = root / 'ProjectSettings' / 'ProjectSettings.asset'
+    return not _path_has_link_component(marker) and marker.is_file()
 
 
 def has_installer_directory(root):
@@ -59,7 +67,7 @@ def resolve_project_root(source):
             raise ValueError('Proje kökü bağlantı içeremez.')
         children = [p for p in root.iterdir() if p.name != '__MACOSX']
         files = [p for p in children if p.is_file()]
-        if has_marker([p.name for p in files]) or has_installer_directory(root):
+        if has_marker([p.name for p in files]) or has_installer_directory(root) or has_unity_settings(root):
             return root
         folders = [p for p in children if p.is_dir()]
         if len(folders) != 1:
@@ -92,10 +100,13 @@ def zip_project_entries(archive):
     prefix = PurePosixPath()
     for _ in range(12):
         direct = [p.name for p in entries if len(p.parts) == 1]
-        if has_marker(direct) or PurePosixPath('installer/build-windows.ps1') in entries:
+        if (has_marker(direct) or PurePosixPath('installer/build-windows.ps1') in entries
+                or PurePosixPath('ProjectSettings/ProjectSettings.asset') in entries):
             break
         roots = {p.parts[0] for p in entries if len(p.parts) > 1}
         if len(roots) != 1:
+            if prefix != PurePosixPath() and any(has_marker([path.name]) for path in entries):
+                return prefix, entries
             return PurePosixPath(), original_entries
         folder = next(iter(roots))
         if any(not proof(name) for name in direct):

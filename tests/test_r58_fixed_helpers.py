@@ -11,7 +11,10 @@ def test_global_standardizer_excludes_compact_helpers():
 
 
 def test_header_controls_have_unique_identity_and_fixed_size():
-    main = (ROOT / 'main.py').read_text(encoding='utf-8')
+    main = "\n".join(
+        (ROOT / filename).read_text(encoding="utf-8-sig")
+        for filename in ('main.py', 'main_navigation_workspace.py')
+    )
     identity = (ROOT / 'visual_identity.py').read_text(encoding='utf-8')
     for name in ('dashboardHeaderRefresh', 'dashboardHeaderSettings'):
         assert f"setObjectName('{name}')" in main

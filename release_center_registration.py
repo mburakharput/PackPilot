@@ -29,6 +29,7 @@ def registration_candidate(preview, selected_repository):
     slug = 'gh-' + re.sub(r'[^a-z0-9]+', '-', repo.casefold()).strip('-')
     return {'id': slug, 'name': name.strip(), 'repository': repo,
             'source_type': 'github', 'kind': 'windows', 'enabled': True,
+            **({'app_id': preview['app_id']} if preview.get('app_id') else {}),
             'source_preview': {'commit_sha': sha, 'branch': preview.get('branch', ''),
                                'version': preview.get('version', ''),
                                'technology': preview.get('technology', ''),

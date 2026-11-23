@@ -9,7 +9,7 @@ def test_progress_first_dot_does_not_have_inward_stretch():
     assert 'step_layout.addWidget(dot, 0, Qt.AlignHCenter)' in s
     assert 'dots.addWidget(line_slot, 1)' in s
 def test_section_header_displays_matching_primary_menu_icon():
-    main = source("main.py")
+    main = source("main_navigation_workspace.py")
     nav = source("navigation_controller.py")
     assert "self.section_heading_icon = QLabel()" in main
     assert "header_row.addWidget(self.section_heading_icon, 0, Qt.AlignVCenter)" in main

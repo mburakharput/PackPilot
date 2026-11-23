@@ -55,6 +55,10 @@ def prepare(jobs, app, version, config, trusted_key, *, source=None,
             entrypoint=None, job=None, authorized=False, expected_source_sha256=None):
     if not authorized:
         raise ValueError('Kaynak yürütme, imzalama ve GitHub taslağı için açık onay gerekli')
+    # Do not run a user-managed project through the historical fixed-profile
+    # test/build/sign/draft contracts. This gate precedes all side effects.
+    from workflow import _reject_registered_legacy_route
+    _reject_registered_legacy_route(app)
     if job is not None and (source is not None or entrypoint is not None):
         raise ValueError('Mevcut iş ve yeni kaynak birlikte seçilemez')
     if expected_source_sha256 is not None:

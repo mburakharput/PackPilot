@@ -1,7 +1,10 @@
 """Safe log tools and stage navigation contracts."""
 from pathlib import Path
 
-SOURCE = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+SOURCE = "\n".join(
+    (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
+    for filename in ('main.py', 'operation_journal_setup.py')
+)
 
 
 def test_log_copy_has_explicit_empty_log_feedback():

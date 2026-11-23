@@ -30,7 +30,7 @@ class OperationStatusLabel(QLabel):
 
     def sizeHint(self):
         if self.property('statusBadge'):
-            return QSize(QFontMetrics(self._badge_font()).horizontalAdvance(self.text())+38, 26)
+            return QSize(min(160, QFontMetrics(self._badge_font()).horizontalAdvance(self.text())+38), 26)
         return super().sizeHint()
 
     def minimumSizeHint(self):
@@ -69,7 +69,8 @@ class OperationStatusLabel(QLabel):
             painter.drawLine(x-2, y-3, x-2, y+3)
             painter.drawLine(x+2, y-3, x+2, y+3)
         painter.setFont(self._badge_font())
-        painter.drawText(QRectF(27, 0, self.width()-35, self.height()), Qt.AlignLeft | Qt.AlignVCenter, self.text())
+        label = QFontMetrics(self._badge_font()).elidedText(self.text(), Qt.ElideRight, max(0, self.width()-35))
+        painter.drawText(QRectF(27, 0, self.width()-35, self.height()), Qt.AlignLeft | Qt.AlignVCenter, label)
 
 
 class StageStatusLabel(QLabel):
@@ -106,6 +107,7 @@ class StageStatusLabel(QLabel):
             'Tamamlandı': '#4adea4', 'Çalışıyor': '#ffd66e',
             'Başarısız': '#ff8294', 'Durduruldu': '#ffd48a',
             'Bekliyor': '#94a3b8', 'Atlandı': '#94a3b8',
+            'İşlem bekleniyor': '#ffd66e',
         }
         light = self.property('journalLightTheme') is True
         if light:
@@ -113,13 +115,14 @@ class StageStatusLabel(QLabel):
                 'Tamamlandı': '#11703e', 'Çalışıyor': '#805000',
                 'Başarısız': '#a1192a', 'Durduruldu': '#76500e',
                 'Bekliyor': '#334155', 'Atlandı': '#475569',
+                'İşlem bekleniyor': '#805000',
             }
         color = QColor(palette.get(state, '#475569' if light else '#94a3b8'))
-        if state in ('Çalışıyor', 'Başarısız', 'Durduruldu'):
+        if state in ('Çalışıyor', 'Başarısız', 'Durduruldu', 'İşlem bekleniyor'):
             backgrounds = ({'Çalışıyor': '#fff0c7', 'Başarısız': '#ffe1e4',
-                            'Durduruldu': '#fff1dc'} if light else
+                            'Durduruldu': '#fff1dc', 'İşlem bekleniyor': '#fff0c7'} if light else
                            {'Çalışıyor': '#203954', 'Başarısız': '#492a35',
-                            'Durduruldu': '#3d3422'})
+                            'Durduruldu': '#3d3422', 'İşlem bekleniyor': '#203954'})
             background = QColor(backgrounds[state])
             painter.setPen(Qt.NoPen)
             painter.setBrush(background)
@@ -166,7 +169,7 @@ class StageStatusLabel(QLabel):
         elif state == 'Başarısız':
             painter.drawLine(icon_x - 3, int(center_y) - 3, icon_x + 3, int(center_y) + 3)
             painter.drawLine(icon_x - 3, int(center_y) + 3, icon_x + 3, int(center_y) - 3)
-        elif state in ('Çalışıyor', 'Durduruldu'):
+        elif state in ('Çalışıyor', 'Durduruldu', 'İşlem bekleniyor'):
             painter.drawLine(icon_x, int(center_y) - 4, icon_x, int(center_y))
             painter.drawLine(icon_x, int(center_y), icon_x + 3, int(center_y) + 2)
         title = str(self.property('stageTitle') or self.text())
@@ -180,7 +183,7 @@ class StageStatusLabel(QLabel):
         painter.drawText(QRectF(name_x, 0, name_width, self.height()),
                          Qt.AlignLeft | Qt.AlignVCenter,
                          metrics.elidedText(title, Qt.ElideRight, name_width))
-        text = 'Devam ediyor' if state == 'Çalışıyor' else state
+        text = 'Devam ediyor' if state == 'Çalışıyor' else ('Onay bekliyor' if state == 'İşlem bekleniyor' else state)
         painter.setFont(small_font)
         painter.setPen(color)
         painter.drawText(QRectF(self.width() - status_width - right_pad, 0,

@@ -24,11 +24,10 @@ def test_every_release_subpage_has_a_true_parent_back_route():
     assert 'return self.home_tab_index' in release
 
 
-def test_applications_have_a_return_to_the_parent_management_hub():
+def test_applications_have_a_return_to_release_home():
     projects = code('recovery_panel.py')
-    assert 'self.projects_back_button.clicked.connect(self._return_to_release_management)' in projects
-    assert 'self.host.release_center_panel.management_index' in projects
-    assert 'self.host._open_release_center()' in projects
+    assert 'self.projects_back_button.clicked.connect(self.host._open_release_center)' in projects
+    assert 'home_button.clicked.connect(self.host._open_dashboard)' in projects
 
 
 def test_release_pages_disable_pagewide_horizontal_scrolling_without_disabling_table_scrolling():
@@ -58,7 +57,8 @@ def test_verified_jobs_use_coherent_responsive_actions_but_original_handlers():
 
 def test_projects_selection_survives_refresh_and_stays_linked_to_details():
     projects = code('recovery_panel.py')
-    assert 'self._displayed_project_ids = [project' in projects
+    assert 'self._displayed_project_ids = []' in projects
+    assert "self._displayed_project_ids.append(p['id'])" in projects
     assert 'self.projects.setCurrentRow(index)' in projects
     assert 'self.projects.scrollToItem(self.projects.item(index))' in projects
     assert 'self._project_selection_changed' in projects

@@ -97,7 +97,7 @@ def test_pilotage_suite_uses_its_isolated_windows_runner(tmp_path, monkeypatch):
         [sys.executable], source, source / 'main.py', {}, work, SimpleNamespace(cancel_file=None),
     )
     assert calls[0][0][1] == str(source / 'tools/run_audit_tests.py')
-    assert calls[0][1]['timeout'] == 900
+    assert calls[0][1]['timeout'] is None
 
 
 def test_timed_out_python_test_does_not_leave_a_child_running(tmp_path):

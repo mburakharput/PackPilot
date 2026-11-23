@@ -17,29 +17,46 @@ def test_every_supported_auto_package_has_explicit_test_gate(tmp_path):
         assert titles.index('Uygulama testlerini çalıştır') < titles.index('Yerel test paketini oluştur')
 
 
-def test_failed_test_prevents_build_sign_and_readiness(tmp_path):
+def _self_source(tmp_path, monkeypatch):
+    from catalog import SELF_APP
+    import local_source_prepare
+    source = tmp_path / 'original'
+    source.mkdir()
+    entry = source / 'main.py'
+    entry.write_text('print("safe test")', encoding='utf-8')
+    monkeypatch.setattr(local_source_prepare, 'verify_prepared_project',
+                        lambda *_args: {'source_sha256': 'a' * 64,
+                                        'commit_verified': False})
+    return {'app': SELF_APP, 'local_source': source, 'local_entrypoint': entry,
+            'output': tmp_path / 'output'}
+
+
+def test_failed_test_prevents_build_sign_and_readiness(tmp_path, monkeypatch):
+    kwargs = _self_source(tmp_path, monkeypatch)
     calls, messages = [], []
     def runner(command, **kwargs):
         calls.append(command)
         code = 9 if Path(command[1]).name == 'profile_test_cli.py' else 0
         return SimpleNamespace(returncode=code, stdout='', stderr='')
-    assert workflow.execute('izrota', tmp_path, runner=runner, emit=messages.append,
-                            source_verifier=lambda *_: {'commit_sha': 'a' * 40}) == 9
+    assert workflow.execute(kwargs.pop('app'), tmp_path / 'checkout',
+                            runner=runner, emit=messages.append, **kwargs) == 9
     assert not any('--package' in c for c in calls)
     assert not any(m.startswith('AUTO_RELEASE_READINESS=') for m in messages)
 
 
-def test_cooperative_cancel_stops_before_next_stage(tmp_path):
+def test_cooperative_cancel_stops_before_next_stage(tmp_path, monkeypatch):
+    kwargs = _self_source(tmp_path, monkeypatch)
     calls = []
     def runner(command, **kwargs):
         calls.append(command)
         return SimpleNamespace(returncode=0, stdout='', stderr='')
-    assert workflow.execute('izrota', tmp_path, runner=runner, emit=lambda _: None,
-        source_verifier=lambda *_: {'commit_sha': 'a' * 40}, cancelled=lambda: bool(calls)) == 130
+    assert workflow.execute(kwargs.pop('app'), tmp_path / 'checkout', runner=runner,
+        emit=lambda _: None, cancelled=lambda: bool(calls), **kwargs) == 130
     assert len(calls) == 1
 
 
 def test_workflow_worker_requests_marker_without_killing_process(tmp_path):
+    pytest.importorskip('PySide6')
     from main import PackageWorker
     worker = PackageWorker(['unused'])
     worker.cancel_file = tmp_path / 'cancel-marker'
@@ -68,6 +85,7 @@ def test_profile_runner_rejects_empty_recipe(tmp_path, monkeypatch):
 
 
 def test_second_desktop_instance_cannot_recover_active_queue(tmp_path):
+    pytest.importorskip('PySide6')
     from instance_lock import acquire
     first = acquire(tmp_path / 'instance.lock')
     try:
@@ -99,6 +117,7 @@ def test_history_rejects_link_before_resolving(tmp_path, monkeypatch):
 
 
 def test_live_pages_settings_and_busy_controls(tmp_path, monkeypatch):
+    pytest.importorskip('PySide6')
     os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
     import main
     from PySide6.QtWidgets import QApplication, QPushButton

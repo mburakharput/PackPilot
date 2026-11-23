@@ -37,6 +37,15 @@ def brand_svg(source):
 
 def prepare_automatic_icon(source, work):
     from windows_icon import prepare_icon
+    # The project's actual EXE/installer icon takes precedence over a React
+    # brand-mark. Never replace a verified source icon with a generated symbol.
+    from project_icon_discovery import local_icon
+    candidate = local_icon(source)
+    if candidate is not None:
+        work = Path(work)
+        result = prepare_icon(candidate, work/'automatic-application-icon.ico')
+        print('APPLICATION_ICON_ORIGIN=project-source-artwork', flush=True)
+        return result
     svg = brand_svg(source)
     origin = 'project-static-brand' if svg else 'neutral-default'
     if svg is None:

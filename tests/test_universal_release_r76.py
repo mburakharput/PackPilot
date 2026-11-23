@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from pathlib import Path
 
 import pytest
+pytestmark = pytest.mark.usefixtures("registered_test_apps")
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat, PrivateFormat, NoEncryption
 
@@ -32,7 +33,7 @@ def test_generic_manifest_signed_for_application_and_tampering_rejected(tmp_path
         from common_release_layout import layout
         import secure_update
         target = layout(app, '1.2.3')
-        product = 'Package-Pilotage'
+        product = 'PackPilot'
         policy = {'app': product, 'repository': target.release_repository, 'key_sha256': pin}
         monkeypatch.setattr(secure_update, 'load_policy', lambda _: (policy, public))
     digest = sha256(setup.read_bytes()).hexdigest()
@@ -128,15 +129,25 @@ def test_setup_without_execution_job_stays_blocked(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match='Ortak iş kaydı eksik'):
         universal_release.package_evidence(tmp_path / 'Setup.exe')
 
-def test_packpilot_loads_bundled_publisher_trust_without_a_picker(tmp_path):
+def test_release_trust_is_user_scoped_and_does_not_depend_on_bundled_app_keys(tmp_path):
     from release_preparation_dialog import resolve_release_trust
-    root = Path(__file__).resolve().parents[1]
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+    import hashlib
+
     app = 'ogretmen-asistani'
-    config = {'release_trust_files': {app: {'profile': str(tmp_path / 'old.json')}}}
-    trust = resolve_release_trust(root, config, app)
-    profile = json.loads(Path(trust['profile']).read_bytes())['applications'][app]
-    universal_release.trusted_public(trust['key'], profile['trusted_fingerprint'])
-    assert resolve_release_trust(root, config, 'another-app') == {'profile': '', 'key': ''}
+    assert resolve_release_trust(tmp_path, {}, app) == {'profile': '', 'key': ''}
+    settings = tmp_path / 'settings.json'
+    trust_dir = tmp_path / '.package-pilotage' / 'release-trust' / app
+    trust_dir.mkdir(parents=True)
+    pem = Ed25519PrivateKey.generate().public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo)
+    fp = hashlib.sha256(__import__('cryptography.hazmat.primitives.serialization', fromlist=['load_pem_public_key']).load_pem_public_key(pem).public_bytes(Encoding.Raw, PublicFormat.Raw)).hexdigest()
+    (trust_dir / 'publisher-public.pem').write_bytes(pem)
+    (trust_dir / 'release-profile.json').write_text(json.dumps({'schema': 1, 'applications': {app: {'trusted_fingerprint': fp}}}), encoding='utf-8')
+    trust = resolve_release_trust(tmp_path, {}, app, settings=settings)
+    universal_release.trusted_public(trust['key'], fp)
+    assert Path(trust['profile']).is_file()
+    assert resolve_release_trust(tmp_path, {}, 'another-app', settings=settings) == {'profile': '', 'key': ''}
 
 @pytest.mark.parametrize('previous_release', [False, True])
 def test_first_release_key_provisioning(tmp_path, monkeypatch, previous_release):
@@ -170,7 +181,7 @@ def test_first_release_key_provisioning(tmp_path, monkeypatch, previous_release)
         assert Path(record['path']).parent == chosen
         assert Path(record['path']).with_suffix('.pub.pem').is_file()
         universal_release.trusted_public(trust['key'], record['fingerprint'])
-        with pytest.raises(ValueError, match='zaten var'):
+        with pytest.raises(ValueError, match='mevcut yayın anahtarı kullanılmalı|zaten var'):
             provision_release_trust(tmp_path, settings, package, api=api)
         assert key_status(settings, app) == record
 

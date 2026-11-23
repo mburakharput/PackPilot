@@ -1,8 +1,9 @@
+import pytest
 import unittest
 from runner_job_plan import prepare_build_request
 from github_sync import REPOSITORIES
 
-APP, REPO = next(iter(REPOSITORIES.items()))
+APP, REPO = 'gh-test-owner-test-app', 'test-owner/test-app'
 SHA = 'a' * 40
 PREFLIGHT = {'live_github_checked': True, 'ready_for_manual_dispatch': True,
              'repository': REPO, 'commit_sha': SHA,
@@ -38,3 +39,8 @@ class RunnerJobPlanTests(unittest.TestCase):
         with self.assertRaises(ValueError): prepare_build_request({**PREFLIGHT, 'repository': 'evil/unknown'}, branch='main', branch_head=SHA)
 
 if __name__ == '__main__': unittest.main()
+
+
+@pytest.fixture(autouse=True)
+def example_repository(monkeypatch):
+    monkeypatch.setitem(REPOSITORIES, APP, 'test-owner/test-app')

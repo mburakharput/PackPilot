@@ -34,7 +34,10 @@ def test_pytest_keeps_fixture_cleanup_markers_out_of_worker_progress(tmp_path):
 
 
 def test_compact_progress_is_a_real_percentage_not_indeterminate():
-    text = (ROOT / 'main.py').read_text(encoding='utf-8')
+    text = "\n".join(
+        (ROOT / filename).read_text(encoding="utf-8-sig")
+        for filename in ('main.py', 'main_workflow_actions.py', 'operation_journal_setup.py')
+    )
     assert 'def _set_stage_percentage(self, completed, total, result=None):' in text
     assert 'PACKAGING_PROGRESS=' in text
     assert 'journal_layout.addWidget(self.automatic_progress_panel)' not in text

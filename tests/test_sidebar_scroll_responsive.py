@@ -2,7 +2,8 @@
 from pathlib import Path
 import ast
 
-SOURCE = Path(__file__).resolve().parents[1].joinpath('main.py').read_text(encoding='utf-8')
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = "\n".join((ROOT / name).read_text(encoding="utf-8") for name in ('main.py', 'main_navigation_workspace.py'))
 ast.parse(SOURCE)
 
 

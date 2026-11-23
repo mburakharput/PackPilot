@@ -20,18 +20,21 @@ def inspect(source, *, recipe=None, package_format='auto', tools=None, locator=N
         technology = 'python'
     tools = check_tools() if tools is None else tools
     blocked, notes = list(detected['issues']), []
-    suite_verifies_source = False
     if source_profile and source_profile.get('composite'):
-        from kapcatch_windows_build import find_tools, reviewed_recipe
-        technology = 'windows-suite'
+        from source_windows_recipe import discover as discover_windows_recipe
+        from project_windows_payload import discover as discover_payload
         try:
-            suite_verifies_source = reviewed_recipe(source, source_profile)
-            find_tools()
+            recipe = discover_windows_recipe(source) if package_format != 'portable' else None
+            payload = discover_payload(source) if recipe is None and package_format != 'portable' else None
+            if recipe is None and payload is None:
+                blocked.append('Çok bileşenli proje için doğrulanabilir genel Windows tarifi yok.')
+            if package_format == 'portable':
+                blocked.append('Bu çok bileşenli proje için Windows Setup seçin.')
+            if recipe or payload:
+                technology = 'source-windows-setup'
         except (OSError, ValueError) as exc:
             blocked.append(str(exc))
-        if package_format == 'portable':
-            blocked.append('Bu çok bileşenli proje için Windows Setup seçin.')
-        notes.append('Yayın hazırlığı için kayıtlı uygulama, doğrulanmış testler ve uygun yayın profili gerekir.')
+        notes.append('Kaynaktan keşfedilen Windows tarifi test ve derleme sırasında yeniden doğrulanır.')
     elif technology == 'python':
         if not getattr(sys, 'frozen', False) and find_spec('PyInstaller') is None:
             blocked.append('Bu Python ortamında PyInstaller eksik; araç hazırlığından kurun.')
@@ -61,8 +64,6 @@ def inspect(source, *, recipe=None, package_format='auto', tools=None, locator=N
         else:
             test_mode = 'Test tarifi hazırlık gerektiriyor'
             notes.append(str(exc))
-    if suite_verifies_source:
-        test_mode = 'Kaynak ve bileşen testleri Windows derleme tarifiyle çalışacak.'
     notes.append('İmza ve yayın için ayrıca doğrulanmış uygulama/güncelleyici eşleştirmesi gerekir.')
     return {'schema': 1, 'technology': technology, 'ready_to_attempt': not blocked,
             'blocking': list(dict.fromkeys(blocked)), 'notes': notes,

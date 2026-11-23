@@ -1,6 +1,10 @@
 """Source actions remain grouped logically and status does not consume a header row."""
 from pathlib import Path
-SRC=(Path(__file__).resolve().parents[1]/'main.py').read_text(encoding='utf-8')
+SRC=("\n".join((
+    (Path(__file__).resolve().parents[1]/'main.py').read_text(encoding='utf-8'),
+    (Path(__file__).resolve().parents[1]/'expert_stage_controls.py').read_text(encoding='utf-8'),
+    (Path(__file__).resolve().parents[1]/'operation_journal_setup.py').read_text(encoding='utf-8'),
+)))
 
 
 def test_source_actions_precede_pr_actions_and_are_two_columns():

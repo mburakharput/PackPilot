@@ -7,26 +7,37 @@ from playlist_standard_build import run as build_standard_candidate
 from workflow import commands, STANDARD_INNO_APPS
 
 
-def test_reviewed_windows_apps_use_standard_overlay_builder(tmp_path):
-    for app in STANDARD_INNO_APPS:
-        stages = commands(app, tmp_path, package=True)
-        assert len(stages) == 4
-        assert stages[-1][1][-4:] == ['--app', app, '--source', str(tmp_path.resolve())]
-        assert stages[-1][1][1].endswith('playlist_standard_build.py')
+def test_registered_windows_projects_never_use_retired_overlay_route(tmp_path, monkeypatch):
+    """A registry-owned project must use the technology-based managed build path."""
+    from project_registry import save_project
+    registry = tmp_path / 'projects.json'
+    save_project(registry, {'id': 'fixture-windows', 'name': 'Fixture Windows',
+                            'repository': 'owner/fixture-windows', 'kind': 'windows'})
+    monkeypatch.setattr('workflow.registry_path', lambda: registry)
+    with pytest.raises(ValueError, match='genel teknoloji tabanlı'):
+        commands('fixture-windows', tmp_path, expected_version='1.2.3')
 
 
-def test_no_standard_overlay_in_extensions_or_unreviewed_app(tmp_path):
-    for app in ('izrota', 'paranoya'):
-        command = commands(app, tmp_path)[-1][1]
-        assert command[1].endswith('paketleyici.py')
-    stages = commands('video-rip-studio', tmp_path, package=False)
-    assert len(stages) == 2
+def test_unregistered_legacy_app_cannot_run_by_name(tmp_path):
+    for app in ('izrota', 'paranoya', 'rundows', 'video-rip-studio'):
+        with pytest.raises(ValueError, match='Bilinmeyen uygulama'):
+            commands(app, tmp_path, package=False)
 
 
-def test_version_still_checked_before_windows_build(tmp_path):
-    stages = commands('rundows', tmp_path, expected_version='0.9.32')
-    assert '--expected-version' in stages[1][1]
-    assert '0.9.32' in stages[1][1]
+def test_version_guard_is_enforced_by_current_build_plan(tmp_path):
+    from windows_build import plan
+    (tmp_path / 'packaging').mkdir()
+    (tmp_path / 'packaging' / 'build_windows.py').write_text('pass')
+    (tmp_path / 'tests').mkdir()
+    (tmp_path / 'release-config.json').write_text('{"version":"1.2.3"}')
+    import windows_build
+    original = windows_build.sys.platform
+    try:
+        windows_build.sys.platform = 'win32'
+        with pytest.raises(ValueError, match='Sürüm uyuşmazlığı'):
+            plan(tmp_path, 'mediasist', '9.9.9')
+    finally:
+        windows_build.sys.platform = original
 
 
 def test_rundows_uses_existing_recipe_when_local_builder_has_no_overlay_support(tmp_path):

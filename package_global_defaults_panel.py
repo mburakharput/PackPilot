@@ -38,11 +38,18 @@ def install(host, tabs):
     browse=QPushButton('Simge dosyası seç…')
     browse.clicked.connect(lambda: controls['icon'].setText(QFileDialog.getOpenFileName(host,'Simge seç',str(Path.home()),'ICO (*.ico)')[0] or controls['icon'].text()))
     form.addRow('',browse)
+    from delivery_mode_policy import LABELS, saved_mode, store_mode
+    delivery_choice = QComboBox()
+    delivery_choice.setObjectName('packageDeliveryGlobalDefault')
+    for caption, code in LABELS:
+        delivery_choice.addItem(caption, code)
+    form.addRow('Üretim yöntemi', delivery_choice)
     area.addLayout(form)
     def collect():
         return {key: widget.currentData() if isinstance(widget,QComboBox) else widget.text().strip()
                 for key,widget in controls.items()}
     def refresh():
+        delivery_choice.setCurrentIndex(max(0, delivery_choice.findData(saved_mode(host.config))))
         stored=host.config.get('package_defaults',{})
         if not isinstance(stored,dict):stored={}
         for key,field in controls.items():
@@ -63,11 +70,12 @@ def install(host, tabs):
         except (ValueError,OSError) as exc:
             QMessageBox.warning(host,'Paket varsayılanları',str(exc));return
         host.config['package_defaults']={key:value for key,value in values.items() if value!=DEFAULTS[key]}
+        store_mode(host.config, delivery_choice.currentData())
         host._save_config()
         QMessageBox.information(host,'Paket varsayılanları','Genel paket tercihleri kaydedildi. Uygulama tercihleri bunları geçersiz kılabilir.')
     save_button=QPushButton('Paket varsayılanlarını kaydet');save_button.setObjectName('packageGlobalSave')
     save_button.setFixedSize(320,44);save_button.clicked.connect(save);area.addWidget(save_button)
-    reset=QPushButton('Genel varsayılanlara dön');reset.clicked.connect(lambda:[field.setCurrentIndex(max(0,field.findData(DEFAULTS[key]))) if isinstance(field,QComboBox) else field.setText(DEFAULTS[key]) for key,field in controls.items()]);area.addWidget(reset)
+    reset=QPushButton('Genel varsayılanlara dön');reset.clicked.connect(lambda: (delivery_choice.setCurrentIndex(0), [field.setCurrentIndex(max(0,field.findData(DEFAULTS[key]))) if isinstance(field,QComboBox) else field.setText(DEFAULTS[key]) for key,field in controls.items()]));area.addWidget(reset)
     area.addStretch(1);scroll.setWidget(body)
     tabs.addTab(scroll,'Paketleme')
     host.package_global_defaults_refresh=refresh

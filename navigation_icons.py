@@ -5,6 +5,7 @@ from PySide6.QtSvg import QSvgRenderer
 from functools import lru_cache
 
 SHAPES = {
+    'refresh-modern': '<path d="M20 7a8 8 0 0 0-13-2L3 9m0-6v6h6M4 17a8 8 0 0 0 13 2l4-4m0 6v-6h-6"/>',
     'home': '<path d="m3 10 9-7 9 7M5 9v12h5v-7h4v7h5V9"/>',
     'package': '<path d="m3 7 9-4 9 4v10l-9 4-9-4Zm0 0 9 4 9-4M12 11v10M7 5l10 4"/>',
     'projects': '<path d="M3 8V5h6l2 3h10v12H3ZM6 3h5l2 3h7"/>',
@@ -14,6 +15,7 @@ SHAPES = {
     'queue': '<path d="M8 5h13M8 12h13M8 19h13"/><circle cx="3" cy="5" r="1"/><circle cx="3" cy="12" r="1"/><circle cx="3" cy="19" r="1"/>',
     # An outgoing parcel makes publishing distinct from downloading or source import.
     'release-center': '<path d="m3 10 8 4 8-4M3 10V6l8-4 8 4v4M3 10v8l8 4 8-4v-3M11 14v8M14 3h7v7m0-7-9 9"/>',
+    'test-center': '<path d="M8 3h8M10 3v7l-6 9a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-6-9V3M8 15h8"/>',
     'history': '<path d="M3 10a9 9 0 1 1 1 8M3 4v6h6M12 7v6l4 2"/>',
     'refresh': '<path d="M20 7v-5l-4 4a8 8 0 1 0 3.6 8M20 2v5h-5"/>',
     'activity': '<path d="M2 12h4l3-7 5 14 3-7h5"/>',
@@ -76,10 +78,21 @@ def apply_navigation_icons(window):
             if key is not None:
                 tab.setIcon(navigation_icon(key, dark=dark, selected=tab.isChecked()))
                 tab.setIconSize(QSize(17, 17))
+    from visual_identity import icon as brand_icon
     for index in range(window.category_choice.count()):
         name = window.category_choice.itemText(index)
-        window.category_choice.setItemIcon(index, navigation_icon('extension' if 'Eklenti' in name else 'windows', dark=dark))
+        icon_name = 'extension-puzzle' if 'Eklenti' in name else 'windows-logo'
+        window.category_choice.setItemIcon(index, brand_icon(icon_name, '#cbd5e1' if dark else '#334155'))
     window.category_choice.setIconSize(QSize(21, 21))
+    for combo_name in ('home_category',):
+        combo = getattr(window, combo_name, None)
+        if combo is None:
+            continue
+        for index in range(combo.count()):
+            name = combo.itemText(index)
+            icon_name = 'extension-puzzle' if 'Eklenti' in name else 'windows-logo'
+            combo.setItemIcon(index, brand_icon(icon_name, '#cbd5e1' if dark else '#334155'))
+        combo.setIconSize(QSize(19, 19))
     for key, label in getattr(window, 'precheck_icons', {}).items():
         label.setPixmap(navigation_icon({'tools':'tools','github':'github','signing':'key','config':'config'}[key], dark=dark).pixmap(24,24))
         label.setStyleSheet('background: transparent; border: none;')

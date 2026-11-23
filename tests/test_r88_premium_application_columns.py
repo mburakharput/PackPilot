@@ -10,11 +10,11 @@ def source(name):
 def test_project_list_has_separate_real_column_labels_and_preserves_selection():
     code = source("recovery_panel.py")
     ast.parse(code)
-    assert "('Uygulama Adı', 4), ('Türü', 2), ('Yayın Deposu', 5)" in code
+    assert "('Uygulama Adı', 4), ('Türü', 2), ('Teknoloji', 3), ('Kaynak', 3)" in code
     assert "self.projects.setItemWidget(item, self._project_row(p, icon))" in code
     assert "self.projects.currentItemChanged.connect(self._project_selection_changed)" in code
     assert "self.projects.setCurrentRow(index)" in code
-    assert "item = QListWidgetItem(f\"{p['name']}" in code
+    assert "item.setData(Qt.UserRole, p['id'])" in code
     assert "self._project_row(p, icon)" in code
     assert "self.remove_project_button.clicked.connect(self.remove)" in code
 

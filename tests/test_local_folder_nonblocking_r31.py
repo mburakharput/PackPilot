@@ -28,15 +28,18 @@ def test_excluded_dependency_trees_are_not_descended(tmp_path, monkeypatch):
 
 
 def test_source_metadata_inspection_is_off_gui_thread():
-    main = (Path(__file__).parents[1] / 'main.py').read_text(encoding='utf-8')
-    section = main.split('def _refresh_expert_profile(', 1)[1].split('def _set_source_mode(', 1)[0]
-    assert 'threading.Thread(target=inspect_in_background, daemon=True' in section
-    assert 'signals_ref = weakref.ref(self._profile_inspection_signals)' in section
-    assert 'signals.completed.emit(' in section
-    assert 'if not shutdown.is_set():' in section
-    assert 'except RuntimeError as exc:' in section
+    main = (Path(__file__).parents[1] / 'expert_profile_actions.py').read_text(encoding='utf-8')
+    section = main.split('def _refresh_expert_profile(', 1)[1]
+    worker = (Path(__file__).parents[1] / 'source_inspection_worker.py').read_text(encoding='utf-8')
+    assert 'start_source_inspection(' in section
+    assert 'request_id=request_id, context=context' in section
+    assert 'threading.Thread(target=inspect_in_background, daemon=True' in worker
+    assert 'signals_ref = weakref.ref(signals)' in worker
+    assert 'owner.completed.emit(' in worker
+    assert "deliver = not shutdown.is_set() and state['latest'] == rid" in worker
+    assert 'except RuntimeError as exc:' in worker
     assert 'request_id != self._profile_inspection_id' in main.split('def _on_profile_inspected(', 1)[1].split('def _refresh_expert_profile(', 1)[0]
-    assert 'inspect_profile(context[2], mode=context[1], include_icon=True)' in section.split('def inspect_in_background():', 1)[1]
+    assert 'inspect_profile(context[2], mode=context[1], include_icon=True)' in worker
     identity = (Path(__file__).parents[1] / 'expert_stage_layout.py').read_text(encoding='utf-8')
     identity = identity.split('def refresh_source_identity(host):', 1)[1].split('def remember_job(', 1)[0]
     assert 'safe_project_icon(' not in identity

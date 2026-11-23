@@ -17,14 +17,33 @@ def close_window_safely(window, app, *, timeout_seconds=12.0, poll_ms=25):
 
     deadline = monotonic() + timeout_seconds
     window.close()
+    last_retry = monotonic()
     while window.isVisible() and monotonic() < deadline:
         app.processEvents()
         QTest.qWait(poll_ms)
+        # If a deferred retry was lost after workers finished, ask the real
+        # closeEvent again; never bypass its operation/approval checks.
+        if monotonic() - last_retry >= 0.5:
+            last_retry = monotonic()
+            retry = getattr(window, '_close_retry_timer', None)
+            confirmation = getattr(window, '_close_confirmation', None)
+            if (not active_window_threads(window) and
+                    not (retry is not None and retry.isActive()) and
+                    not (confirmation is not None and confirmation.isVisible())):
+                window.close()
     if window.isVisible():
         pending = active_window_threads(window)
+        last = getattr(window, '_last_close_blockers', ())
+        retry = getattr(window, '_close_retry_timer', None)
+        retry_active = bool(retry and retry.isActive())
+        confirmation = getattr(window, '_close_confirmation', None)
+        confirmation_visible = bool(confirmation and confirmation.isVisible())
         raise AssertionError(
             f'Qt window did not close within {timeout_seconds:.1f}s; '
-            f'active threads: {", ".join(pending) if pending else "none detected"}'
+            f'active blockers: {", ".join(pending) if pending else "none detected"}; '
+            f'last close blockers: {", ".join(last) if last else "none"}; '
+            f'retry timer active: {retry_active}; '
+            f'confirmation visible: {confirmation_visible}'
         )
     app.processEvents()
     # Drain deferred-delete signals before the next window/test begins.
@@ -33,38 +52,6 @@ def close_window_safely(window, app, *, timeout_seconds=12.0, poll_ms=25):
 
 
 def active_window_threads(window):
-    """Best-effort, read-only diagnostics matching MainWindow.closeEvent roots."""
-    roots = [("window", window),
-             ("release", getattr(window, "release_center_panel", None)),
-             ("update", getattr(window, "app_update_panel", None)),
-             ("recovery", getattr(window, "recovery_panel", None)),
-             ("queue", getattr(window, "_queue_dialog", None)),
-             ("windows-test", getattr(window, "_windows_test_dialog", None))]
-    names = {
-        "window": ("thread", "login_thread", "github_check_thread"),
-        "release": ("_repository_worker", "_preview_worker", "_version_worker", "_artifact_worker"),
-        "update": ("worker",), "recovery": ("_github_worker",),
-        "queue": ("_thread",), "windows-test": ("worker",),
-    }
-    active = []
-    for label, root in roots:
-        if root is None:
-            continue
-        for name in names[label]:
-            worker = getattr(root, name, None)
-            if worker is None:
-                continue
-            is_running = getattr(worker, "isRunning", None)
-            try:
-                if callable(is_running) and is_running():
-                    active.append(f"{label}.{name}")
-            except RuntimeError:
-                continue  # Qt object already deleted
-    recovery = getattr(window, "recovery_panel", None)
-    for idx, worker in enumerate(getattr(recovery, "_logo_workers", ()) if recovery else ()):
-        try:
-            if worker is not None and callable(getattr(worker, "isRunning", None)) and worker.isRunning():
-                active.append(f"recovery._logo_workers[{idx}]")
-        except RuntimeError:
-            continue
-    return active
+    """Use the same read-only blocker inventory as the product close path."""
+    from qt_close_state import active_close_blockers
+    return active_close_blockers(window)

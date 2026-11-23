@@ -21,5 +21,6 @@ def test_expert_page_uses_exact_verified_package_options_and_context():
     assert 'source_version=source_version, target_version=target_version' in STAGES
 
 def test_build_command_still_uses_explicit_package_target():
-    assert "version = field(target_version)" in MAIN
-    assert "target_version = str(package_values.get('version') or '').strip()" in MAIN
+    actions = (ROOT / 'main_workflow_actions.py').read_text(encoding='utf-8')
+    assert "version = field(target_version)" in actions
+    assert "target_version = str(package_values.get('version') or '').strip()" in actions

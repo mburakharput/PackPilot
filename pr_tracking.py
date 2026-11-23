@@ -17,7 +17,7 @@ def parse_pr_url(url, expected_repository):
     return int(match.group(2))
 
 
-def save_pr(app, repo, url, *, destination=None):
+def save_pr(app, repo, url, *, destination=None, owned_head=None):
     number = parse_pr_url(url, repo)
     path = Path(destination) if destination is not None else tracking_path()
     data = {}
@@ -29,11 +29,25 @@ def save_pr(app, repo, url, *, destination=None):
         except (ValueError, OSError):
             pass
     data[app] = {'repo': repo, 'number': number, 'url': url.strip()}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix('.tmp')
-    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
-    os.replace(temporary, path)
+    if owned_head is not None:
+        branch, sha = owned_head
+        if not (branch.startswith('paketleme/yerel-kaynak-') and re.fullmatch(r'[0-9a-f]{40}', sha)):
+            raise ValueError('PackPilot PR dal kaydı geçersiz.')
+        data.setdefault('_owned_heads', {})[f'{repo.casefold()}#{number}'] = {
+            'app': app, 'branch': branch, 'sha': sha,
+        }
+    from recovery_storage import write
+    write(path, data)
     return number
+
+
+def owns_pr_head(app, repo, number, branch, sha, *, destination=None):
+    path = Path(destination) if destination is not None else tracking_path()
+    try:
+        item = json.loads(path.read_text(encoding='utf-8'))['_owned_heads'][f'{repo.casefold()}#{number}']
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return item == {'app': app, 'branch': branch, 'sha': sha}
 
 
 def recent_pr(app, repo, *, destination=None):

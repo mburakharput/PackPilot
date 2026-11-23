@@ -5,6 +5,7 @@ Evidence entries attest to file bytes only; they do not attest signing or public
 import hashlib
 import json
 import os
+import re
 import tempfile
 import threading
 from datetime import datetime, timezone
@@ -34,6 +35,69 @@ class OperationHistory:
     def __init__(self, queue_path, evidence_path=None):
         self.queue = OperationQueue(queue_path)
         self.evidence_path = Path(evidence_path or str(queue_path) + '.evidence.json')
+
+    @property
+    def log_directory(self):
+        """Per-job diagnostic records, separate from verified artifact evidence."""
+        return self.queue.path.with_name(self.queue.path.name + '.logs')
+
+    def log_path(self, job_id):
+        if not isinstance(job_id, str) or not re.fullmatch(r'[0-9a-f]{32}', job_id):
+            raise ValueError('Geçersiz işlem kimliği')
+        return self.log_directory / (job_id + '.log')
+
+    def record_log(self, job_id, lines):
+        """Persist a bounded result log atomically, never mark it as signed evidence.
+
+        Keep the tail when a run produces very large build output; explicit
+        truncation is reported. Do not follow or create user-controlled log paths.
+        """
+        if not any(job['id'] == job_id for job in self.queue.list()):
+            raise ValueError('Günlük için kayıtlı işlem bulunamadı')
+        if not isinstance(lines, (list, tuple)):
+            raise ValueError('İşlem günlüğü satırları geçersiz')
+        entries = []
+        total = 0
+        for line in reversed(lines):
+            value = str(line).replace('\x00', '').replace('\r', '')
+            # Bounded persisted diagnostics; never echo common credential forms.
+            value = re.sub(r'(?i)(authorization\s*[:=]\s*bearer\s+)\S+', r'\1[REDACTED]', value)
+            value = re.sub(r'(?i)((?:ghp_|github_pat_|gho_|ghu_|ghs_))[A-Za-z0-9_]{12,}', '[REDACTED]', value)
+            value = re.sub(r'(?i)((?:token|password|secret|api[_-]?key)\s*[:=]\s*)[^\s,;]+', r'\1[REDACTED]', value)
+            cost = len(value.encode('utf-8')) + 1
+            if total + cost > 2_000_000:
+                break
+            entries.append(value)
+            total += cost
+        entries.reverse()
+        truncated = len(entries) < len(lines)
+        if truncated:
+            entries.insert(0, '[Günlük uzunluğu sınırı: yalnızca son kayıtlar korundu]')
+        self.log_directory.mkdir(parents=True, exist_ok=True)
+        target = self.log_path(job_id)
+        name = None
+        try:
+            with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=self.log_directory,
+                                             prefix='.journal-', suffix='.tmp', delete=False) as stream:
+                name = stream.name
+                stream.write('\n'.join(entries))
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(name, target)
+        finally:
+            if name and os.path.exists(name):
+                os.unlink(name)
+        return target
+
+    def read_log(self, job_id):
+        if not any(job['id'] == job_id for job in self.queue.list()):
+            raise ValueError('Günlük için kayıtlı işlem bulunamadı')
+        path = self.log_path(job_id)
+        if not path.exists():
+            return None
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 2_100_000:
+            raise ValueError('İşlem günlüğü geçersiz')
+        return path.read_text(encoding='utf-8')
 
     def jobs(self, app=None):
         jobs = self.queue.list()

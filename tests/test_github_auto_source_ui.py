@@ -2,7 +2,9 @@
 from pathlib import Path
 import ast
 
-SOURCE = Path(__file__).resolve().parents[1].joinpath('main.py').read_text(encoding='utf-8')
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = '\n'.join((ROOT / name).read_text(encoding='utf-8') for name in
+                   ('main.py', 'source_tool_controls.py', 'main_workflow_actions.py'))
 TREE = ast.parse(SOURCE)
 
 
@@ -12,18 +14,17 @@ def method(name):
 
 def test_source_field_is_read_only_and_shows_repository():
     assert 'self.source.setReadOnly(True)' in SOURCE
-    assert "self.source.setText(REPOSITORIES.get(app, ''))" in SOURCE
+    assert "self.source.setText((registered_source if registered and registered_mode == 'github'" in SOURCE
     assert "source_form.addWidget(QLabel('GitHub kaynak deposu (otomatik)'))" in SOURCE
     assert "choose.clicked.connect(self._browse)" not in SOURCE
 
 
 def test_controls_do_not_require_local_source_folder():
-    for name in ('_sync', '_start', '_check_registered_source'):
+    assert 'self._source_destination(app)' in method('_sync')
+    for name in ('_start', '_check_registered_source'):
         code = method(name)
-        assert 'self._source_destination(app)' in code
-        assert 'self.source.text()' not in code
-    assert "str(ROOT / 'workflow.py')" in method('_start')
-    assert "'--check-only'" in method('_start')
+        assert 'self._check_expert_source()' in code
+        assert 'workflow.py' not in code
 
 
 def test_internal_destination_is_separate_per_project():

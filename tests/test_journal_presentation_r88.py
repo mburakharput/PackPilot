@@ -36,9 +36,9 @@ def test_unknown_stage_status_gets_original_fallback():
 def test_new_module_keeps_qt_outside_and_main_window_contract_unchanged():
     root = Path(__file__).resolve().parents[1]
     helper = (root / 'journal_presentation.py').read_text(encoding='utf-8')
-    main = (root / 'main.py').read_text(encoding='utf-8')
+    main = ((root / 'main.py').read_text(encoding='utf-8') + '\n' + (root / 'operation_journal_setup.py').read_text(encoding='utf-8'))
     assert 'PySide6' not in helper
     assert 'def _set_journal_stage_percent(self, row, state, number):' in main
     assert 'from journal_presentation import stage_percentage_label' in main
     assert 'from journal_presentation import stage_summary_line' in main
-    assert 'self.journal_stage_scroll.setFixedHeight(118)' in main
+    assert 'stage_viewport_height(len(stages))' in main

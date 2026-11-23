@@ -5,7 +5,10 @@ from unittest.mock import Mock
 
 import github_account
 
-MAIN = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+MAIN = "\n".join(
+    (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
+    for filename in ('main.py', 'main_window_chrome.py', 'source_tool_controls.py')
+)
 
 
 def test_connection_status_hides_windows_console(monkeypatch):

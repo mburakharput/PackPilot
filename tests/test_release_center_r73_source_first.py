@@ -13,7 +13,7 @@ def method(name):
 def test_no_duplicate_heading_or_footer_on_chooser():
     home = ast.get_source_segment(SRC, method('_make_home_tab'))
     assert 'Ne yapmak istiyorsun?' not in home
-    assert "('Hazır EXE Yayımla'" in home
+    assert "('Paket Yayını'" in home
     assert 'outer.addLayout(grid)' in home
     assert 'self.release_hint.hide()' in SRC
 

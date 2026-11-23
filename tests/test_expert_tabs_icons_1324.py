@@ -9,12 +9,16 @@ ICONS = (ROOT / 'navigation_icons.py').read_text(encoding='utf-8')
 
 
 def _method(name):
-    relocated = name in ('_navigation_activate_primary', '_mark_primary_navigation')
-    source = (ROOT / 'navigation_controller.py').read_text(encoding='utf-8') if relocated else MAIN
-    tree = ast.parse(source)
-    cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == ('NavigationControllerMixin' if relocated else 'MainWindow'))
-    node = next(node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == name)
-    return ast.get_source_segment(source, node)
+    locations = [('navigation_controller.py', 'NavigationControllerMixin'),
+                 ('main.py', 'MainWindow'), ('main_page_builders.py', 'MainPageBuildersMixin')]
+    for filename, owner in locations:
+        source = (ROOT / filename).read_text(encoding='utf-8')
+        tree = ast.parse(source)
+        cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == owner)
+        node = next((node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == name), None)
+        if node is not None:
+            return ast.get_source_segment(source, node)
+    raise AssertionError(f'Method not found: {name}')
 
 
 def test_expert_sidebar_opens_eight_card_chooser():

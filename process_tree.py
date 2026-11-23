@@ -114,15 +114,16 @@ def run_owned_command(command, *, timeout, check=False, capture_output=False, ca
                         force_stop_owned_tree(process)
                     process.wait(timeout=10)
                     raise InterruptedError('İptal edilen paketleme alt süreçleri kapatıldı.')
-                remaining = timeout - (time.monotonic() - started)
-                if remaining <= 0:
+                remaining = None if timeout is None else timeout - (time.monotonic() - started)
+                if remaining is not None and remaining <= 0:
                     raise subprocess.TimeoutExpired(command, timeout)
                 try:
-                    stdout, stderr = process.communicate(timeout=min(0.25, remaining) if cancelled else remaining)
+                    poll_interval = min(0.25, remaining) if remaining is not None else 0.25
+                    stdout, stderr = process.communicate(timeout=poll_interval if cancelled is not None else remaining)
                     drained = True
                     break
                 except subprocess.TimeoutExpired:
-                    if cancelled is None or time.monotonic() - started >= timeout:
+                    if timeout is not None and (cancelled is None or time.monotonic() - started >= timeout):
                         raise
         except subprocess.TimeoutExpired as deadline:
             try:
@@ -159,7 +160,7 @@ def run_owned_command(command, *, timeout, check=False, capture_output=False, ca
                     stream.close()
 
 
-def run_owned_command_streaming(command, *, timeout, on_line, check=True, cancelled=None, **options):
+def run_owned_command_streaming(command, *, timeout, on_line, check=True, cancelled=None, echo=True, **options):
     """Forward child logs live and keep the same owned-process cancellation policy.
 
     A reader thread is necessary: waiting for an entire compiler command before
@@ -182,7 +183,8 @@ def run_owned_command_streaming(command, *, timeout, on_line, check=True, cancel
             warnings.warn(f'Windows süreç grubu oluşturulamadı: {exc}', RuntimeWarning)
     def reader():
         for line in process.stdout:
-            print(line, end='' if line.endswith('\n') else '\n', flush=True)
+            if echo:
+                print(line, end='' if line.endswith('\n') else '\n', flush=True)
             try:
                 on_line(line.rstrip('\r\n'))
             except Exception as exc:
@@ -201,11 +203,11 @@ def run_owned_command_streaming(command, *, timeout, on_line, check=True, cancel
                     force_stop_owned_tree(process)
                 process.wait(timeout=10)
                 raise InterruptedError('İptal edilen paketleme alt süreçleri kapatıldı.')
-            remaining = timeout - (time.monotonic() - started)
-            if remaining <= 0:
+            remaining = None if timeout is None else timeout - (time.monotonic() - started)
+            if remaining is not None and remaining <= 0:
                 raise subprocess.TimeoutExpired(command, timeout)
             try:
-                process.wait(timeout=min(.25, remaining))
+                process.wait(timeout=min(.25, remaining) if remaining is not None else .25)
             except subprocess.TimeoutExpired:
                 pass
         thread.join(timeout=10)

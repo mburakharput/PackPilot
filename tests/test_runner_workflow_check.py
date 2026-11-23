@@ -1,10 +1,11 @@
 import json
 from types import SimpleNamespace
 import pytest
+pytestmark = pytest.mark.usefixtures("registered_test_apps")
 from runner_workflow_check import workflow_readiness
 
 
-def test_online_idle_runner_is_only_readiness_not_dispatch():
+def test_online_idle_runner_is_only_readiness_not_dispatch(registered_test_apps):
     calls = []
     def fake(cmd, **kwargs):
         calls.append(cmd)
@@ -13,7 +14,7 @@ def test_online_idle_runner_is_only_readiness_not_dispatch():
              'labels': [{'name': n} for n in ('self-hosted', 'Windows', 'X64')]}]}))
     result = workflow_readiness('rundows', call=fake)
     assert result['runner_ready'] and not result['can_dispatch']
-    assert calls == [['gh', 'api', '--method', 'GET', 'repos/mburakharput/RunDows/actions/runners']]
+    assert calls == [['gh', 'api', '--method', 'GET', f"repos/{registered_test_apps['rundows']}/actions/runners"]]
 
 
 def test_busy_runner_not_ready():

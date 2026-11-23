@@ -25,7 +25,10 @@ def test_source_card_does_not_display_unrelated_managed_job_state():
 
 def test_release_hint_is_never_copied_to_packaging_version_fields():
     profile = (ROOT / 'expert_project_profile.py').read_text('utf-8')
-    main = (ROOT / 'main.py').read_text('utf-8')
+    main = "\n".join(
+        (ROOT / filename).read_text(encoding="utf-8-sig")
+        for filename in ('main.py', 'expert_profile_actions.py')
+    )
     assert "data['_release_version'] = preview.get('_release_version', '')" in profile
     assert "self._expert_detected_profile['_release_version'] = detected.get('_release_version', '')" in main
     assert 'for field in FIELD_NAMES:' in profile
@@ -48,5 +51,7 @@ def test_release_lookup_is_read_only_and_bounded(monkeypatch):
     monkeypatch.setattr(reader, '_api', fake_api)
     result = reader.preview_repository('owner/repo')
     assert result['version'] == ''
-    assert result['_release_version'] == 'v2.0.1'
-    assert endpoints[-1] == 'repos/owner/repo/releases/latest'
+    # The source-only card deliberately does not request or trust a published
+    # release as the current commit's version.
+    assert not result.get('_release_version')
+    assert not any('/releases/' in endpoint for endpoint in endpoints)

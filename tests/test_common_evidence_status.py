@@ -8,7 +8,7 @@ from common_evidence_link import link_review
 from common_evidence_status import review_status
 
 
-def test_no_review_does_not_claim_release_ready():
+def test_no_review_does_not_claim_release_ready(registered_test_apps):
     with tempfile.TemporaryDirectory() as d:
         job = create(Path(d) / 'Jobs', 'mizansen', '1.2.3')
         r = review_status(job)
@@ -17,7 +17,7 @@ def test_no_review_does_not_claim_release_ready():
         assert not r['release_eligible']
 
 
-def test_review_detects_changes_without_promoting_steps():
+def test_review_detects_changes_without_promoting_steps(registered_test_apps):
     with tempfile.TemporaryDirectory() as d:
         base = Path(d)
         job = create(base / 'Jobs', 'mizansen', '1.2.3')
@@ -45,7 +45,7 @@ def test_review_detects_changes_without_promoting_steps():
 
 def test_status_in_gui_and_cli():
     root = Path(__file__).resolve().parents[1]
-    gui = (root / 'main.py').read_text(encoding='utf-8')
+    gui = (root / 'source_tool_controls.py').read_text(encoding='utf-8')
     cli = (root / 'release_job_cli.py').read_text(encoding='utf-8')
     assert "QPushButton('Yayın Adayı Kanıt Durumunu Kontrol Et…')" in gui
     assert 'self.evidence_status_button.clicked.connect(self._inspect_review_evidence_status)' in gui

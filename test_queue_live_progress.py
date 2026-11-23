@@ -1,5 +1,19 @@
 from types import SimpleNamespace
 import pytest
+
+
+@pytest.fixture(autouse=True)
+def registered_test_project(tmp_path, monkeypatch):
+    import project_registry
+    import queue_local_runner
+    from recovery_storage import write
+    registry = tmp_path / "projects.json"
+    write(registry, {"schema": 1, "projects": [dict(
+        id="mizansen", name="mizansen", repository="owner/mizansen",
+        source_type="github", kind="windows", enabled=True)]})
+    monkeypatch.setattr(project_registry, "registry_path", lambda: registry)
+    monkeypatch.setattr(queue_local_runner, "registry_path", lambda: registry)
+
 from common_operation_queue import OperationQueue
 from queue_local_runner import local_callback, progress_event, registered_operations
 

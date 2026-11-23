@@ -1,32 +1,45 @@
 from pathlib import Path
 
-SOURCE = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = (ROOT / 'main.py').read_text(encoding='utf-8')
 
 
 def _method(name):
-    return SOURCE.split(f'    def {name}(', 1)[1].split('    def ', 1)[0]
+    for filename in ('main.py', 'worker_operation_start.py', 'precheck_panel_actions.py',
+                     'main_workflow_actions.py', 'release_workflow_actions.py',
+                     'worker_event_handlers.py', 'main_page_builders.py'):
+        source = (ROOT / filename).read_text(encoding='utf-8')
+        marker = f'    def {name}('
+        if marker in source:
+            return source.split(marker, 1)[1].split('    def ', 1)[0]
+    raise AssertionError(f'No owner for {name}')
 
 
 def test_application_choice_begins_with_placeholder():
     category = _method('_changed_category')
     assert "'Eklenti seç...' if category == 'Chrome / Edge Eklentileri' else 'Uygulama seç...'" in category
-    assert 'self.app_choice.setCurrentIndex(0)' in category
+    assert 'selector.setCurrentIndex(0)' in category
+    assert 'selector.blockSignals(True)' in category
     assert "self.app_choice_label.setText('Eklenti'" in category
 
 
 def test_automatic_cards_require_application_except_history():
     home = _method('_refresh_automatic_home')
-    assert "allowed = (bool(app) and (self.source_mode == 'github' or app in VERIFIED_BUILD)) or local_ready" in home
+    assert "_expert_profile_context()[2]" in home
     assert 'build_card.setEnabled(True)' in home
     assert "review_card.setEnabled(bool(app))" in home
     assert "'Önceki işlemler'" not in home  # History can be browsed without a selection.
 
 
 def test_execution_paths_reject_unselected_application():
-    for name in ('_automatic_import_package', '_suggest_version', '_start', '_check_registered_source'):
+    for name in ('_automatic_import_package', '_suggest_version'):
         assert 'if not self._require_application():' in _method(name)
-    launch = _method('_launch')
-    assert "Path(command[1]) == ROOT / 'generic_exe.py'" in launch
+    assert 'return self._check_expert_source()' in _method('_check_registered_source')
+    assert 'return self._check_expert_source()' in _method('_start')
+    assert 'return self._open_generic_package(automatic=False)' in _method('_start')
+    launch = (ROOT / 'worker_operation_start.py').read_text(encoding='utf-8')
+    classification = (ROOT / 'worker_operation_classification.py').read_text(encoding='utf-8')
+    assert "Path(command[1]) == root / 'generic_exe.py'" in classification
     assert 'if not (generic or tool_diagnostics or release_app) and not self._require_application():' in launch
 
 

@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+pytestmark = pytest.mark.usefixtures("registered_test_apps")
 from release_repository_check import require_public_target, SHARED_ID
 
 
@@ -58,6 +59,7 @@ def local_signed_job(tmp_path):
     from test_recipes import describe
     from build_receipt import sha256
     from common_artifact_receipt import create as receipt
+    from tests.schema2_fixture import store_windows_candidate
     job = create(tmp_path / 'Jobs', 'rundows', '1.2.3')
     source = job / 'source'
     (source / 'main.py').write_text('print("local synthetic fixture")')
@@ -75,7 +77,7 @@ def local_signed_job(tmp_path):
     data = bytearray(256)
     data[:2] = b'MZ'; data[60:64] = (128).to_bytes(4, 'little'); data[128:132] = b'PE\x00\x00'
     artifact.write_bytes(data)
-    built = receipt(artifact, 'rundows', '1.2.3')
+    built = (store_windows_candidate(artifact, 'rundows', '1.2.3') and receipt(artifact, 'rundows', '1.2.3'))
     built.update(source_kind='local-snapshot', source_sha256=digest)
     record(job, 'build', {'artifact': artifact.name, 'receipt': built})
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey

@@ -7,6 +7,8 @@ import release_job_cli
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = (ROOT / 'main.py').read_text(encoding='utf-8')
+CONTROLS = (ROOT / 'expert_stage_controls.py').read_text(encoding='utf-8')
+RELEASE_ACTIONS = (ROOT / 'release_workflow_actions.py').read_text(encoding='utf-8')
 
 
 def args(action='publish', **overrides):
@@ -39,7 +41,7 @@ def test_draft_requires_key_and_operator_approval():
 
 
 def test_release_ui_has_explicit_draft_and_publish_gates():
-    assert "self.release_draft_button.clicked.connect(self._create_release_draft)" in MAIN
-    assert "self.release_publish_button.clicked.connect(self._publish_release_job)" in MAIN
-    assert 'exact_approval = approval_text(saved[\'plan\'])' in MAIN
-    assert "'--approve-draft'" in MAIN
+    assert "self.release_draft_button.clicked.connect(self._create_release_draft)" in CONTROLS
+    assert "self.release_publish_button.clicked.connect(self._publish_release_job)" in CONTROLS
+    assert 'exact_approval = approval_text(saved[\'plan\'])' in RELEASE_ACTIONS
+    assert "'--approve-draft'" in RELEASE_ACTIONS

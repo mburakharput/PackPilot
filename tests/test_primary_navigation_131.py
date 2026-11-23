@@ -3,22 +3,29 @@ from pathlib import Path
 import ast
 from navigation_structure import NAVIGATION_GROUPS, group_for
 
-SOURCE = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+ROOT = Path(__file__).resolve().parents[1]
+MAIN_SOURCE = (ROOT / 'main.py').read_text(encoding='utf-8')
+WORKSPACE_SOURCE = (ROOT / 'main_navigation_workspace.py').read_text(encoding='utf-8')
+SOURCE = MAIN_SOURCE + '\n' + WORKSPACE_SOURCE + '\n' + (ROOT / 'operation_journal_setup.py').read_text(encoding='utf-8')
 NAV_SOURCE = (Path(__file__).resolve().parents[1] / 'navigation_controller.py').read_text(encoding='utf-8')
 
 
 def _method(name):
-    file_source = NAV_SOURCE if name.startswith('_navigation_') else SOURCE
+    file_source = (NAV_SOURCE if name.startswith('_navigation_') else
+                   (ROOT / 'worker_operation_start.py').read_text(encoding='utf-8') if name == '_launch' else
+                   MAIN_SOURCE)
     tree = ast.parse(file_source)
     cls_name = 'NavigationControllerMixin' if name.startswith('_navigation_') else 'MainWindow'
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == cls_name)
-    node = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == name)
+    node = next((n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == name), None)
+    if node is None and name == '_launch':
+        node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'start_operation')
     return ast.get_source_segment(file_source, node)
 
 
 def test_six_main_destinations_keep_real_callbacks():
     assert [key for key, _, _ in NAVIGATION_GROUPS] == [
-        'home', 'automatic', 'manual', 'release-center', 'history', 'settings']
+        'home', 'automatic', 'manual', 'test-center', 'release-center', 'history', 'settings']
     for label in ('Ana Sayfa', 'Otomatik Mod', 'Uzman Modu', 'Yayın Merkezi', 'İşlem Geçmişi', 'Ayarlar'):
         assert label in [caption for _, caption, _ in NAVIGATION_GROUPS]
     assert 'nav_button.clicked.connect(lambda checked=False, k=key: self._navigation_activate_primary(k))' in SOURCE
@@ -36,7 +43,7 @@ def test_all_secondary_entries_use_same_horizontal_tab_navigation():
 
 
 def test_workflow_retains_primary_menu_and_journal():
-    assert 'self._update_primary_navigation_layout()' in _method('_launch')
+    assert 'self._update_primary_navigation_layout()' in (ROOT / 'worker_operation_start.py').read_text(encoding='utf-8')
     assert 'self._update_primary_navigation_layout()' in _method('_return_to_automatic_home')
     assert 'compact_footer.addLayout(log_footer, 0)' in SOURCE
 

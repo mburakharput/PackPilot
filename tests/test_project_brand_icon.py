@@ -19,6 +19,44 @@ def test_missing_or_dynamic_brand_gets_default_without_blocking(tmp_path):
     assert brand_svg(source) is None
     work = tmp_path/'work'
     work.mkdir()
+    import pytest
+    pytest.importorskip("PySide6.QtGui", reason="Windows icon rasterization needs PySide6")
     result = prepare_automatic_icon(source, work)
     assert result.read_bytes()[:4] == b'\x00\x00\x01\x00'
     assert not list(source.iterdir())
+
+
+def test_automatic_icon_prefers_source_svg_when_brand_component_missing(tmp_path, monkeypatch):
+    import project_brand_icon
+    source, work = tmp_path/'source', tmp_path/'work'
+    (source/'public').mkdir(parents=True)
+    work.mkdir()
+    artwork = source/'public/logo.svg'
+    artwork.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+    calls = []
+    def fake_prepare(icon, destination):
+        calls.append((icon, destination))
+        destination.write_bytes(b'ico')
+        return destination
+    monkeypatch.setattr('windows_icon.prepare_icon', fake_prepare)
+    assert project_brand_icon.prepare_automatic_icon(source, work).read_bytes() == b'ico'
+    assert calls == [(artwork, work/'automatic-application-icon.ico')]
+
+
+def test_automatic_icon_rejects_ambiguous_candidate(tmp_path, monkeypatch):
+    source, work = tmp_path/'source', tmp_path/'work'
+    (source/'public').mkdir(parents=True)
+    (source/'assets').mkdir(parents=True)
+    work.mkdir()
+    (source/'public/logo.svg').write_text('')
+    (source/'assets/app.svg').write_text('')
+    # Both files are possible artwork, but only a declared icon is authoritative.
+    # A renderer stub keeps this selection contract independently testable of Qt.
+    def fake_prepare(icon, destination):
+        destination.write_bytes(b'ico')
+        return destination
+    monkeypatch.setattr('windows_icon.prepare_icon', fake_prepare)
+    result = prepare_automatic_icon(source, work)
+    assert result.read_bytes() == b'ico'
+    assert result.parent == work
+

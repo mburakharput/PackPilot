@@ -4,6 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 from common_job_workspace import create, state
+from unittest.mock import patch
+import project_registry
+import github_sync
 from common_evidence_link import link_review
 
 
@@ -12,6 +15,17 @@ class LinkReviewTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         root = Path(self.tmp.name)
+        registry = root / 'projects.json'
+        project_registry.save_project(registry, {
+            'id': 'mizansen', 'name': 'Mizansen',
+            'repository': 'test-owner/mizansen',
+            'kind': 'windows', 'source_type': 'github', 'enabled': True,
+        })
+        registry_patch = patch.object(project_registry, 'registry_path', return_value=registry)
+        github_patch = patch.object(github_sync, 'registry_path', return_value=registry)
+        registry_patch.start(); github_patch.start()
+        self.addCleanup(registry_patch.stop)
+        self.addCleanup(github_patch.stop)
         self.job = create(root / 'Jobs', 'mizansen', '2026.11.02.1')
         self.review = root / 'review'
         self.review.mkdir()

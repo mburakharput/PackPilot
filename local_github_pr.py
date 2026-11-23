@@ -1,6 +1,6 @@
 """Review and optionally upload local source changes as a GitHub pull request.
 
-No source edits, deletions, merges, tags, or Releases. Remote writes require
+No local source edits, direct main merges, tags, or Releases. Remote writes require
 both --upload and a GUI-side explicit confirmation.
 """
 import argparse
@@ -18,6 +18,7 @@ import zipfile
 from github_sync import repositories
 from local_source_prepare import copy_project
 from pr_tracking import save_pr
+from github_source_sync import plan as sync_plan, protected as sync_protected
 
 MAX_FILES = 1500
 MAX_BYTES = 150 * 1024 * 1024
@@ -32,9 +33,14 @@ SECRET_MARKERS = (
 )
 
 
-def check_upload_safety(files):
+def check_upload_safety(files, *, progress=None):
     """Conservative known-secret checks; not a substitute for manual review."""
-    for path in files:
+    total = len(files)
+    next_report = 0.0
+    for index, path in enumerate(files, 1):
+        if progress is not None and (time.monotonic() >= next_report or index == total):
+            progress(index, total)
+            next_report = time.monotonic() + 0.5
         if path.name.lower() in BLOCKED_NAMES or path.name.lower().startswith('.env'):
             raise ValueError('Hassas dosya gönderimi engellendi: ' + path.name)
         if path.stat().st_size > MAX_FILE_BYTES:
@@ -48,8 +54,39 @@ def check_upload_safety(files):
 
 def run(*args, cwd=None, timeout=180):
     result = subprocess.run(args, cwd=cwd, check=True, capture_output=True,
-                            text=True, encoding='utf-8', errors='replace', timeout=timeout)
+                            text=True, encoding='utf-8', errors='replace', timeout=timeout,
+                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     return result.stdout.strip()
+
+
+def stage_git_paths(clone, paths, *, update_only=False, force=False):
+    """Stage only approved paths without exceeding Windows process argument limits.
+
+    Git's pathspec separator protects filenames beginning with a dash. Keep the
+    UTF-16 command-line budget small enough for Windows even for long paths.
+    The caller already validates each path and explicitly approves deletions.
+    """
+    options = ('-u',) if update_only else (('--force',) if force else ())
+    command = ('git', 'add', *options, '--')
+    budget = 6000  # Conservative below Windows subprocess command-line limits.
+    base_length = sum(len(part.encode('utf-16-le')) // 2 + 3 for part in command)
+    batch = []
+    size = base_length
+    for path in paths:
+        name = Path(path).as_posix()
+        if not name or Path(name).is_absolute() or '..' in Path(name).parts:
+            raise ValueError('Git için geçersiz veya güvenli olmayan dosya yolu.')
+        cost = len(name.encode('utf-16-le')) // 2 + 3
+        if base_length + cost > budget:
+            raise ValueError('Tek dosya yolu Windows komut sınırını aşıyor.')
+        if batch and (len(batch) >= 64 or size + cost > budget):
+            run(*command, *batch, cwd=clone)
+            batch = []
+            size = base_length
+        batch.append(name)
+        size += cost
+    if batch:
+        run(*command, *batch, cwd=clone)
 
 
 def _reject_linked_path(root, relative):
@@ -70,7 +107,7 @@ def _reject_linked_path(root, relative):
     return path
 
 
-def changes(snapshot, clone):
+def changes(snapshot, clone, *, progress=None, trace=None):
     """Return only added/modified files; never delete files in the remote repo."""
     snapshot, clone = Path(snapshot), Path(clone)
     files = sorted(p for p in snapshot.rglob('*') if p.is_file() or p.is_symlink())
@@ -81,8 +118,16 @@ def changes(snapshot, clone):
         raise ValueError('Kaynak çok büyük; dosyalar elle incelenmeli')
     check_upload_safety(files)
     changed = []
-    for p in files:
+    next_progress = 0.0
+    for index, p in enumerate(files, 1):
+        if progress is not None:
+            now = time.monotonic()
+            if now >= next_progress or index == len(files):
+                progress(index, len(files))
+                next_progress = now + 0.5
         rel = p.relative_to(snapshot)
+        if trace is not None:
+            trace(index, len(files), rel.as_posix())
         q = _reject_linked_path(clone, rel)
         if q.exists() and not q.is_file():
             raise ValueError('Dosya/klasör türü çakışıyor: ' + rel.as_posix())
@@ -113,15 +158,21 @@ def verify_private_source_repository(app, *, expected_repository=None):
     return {'repository': repo, 'private': True, 'verified': True}
 
 
-def prepare_source_snapshot(source, parent, source_mode):
+def prepare_source_snapshot(source, parent, source_mode, *, progress=None):
     from generic_exe import unpack_project, validate_zip_inventory
     from local_source_prepare import _path_has_link_component
 
     if source_mode == 'folder':
-        return copy_project(source, parent / 'snapshot')
+        return copy_project(source, parent / 'snapshot', progress=progress)
     source = Path(source)
-    if _path_has_link_component(source) or not source.is_file() or source.suffix.lower() != '.zip':
-        raise ValueError('Yerel ZIP dosyası bulunamadı veya yol bağlantı içeriyor.')
+    from archive_source import is_source_archive, convert_to_zip
+    if _path_has_link_component(source) or not is_source_archive(source):
+        raise ValueError('Yerel arşiv bulunamadı veya yol bağlantı içeriyor.')
+    if source.suffix.lower() != '.zip':
+        # Convert RAR/7z/tar to an isolated, bounded ZIP without extracting paths.
+        converted = parent / 'converted.zip'
+        convert_to_zip(source, converted)
+        source = converted
     limit = MAX_FILE_BYTES if source_mode == 'zip-archive' else MAX_BYTES
     with source.open('rb') as stream:
         data = stream.read(limit + 1)
@@ -172,7 +223,8 @@ def scan_archive(archive, members):
 
 
 def prepare_local_pr(app, source, upload=False, *, require_private=False, source_mode='folder',
-                     expected_repository=None, expected_preview=None):
+                     expected_repository=None, expected_preview=None, sync=False, expected_deletions=None,
+                     allow_workflows=False, expected_workflow_changes=None):
     known = repositories()
     if app not in known:
         raise ValueError('Kayıtlı olmayan uygulama')
@@ -181,35 +233,107 @@ def prepare_local_pr(app, source, upload=False, *, require_private=False, source
         raise ValueError('Onaylanan hedef depo değişti.')
     if source_mode not in ('folder', 'zip-archive', 'zip-files'):
         raise ValueError('Kaynak gönderim biçimi geçersiz.')
+    if sync and source_mode == 'zip-archive':
+        raise ValueError('Eşitleme için ZIP içeriğini açarak gönderin; tek arşiv eşitlenemez.')
+    if allow_workflows and not sync:
+        raise ValueError('Workflow eşitlemesi için depo eşitleme modu gerekli.')
+    if sync and upload and (not expected_preview or expected_deletions is None or
+                            (allow_workflows and expected_workflow_changes is None)):
+        raise ValueError('Silme onaylı eşitleme ön incelemesi zorunlu.')
     if not source or (source_mode == 'folder' and not Path(source).is_dir()):
         raise ValueError('Yerel proje klasörü bulunamadı')
     # Check authentication, full repository identity and private visibility
     # every time before cloning or writing, even if the UI checked earlier.
+    stage_total = 6 if upload else 4
     verify_private_source_repository(app, expected_repository=repo)
+    print(f'[1/{stage_total}] Kaynak ve hedef depo doğrulandı', flush=True)
     with tempfile.TemporaryDirectory(prefix='PM-LocalPR-') as temp:
         parent = Path(temp)
-        snapshot = prepare_source_snapshot(source, parent, source_mode)
+        def source_progress(message):
+            # Worker stdout is forwarded through queued Qt signals, never by
+            # directly updating Qt widgets from this subprocess.
+            print('Kaynak hazırlığı: ' + message, flush=True)
+        print('Kaynak çalışma kopyası hazırlanıyor; büyük projelerde bu işlem sürebilir.', flush=True)
+        snapshot = prepare_source_snapshot(source, parent, source_mode, progress=source_progress)
+        # Sync must not bypass the credential scanner just because it computes
+        # its file differences through the protected-file-aware sync planner.
+        snapshot_files = sorted(path for path in snapshot.rglob('*') if path.is_file() or path.is_symlink())
+        for candidate in snapshot_files:
+            _reject_linked_path(snapshot, candidate.relative_to(snapshot))
+        if len(snapshot_files) > MAX_FILES or sum(path.stat().st_size for path in snapshot_files) > MAX_BYTES:
+            raise ValueError('Kaynak çok büyük; dosyalar elle incelenmeli.')
+        print(f'Güvenlik taraması başladı: {len(snapshot_files)} dosya', flush=True)
+        check_upload_safety(snapshot_files, progress=lambda done, total:
+            print(f'Güvenlik taraması: {done}/{total} dosya kontrol ediliyor', flush=True))
+        print(f'[2/{stage_total}] Kaynak güvenlik taraması ve hazırlığı tamamlandı', flush=True)
         clone = parent / 'repo'
+        print('GitHub kaynak deposu karşılaştırma için indiriliyor…', flush=True)
+        clone_started = time.monotonic()
         run('gh', 'repo', 'clone', repo, str(clone), '--', '--depth=1', '--branch=main')
+        print(f'GitHub kaynak indirme tamamlandı ({time.monotonic() - clone_started:.2f} sn).', flush=True)
+        print('GitHub kaynak deposu indirildi; dosyalar karşılaştırılıyor.', flush=True)
+        compare_started = time.monotonic()
+        from pr_freeze_diagnostics import StallMonitor
+        # This monitor runs in the worker subprocess and exposes the actual
+        # comparison filename and all Python thread stacks if it stalls.
+        compare_monitor = StallMonitor('github-compare', threshold=6.0).start()
+        compare_monitor.beat('remote origin check')
         origin = run('git', 'remote', 'get-url', 'origin', cwd=clone)
         from github_sync import _normalized_origin
         if _normalized_origin(origin) != repo.casefold():
             raise ValueError('Hedef depo doğrulanamadı')
-        pending = changes(snapshot, clone)
+        def comparison_progress(done, total):
+            print(f'GitHub fark karşılaştırması: {done}/{total} dosya incelendi', flush=True)
+        def comparison_trace(index, total, name):
+            compare_monitor.beat(f'file {index}/{total}: {name}')
+        pending = [] if sync else changes(snapshot, clone, progress=comparison_progress,
+                                          trace=comparison_trace)
+        if sync:
+            tracked_output = run('git', 'ls-files', '-z', cwd=clone)
+            if not tracked_output:
+                raise ValueError('İzlenen depo dosyaları belirlenemedi; eşitleme durduruldu.')
+            tracked = tracked_output.split('\0')
+            if tracked and not tracked[-1]:
+                tracked.pop()
+            comparison = sync_plan(snapshot, clone, tracked, reject_link=_reject_linked_path,
+                                   allow_workflows=allow_workflows,
+                                   progress=comparison_progress, trace=comparison_trace)
+            # These files remain on remote and must not be overwritten in sync mode
+            # without a separate, explicit normal update flow.
+            pending = [Path(name) for name in comparison['added'] + comparison['modified']]
+        else:
+            comparison = {'added': [], 'modified': [], 'deleted': [], 'protected': [], 'workflow_changes': []}
+        compare_monitor.stop()
+        print(f'GitHub dosya karşılaştırması tamamlandı ({time.monotonic() - compare_started:.2f} sn).', flush=True)
+        print(f'[3/{stage_total}] GitHub dosyaları karşılaştırıldı', flush=True)
         base_commit = run('git', 'rev-parse', 'HEAD', cwd=clone)
-        preview = {'repository': repo, 'source_mode': source_mode, 'base_commit': base_commit,
+        preview = {'repository': repo, 'source_mode': source_mode, 'sync': bool(sync),
+                   'base_commit': base_commit, 'deleted': comparison['deleted'],
+                   'protected': comparison['protected'],
                    'files': [(rel.as_posix(), hashlib.sha256((snapshot / rel).read_bytes()).hexdigest())
                              for rel in pending]}
         digest = hashlib.sha256(json.dumps(preview, sort_keys=True, ensure_ascii=True).encode()).hexdigest()
         if expected_preview is not None and expected_preview != digest:
             raise ValueError('Kaynak veya hedef dal ön incelemeden sonra değişti. Değişiklikleri yeniden inceleyin.')
-        if not pending:
+        if sync:
+            print('SOURCE_PR_PLAN=' + json.dumps(comparison, ensure_ascii=False, separators=(',', ':')), flush=True)
+            if upload and allow_workflows and expected_workflow_changes != len(comparison.get('workflow_changes', [])):
+                raise ValueError('Workflow değişiklik adedi onaydan sonra değişti; yeniden önizleme gerekli.')
+            if upload and expected_deletions != len(comparison['deleted']):
+                raise ValueError('Silme adedi onaydan sonra değişti; yeniden önizleme gerekli.')
+        if not pending and not comparison['deleted']:
             print('Değişiklik yok; PR oluşturulmadı.')
             return
         print('Hedef depo: ' + repo)
         print('Değişen/eklenen dosyalar: ' + str(len(pending)))
         for rel in pending:
-            print('  ' + rel.as_posix())
+            print('  +/~ ' + rel.as_posix())
+        for name in comparison['deleted']:
+            print('  SİLİNECEK ' + name)
+        if sync:
+            print('Silinecek: ' + str(len(comparison['deleted'])) + ', korunacak: ' + str(len(comparison['protected'])) +
+                  ', Actions workflow değişikliği: ' + str(len(comparison.get('workflow_changes', []))), flush=True)
+        print(f'[4/{stage_total}] Değişiklik planı doğrulandı' + ('; açık onay bekleniyor' if not upload else '; onay doğrulandı'), flush=True)
         if not upload:
             print('SOURCE_PR_PREVIEW=' + digest)
             print('ÖN İNCELEME: GitHub üzerinde değişiklik yapılmadı.')
@@ -217,13 +341,30 @@ def prepare_local_pr(app, source, upload=False, *, require_private=False, source
         branch = (f'paketleme/yerel-kaynak-{digest[:32]}' if expected_preview
                   else f'paketleme/yerel-kaynak-{int(time.time())}-{os.getpid()}')
         run('git', 'switch', '-c', branch, cwd=clone)
+        if sync:
+            # Remove explicitly previewed *tracked* obsolete files first. This
+            # also supports safe file-to-folder and folder-to-file transitions.
+            for name in comparison['deleted']:
+                destination = _reject_linked_path(clone, Path(name))
+                destination.unlink()  # Isolated clone only, never original/main.
+            for rel in pending:
+                destination = _reject_linked_path(clone, rel)
+                if destination.is_dir():
+                    try:
+                        destination.rmdir()  # Must now be empty, otherwise fail closed.
+                    except OSError as exc:
+                        raise ValueError('Dizin çakışması; korunan/izlenmeyen dosya olabilir: ' + rel.as_posix()) from exc
         for rel in pending:
             destination = _reject_linked_path(clone, rel)
             _reject_linked_path(snapshot, rel)
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(snapshot / rel, destination)
+        if sync and comparison['deleted']:
+            stage_git_paths(clone, comparison['deleted'], update_only=True)
         force_archive = ('--force',) if source_mode == 'zip-archive' else ()
-        run('git', 'add', *force_archive, '--', *(rel.as_posix() for rel in pending), cwd=clone)
+        if pending:
+            stage_git_paths(clone, pending, force=bool(force_archive))
+        print('[5/6] İzole PR dalındaki değişiklikler hazırlandı', flush=True)
         staged = run('git', 'diff', '--cached', '--name-only', cwd=clone)
         if not staged:
             print('Git farkı yok; PR oluşturulmadı.')
@@ -249,13 +390,17 @@ def prepare_local_pr(app, source, upload=False, *, require_private=False, source
         else:
             run('git', '-c', 'user.name=Paketleme Merkezi', '-c', 'user.email=paketleme-merkezi@users.noreply.github.com',
                 'commit', '-m', 'chore: review local project changes', cwd=clone)
+            head = run('git', 'rev-parse', 'HEAD', cwd=clone)
             run('git', 'push', '-u', 'origin', branch, cwd=clone, timeout=240)
         try:
             url = url or run('gh', 'pr', 'create', '--repo', repo, '--base', 'main', '--head', branch,
-                      '--title', 'Yerel kaynak değişiklikleri (inceleme)',
-                      '--body', 'Paketleme Merkezi tarafından yalnızca eklenen/değiştirilen dosyalar aktarıldı. Test ve inceleme tamamlanmadan birleştirmeyin.',
+                      '--title', 'Yerel kaynak ' + ('eşitleme' if sync else 'değişiklikleri') + ' (inceleme)',
+                      '--body', ('PackPilot güvenli eşitleme: onaylanan silme listesi dahil. ' if sync else
+                                 'Paketleme Merkezi tarafından yalnızca eklenen/değiştirilen dosyalar aktarıldı. ') +
+                                'Test ve inceleme tamamlanmadan birleştirmeyin.',
                       '--draft', cwd=clone)
-            number = save_pr(app, repo, url)
+            print('[6/6] GitHub taslak PR bağlantısı doğrulanıyor', flush=True)
+            number = save_pr(app, repo, url, owned_head=(branch, head))
             print(f'TASLAK PR OLUŞTURULDU: #{number} ' + url)
             print('Bu PR sonraki kontrol ve birleştirme ekranında otomatik önerilecek.')
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
@@ -272,11 +417,17 @@ def main():
     parser.add_argument('--source-mode', choices=('folder', 'zip-files', 'zip-archive'), default='folder')
     parser.add_argument('--expected-repository')
     parser.add_argument('--expected-preview')
+    parser.add_argument('--sync', action='store_true')
+    parser.add_argument('--expected-deletions', type=int)
+    parser.add_argument('--allow-workflows', action='store_true')
+    parser.add_argument('--expected-workflow-changes', type=int)
     args = parser.parse_args()
     try:
         prepare_local_pr(args.app, args.source, upload=args.upload, require_private=args.require_private,
                          source_mode=args.source_mode, expected_repository=args.expected_repository,
-                         expected_preview=args.expected_preview)
+                         expected_preview=args.expected_preview, sync=args.sync,
+                         expected_deletions=args.expected_deletions, allow_workflows=args.allow_workflows,
+                         expected_workflow_changes=args.expected_workflow_changes)
     except (ValueError, OSError, zipfile.BadZipFile, RuntimeError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
         parser.exit(1, f'Yerel kaynak PR işlemi başarısız: {exc}\n')
 

@@ -56,7 +56,10 @@ def test_colored_vite_output_counts_when_build_finishes():
 
 def test_ui_wires_build_milestones_in_actual_progress_handler():
     from pathlib import Path
-    main = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+    main = "\n".join(
+        (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
+        for filename in ('main.py', 'main_workflow_actions.py', 'operation_journal_setup.py')
+    )
     assert 'tracker.accept(message)' in main
     assert 'model.observe({' in main
     assert 'Derleyici adımlarına dayalı' not in main or 'Tahmini ilerleme' in main

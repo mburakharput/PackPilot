@@ -46,3 +46,36 @@ def test_reject_invalid_revision_without_building(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, 'read_text', modified_read)
     with pytest.raises(ValueError, match='kimligi'):
         validate(ROOT, tmp_path)
+
+
+@pytest.mark.parametrize('revision', ['r150-shutdown-diagnostics', 'r151-qt-close-guard'])
+def test_valid_patch_revision_preserves_patch_identity(tmp_path, monkeypatch, revision):
+    original = Path.read_text
+
+    def override_metadata(path, *args, **kwargs):
+        content = original(path, *args, **kwargs)
+        if path.name == 'PACKAGE_INFO.json':
+            info = json.loads(content)
+            info['source_patch_revision'] = revision
+            return json.dumps(info)
+        return content
+
+    monkeypatch.setattr(Path, 'read_text', override_metadata)
+    assert validate(ROOT, tmp_path)['revision'] == revision
+
+
+@pytest.mark.parametrize('revision', ['r150-../bad', 'r150--bad', 'r0-ok', 'r150 BAD'])
+def test_invalid_patch_revision_is_rejected(tmp_path, monkeypatch, revision):
+    original = Path.read_text
+
+    def override_metadata(path, *args, **kwargs):
+        content = original(path, *args, **kwargs)
+        if path.name == 'PACKAGE_INFO.json':
+            info = json.loads(content)
+            info['source_patch_revision'] = revision
+            return json.dumps(info)
+        return content
+
+    monkeypatch.setattr(Path, 'read_text', override_metadata)
+    with pytest.raises(ValueError, match='kimligi'):
+        validate(ROOT, tmp_path)

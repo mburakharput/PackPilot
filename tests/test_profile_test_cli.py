@@ -125,3 +125,53 @@ def test_nested_recipe_injected_runner_receives_isolated_environment(tmp_path, m
                              emit=lambda _: None, windows=False, source_analysis=False)
     assert 'PILOTAGE_CONTROL_FILE' not in calls[0]['env']
     assert 'PILOTAGE_CONTROL_TOKEN' not in calls[0]['env']
+
+
+def test_real_runner_streams_named_events_before_child_exits(tmp_path, monkeypatch):
+    import sys
+    import threading
+    (tmp_path / 'marker.txt').write_text('stable', encoding='utf-8')
+    recipe = {'mode': 'pytest', 'commands': [[sys.executable, '-u', '-c',
+        'import time; print("TEST_CASE=birinci", flush=True); '
+        'time.sleep(0.35); print("TEST_CASE=ikinci", flush=True)']],
+        'fingerprints': {'marker.txt': hashlib.sha256(b'stable').hexdigest()}}
+    monkeypatch.setattr(profile_test_cli, 'describe', lambda *args: recipe)
+    first_line = threading.Event()
+    messages = []
+    def emit(message):
+        messages.append(message)
+        if message == 'TEST_CASE=birinci':
+            first_line.set()
+    thread = threading.Thread(target=lambda: profile_test_cli.execute(
+        'other', tmp_path, '1.0', emit=emit, windows=False, source_analysis=False))
+    thread.start()
+    assert first_line.wait(3), 'Alt süreç çalışırken ilk çıktı ulaşmalı'
+    assert thread.is_alive(), 'İlk çıktı komutun sonunu beklememeli'
+    thread.join(timeout=5)
+    assert not thread.is_alive()
+    assert 'TEST_CASE=ikinci' in messages
+    assert 'Test tarifi geçti: pytest · 1 komut' in messages
+
+
+def test_real_runner_keeps_failure_output_and_stops(tmp_path, monkeypatch):
+    import sys
+    recipe = {'mode': 'pytest', 'commands': [[sys.executable, '-u', '-c',
+        'import sys; print("FAIL_TEST_NAME", flush=True); sys.exit(3)']],
+        'fingerprints': {}}
+    monkeypatch.setattr(profile_test_cli, 'describe', lambda *args: recipe)
+    output = []
+    with pytest.raises(RuntimeError, match='kod 3'):
+        profile_test_cli.execute('other', tmp_path, '1.0', emit=output.append,
+                                 windows=False, source_analysis=False)
+    assert 'FAIL_TEST_NAME' in output
+
+
+def test_pytest_recipe_lists_cases_instead_of_dot_progress(tmp_path, monkeypatch):
+    from test_recipes import describe
+    (tmp_path / 'tests').mkdir()
+    (tmp_path / 'tests' / 'test_example.py').write_text(
+        'def test_example(): assert True\n', encoding='utf-8')
+    monkeypatch.setattr('technology_detection.detect_project',
+                        lambda _: {'root_technologies': ['python']})
+    recipe = describe(tmp_path, 'generic-project', '1.0')
+    assert recipe['commands'][0][1:4] == ['-m', 'pytest', '-v']

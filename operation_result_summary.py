@@ -125,6 +125,9 @@ def friendly_failure(messages):
                     'Projenin package-lock.json dosyasındaki bu bağımlılığı kontrol edin.')
     failures = [line for line in messages if line.startswith('PAKET_HATASI=')]
     text = chr(10).join(failures or messages).casefold()
+    if 'winerror 206' in text or 'filename or extension is too long' in text or 'dosya adı veya uzantısı çok uzun' in text:
+        return ('GitHub kaynak aktarımı Windows komut satırı uzunluk sınırına takıldı.',
+                'Çok sayıda dosya Git komutuna birlikte verildi. Dosyaları küçük gruplarla ekleyen güncel PackPilot kaynağını kullanın; kaynaklarınız silinmedi.')
     if 'winerror 32' in text or 'başka bir işlem tarafından' in text:
         return ('Bir dosya veya çalışma klasörü başka bir süreç tarafından kullanılıyor.',
                 'Çalışan testlerin ve uygulama pencerelerinin kapandığını kontrol edip yeniden deneyin.')
@@ -309,11 +312,26 @@ def automatic_result_text(*, application, version, operation, exit_code, message
 def stage_summary(messages, exit_code, expected_stages=None, *, preserve_titles=False):
     """Summarize observed stages and, when supplied, pending or skipped stages."""
     stages = {}
-    for message in messages:
-        match = re.match(r'^\[(\d+)\]\s+(.+)$', message.strip())
-        if match:
-            stages[int(match.group(1))] = match.group(2)
     expected_stages = list(expected_stages or ())
+    # The two-stage Test Centre runs native project scripts whose stdout may
+    # contain arbitrary '[14] ...' test case/command markers. Those are not
+    # PackPilot workflow stages. After the explicit PROJECT_TESTS_STARTED event,
+    # stage ownership belongs to the established two-stage plan, not to stdout.
+    # Do not apply this rule to longer packaging/release workflows: they can
+    # legitimately emit later [3], [4], etc. markers after running tests.
+    test_only_workflow = (len(expected_stages) == 2 and any(
+        str(line).startswith('PROJECT_TESTS_STARTED=') for line in messages))
+    inside_project_tests = False
+    for message in messages:
+        if test_only_workflow and str(message).startswith('PROJECT_TESTS_STARTED='):
+            inside_project_tests = True
+        if inside_project_tests:
+            continue
+        match = re.fullmatch(r'\[(\d+)(?:/(\d+))?\]\s+(.+)', message.strip())
+        if match:
+            number = int(match[1])
+            if number and (match[2] is None or number <= int(match[2])):
+                stages[number] = match[3]
     # Output hashing is a distinct, completed verification step even when the
     # generic build worker does not emit a separate '[5]' marker. This must not
     # imply that installation, signature or release evidence was verified.

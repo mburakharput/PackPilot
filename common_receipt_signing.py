@@ -25,7 +25,15 @@ def sign(path, data, config, trusted_public_key):
     # Validate trust before producing files, using the registered key's public part.
     from signing_manager import key_status, load_private, public_pem, fingerprint
     from cryptography.hazmat.primitives import serialization
-    record = key_status(config, data['app'])
+    signing_app = data['app']
+    record = key_status(config, signing_app)
+    if not record:
+        from common_updater_compatibility import _contract
+        contract = _contract(signing_app)
+        if contract != signing_app:
+            record = key_status(config, contract)
+            if record:
+                signing_app = contract
     if not record:
         raise ValueError('Kayıtlı anahtar yok')
     key = load_private(record['path'])
@@ -34,7 +42,7 @@ def sign(path, data, config, trusted_public_key):
     raw = (serialization.Encoding.Raw, serialization.PublicFormat.Raw)
     if fingerprint(key) != record['fingerprint'] or trusted.public_bytes(*raw) != actual.public_bytes(*raw):
         raise ValueError('Bağımsız güvenilir anahtar uyuşmuyor')
-    result = sign_artifact(config, data['app'], path)
+    result = sign_artifact(config, signing_app, path)
     verify_release_artifact(path, result['signature'], trusted_public_key, data['sha256'])
     verify(path, data)
     payload = manifest_bytes(path, data['app'], data['version'])

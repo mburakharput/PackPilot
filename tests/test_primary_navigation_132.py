@@ -1,7 +1,9 @@
 """Compact and full navigation must have equivalent routes, even on small windows."""
 from pathlib import Path
 
-SOURCE = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = (ROOT / 'main_navigation_workspace.py').read_text(encoding='utf-8')
+MAIN_SOURCE = (ROOT / 'main.py').read_text(encoding='utf-8')
 NAV_SOURCE = (Path(__file__).resolve().parents[1] / 'navigation_controller.py').read_text(encoding='utf-8')
 
 
@@ -13,9 +15,9 @@ def test_compact_navigation_shares_primary_handlers():
 
 def test_full_menu_becomes_popup_on_narrow_windows():
     assert 'self.primary_navigation.setFixedWidth(216)' in SOURCE
-    assert 'self.width() < 1080' in SOURCE
-    assert 'self.primary_navigation.setVisible(not compact)' in SOURCE
-    assert 'self.compact_navigation_button.setVisible(compact)' in SOURCE
+    assert 'self.width() < 1080' in MAIN_SOURCE
+    assert 'self.primary_navigation.setVisible(not compact)' in MAIN_SOURCE
+    assert 'self.compact_navigation_button.setVisible(compact)' in MAIN_SOURCE
 
 
 def test_back_and_home_share_position_and_respect_settings():

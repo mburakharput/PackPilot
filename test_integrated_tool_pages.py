@@ -1,7 +1,8 @@
 """Qt-free regression contracts for integrated tool pages."""
 from pathlib import Path
 
-SOURCE = (Path(__file__).parent / 'main.py').read_text(encoding='utf8')
+SOURCE = '\n'.join((Path(__file__).parent / name).read_text(encoding='utf8')
+                   for name in ('main.py', 'integrated_tool_pages.py', 'main_navigation_workspace.py'))
 
 
 def test_integrated_pages_in_main_stack():
@@ -20,8 +21,7 @@ def test_navigation_keeps_existing_handlers_and_return_button():
 
 
 def test_queue_project_selection_is_updated_on_open():
-    assert 'self._queue_dialog.app_id = app_id' in SOURCE
-    assert 'self._queue_dialog.package_button.setEnabled(self.thread is None and app_id in VERIFIED_BUILD and app_id != SELF_APP)' in SOURCE
+    assert 'self._queue_dialog.set_applications(self.project_meta, app_id)' in SOURCE
 
 
 def test_queue_page_does_not_require_app_selection_during_startup():
@@ -33,4 +33,4 @@ def test_queue_open_can_show_generic_history_without_enabling_unknown_build():
     assert 'app_id = APPLICATIONS.get(self.app_choice.currentText())' in SOURCE
     assert "if not app_id:" in SOURCE
     assert "getattr(self, 'operation_app', 'generic-project')" in SOURCE
-    assert 'app_id in VERIFIED_BUILD and app_id != SELF_APP' in SOURCE
+    assert 'self._queue_dialog.set_applications(self.project_meta, app_id)' in SOURCE

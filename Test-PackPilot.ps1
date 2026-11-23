@@ -1,7 +1,7 @@
 # PackPilot r88 - Windows test entry point. Run from any directory.
 [CmdletBinding()]
 param(
-    [ValidateSet('Quick', 'Module', 'Full', 'QtCombined', 'Navigation', 'Modular')]
+    [ValidateSet('Quick', 'Standard', 'Module', 'Full', 'QtCombined', 'Navigation', 'Modular')]
     [string]$Mode = 'Quick',
     [string]$PythonPath = ''
 )
@@ -12,15 +12,18 @@ if (!(Test-Path 'requirements-test.txt') -or !(Test-Path 'tests')) {
     throw 'PackPilot kaynak kok dosyalari bulunamadi.'
 }
 if (-not $PythonPath) {
-    # PACKPILOT_TEST_PYTHON may point to a shared, externally maintained venv.
-    if ($env:PACKPILOT_TEST_PYTHON) {
+    # The checkout's own venv wins over stale inherited settings.
+    $local = Join-Path $project '.venv\Scripts\python.exe'
+    if (Test-Path -LiteralPath $local -PathType Leaf) {
+        $PythonPath = $local
+    } elseif ($env:PACKPILOT_TEST_PYTHON -and (Test-Path -LiteralPath $env:PACKPILOT_TEST_PYTHON -PathType Leaf)) {
         $PythonPath = $env:PACKPILOT_TEST_PYTHON
     } else {
-        $PythonPath = Join-Path $project '.venv\Scripts\python.exe'
+        throw 'Python bulunamadi. Once Testi-Baslat.bat dosyasini calistirin.'
     }
 }
-if (!(Test-Path -LiteralPath $PythonPath)) {
-    throw "Python bulunamadi: $PythonPath. Ilk kurulum: py -3 -m venv .venv; .\.venv\Scripts\python.exe -m pip install -r requirements-test.txt"
+if (!(Test-Path -LiteralPath $PythonPath -PathType Leaf)) {
+    throw "Python bulunamadi: $PythonPath"
 }
 $env:QT_QPA_PLATFORM = 'offscreen'
 $env:PYTHONPATH = $project
@@ -38,7 +41,8 @@ $fast = @('tests/test_theme_tokens_r88.py', 'tests/test_selected_accent_r19.py',
 $qt = 'tests/test_navigation_responsive_qt_132.py'
 switch ($Mode) {
     'Quick' {
-        Invoke-TestGroup 'Tema hizli testi' $fast
+        & $PythonPath 'tools/run_audit_tests.py' '--packpilot-suite=quick' -q -ra --tb=short -p pytestqt.plugin
+        if ($LASTEXITCODE -ne 0) { throw "Hizli testler basarisiz: $LASTEXITCODE" }
     }
     'Module' {
         Invoke-TestGroup 'Tema hizli testi' $fast
@@ -50,8 +54,14 @@ switch ($Mode) {
         # and cannot block indefinitely if a Qt fixture never accepts close.
         # pytest faulthandler emits a Python stack trace if a test stalls.
         Write-Host '=== Qt birlesik kapanis testi (90 saniye sinir) ===' -ForegroundColor Cyan
+        $reportDir = Join-Path $project 'test-sonuclari'
+        New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
+        $testTemp = Join-Path $reportDir ("qt-work-" + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+        $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD = '1'
+        $env:PYTHONUNBUFFERED = '1'
         & $PythonPath 'tools/qt_test_guard.py' --timeout 90 -- `
-            $PythonPath -m pytest -q -ra --tb=short -o 'faulthandler_timeout=20' @fast $qt
+            $PythonPath 'tools/run_audit_tests.py' -p pytestqt.plugin --basetemp $testTemp `
+            -vv -ra --tb=short -o 'faulthandler_timeout=20' @fast $qt
         $exitCode = $LASTEXITCODE
         if ($exitCode -ne 0) {
             throw "Qt birlesik kapanis testi basarisiz (exit=$exitCode)"
@@ -79,6 +89,10 @@ switch ($Mode) {
             'tests/test_journal_presentation_r88.py',
             'tests/test_config_persistence_r88.py'
         )
+    }
+    'Standard' {
+        & $PythonPath 'tools/run_audit_tests.py' '--packpilot-suite=standard' -q -ra --tb=short -p pytestqt.plugin
+        if ($LASTEXITCODE -ne 0) { throw "Standart testler basarisiz: $LASTEXITCODE" }
     }
     'Full' {
         Invoke-TestGroup 'Tam pytest (tum testler)' @('.')

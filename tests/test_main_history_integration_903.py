@@ -53,32 +53,42 @@ def test_failed_workflow_persists_retry_workspace_location(tmp_path):
 
 
 def test_settings_target_is_real_settings_page():
-    text = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+    text = "\n".join(
+        (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
+        for filename in ('main.py', 'worker_event_handlers.py')
+    )
     segment = text.split('    def _open_settings(self):')[1].split('    def _settings_form_values', 1)[0]
     assert 'self.stage_stack.indexOf(self.settings_page)' in segment
     assert 'len(self.stage_panels) - 1' not in segment
 
 
 def test_main_workflow_saves_a_retained_retry_workspace_in_job_detail():
-    text = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
-    assert 'workspace_notice = next((' in text
-    assert "'Yeniden deneme alanı: ' + workspace_notice" in text
+    from worker_result_details import prepare_history_details
+    details, stages = prepare_history_details(
+        ['Başarısız çalışma alanı yeniden deneme için korundu: C:/retry'], [], is_source=False)
+    assert 'Yeniden deneme alanı: C:/retry' in details
+    assert stages == ['source-check', 'tests', 'package']
 
 
 def test_main_workflow_persists_workspace_cleanup_status_and_path():
-    text = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
-    assert "line.startswith('WORKSPACE_CLEANUP=')" in text
-    assert "details.append('Geçici çalışma alanı temizliği: ' + cleanup_status)" in text
-    assert "details.append('Temizlik başarısız çalışma alanı: ' + cleanup_workspace)" in text
+    from worker_result_details import prepare_history_details
+    details, _ = prepare_history_details(
+        ['WORKSPACE_CLEANUP=failed; workspace path: C:/failed; reason: locked'], [], is_source=False)
+    assert 'Geçici çalışma alanı temizliği: failed' in details
+    assert 'Temizlik başarısız çalışma alanı: C:/failed' in details
 
 
 def test_main_workflow_persists_verified_github_commit_in_job_detail():
-    text = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
-    assert "line.startswith('GitHub commit doğrulandı: ')" in text
-    assert "details.append('Kaynak commit: ' + source_commit)" in text
+    from worker_result_details import prepare_history_details
+    details, _ = prepare_history_details(
+        ['GitHub commit doğrulandı: abc123'], [], is_source=True)
+    assert 'Kaynak commit: abc123' in details
 
 
 def test_main_workflow_attaches_local_source_receipt_to_persistent_job():
-    text = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+    text = "\n".join(
+        (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
+        for filename in ('main.py', 'worker_event_handlers.py')
+    )
     assert 'source_receipt = getattr(self, \'_local_source_receipt\', None)' in text
     assert 'source_evidence=source_receipt' in text

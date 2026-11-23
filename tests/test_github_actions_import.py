@@ -4,9 +4,11 @@ import json
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 from pathlib import Path
 from github_actions_import import import_candidate
+from github_sync import REPOSITORIES
 
 COMMIT = 'a' * 40
 RUN = 41358832252
@@ -28,6 +30,11 @@ class Process:
 
 class ImportTest(unittest.TestCase):
     def setUp(self):
+        # The production registry is intentionally empty. Tests supply one
+        # explicit local identity; no network registration is performed.
+        registration = patch.dict(REPOSITORIES, {'mizansen': 'test-owner/Mizansen'})
+        registration.start()
+        self.addCleanup(registration.stop)
         self.payload = archive_bytes()
         self.digest = hashlib.sha256(self.payload).hexdigest()
         self.run = {'id': RUN, 'event':'pull_request', 'status':'completed', 'conclusion':'success','head_sha':COMMIT}
@@ -80,6 +87,9 @@ if __name__=='__main__': unittest.main()
 
 class DiscoveryTest(unittest.TestCase):
     def test_select_recent_successful_pr(self):
+        registration = patch.dict(REPOSITORIES, {'mizansen': 'test-owner/Mizansen'})
+        registration.start()
+        self.addCleanup(registration.stop)
         from github_actions_import import select_recent_run
         def call(args, **kwargs):
             endpoint = args[-1]

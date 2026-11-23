@@ -1,7 +1,10 @@
 """GitHub status refresh stays asynchronous with the consolidated top bar."""
 from pathlib import Path
 
-SRC = Path(__file__).resolve().parents[1].joinpath('main.py').read_text(encoding='utf-8')
+SRC = ("\n".join((
+    Path(__file__).resolve().parents[1].joinpath('main.py').read_text(encoding='utf-8'),
+    Path(__file__).resolve().parents[1].joinpath('main_window_chrome.py').read_text(encoding='utf-8'),
+)))
 
 
 def test_github_header_check_button_has_real_callback():

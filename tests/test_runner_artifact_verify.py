@@ -2,6 +2,8 @@ import hashlib
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
+from github_sync import REPOSITORIES
 import zipfile
 from pathlib import Path
 from runner_artifact_verify import inspect_artifact
@@ -10,6 +12,9 @@ SHA = 'a'*40
 
 class ArtifactInspectionTests(unittest.TestCase):
     def setUp(self):
+        registry = patch.dict(REPOSITORIES, {'rundows': 'test-owner/rundows'})
+        registry.start()
+        self.addCleanup(registry.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.path = Path(self.tmp.name)/'artifact.zip'

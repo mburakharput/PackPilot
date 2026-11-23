@@ -9,14 +9,27 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 def window(tmp_path, monkeypatch):
     import main
     from PySide6.QtWidgets import QApplication
-    from catalog import APPLICATIONS
+    from project_registry import save_project
+    registry = tmp_path / 'projects.json'
+    save_project(registry, {'id': 'packpilot', 'name': 'PackPilot',
+                            'repository': 'mburakharput/PackPilot', 'kind': 'windows'})
+    save_project(registry, {'id': 'fixture-extension', 'name': 'Fixture Extension',
+                            'repository': 'owner/extension', 'kind': 'extension'})
+    monkeypatch.setattr(main, 'registry_path', lambda: registry)
+    monkeypatch.setattr('project_registry.registry_path', lambda: registry)
+    monkeypatch.setattr('github_sync.registry_path', lambda: registry)
+    monkeypatch.setattr('operation_queue_dialog.QUEUE_FILE', tmp_path / 'queue.json')
+    test_temp = tmp_path / 'runtime'
+    test_temp.mkdir()
+    monkeypatch.setattr('tempfile.tempdir', str(test_temp))
+    monkeypatch.setattr(main.QMessageBox, 'warning', lambda *_: main.QMessageBox.Ok)
     monkeypatch.setattr(main, 'CONFIG_PATH', tmp_path / 'settings.json')
     monkeypatch.setattr('output_paths.desktop_path', lambda: tmp_path)
-    monkeypatch.setattr(main.MainWindow, '_load_config', lambda self: {'saved_project_profiles': list(APPLICATIONS.values())})
+    monkeypatch.setattr(main.MainWindow, '_load_config', lambda self: {'github_registry_migrated': True})
     app = QApplication.instance() or QApplication([])
     widget = main.MainWindow()
     widget.category_choice.setCurrentText('Windows Uygulamaları')
-    widget.app_choice.setCurrentText('RunDows')
+    widget.app_choice.setCurrentText('PackPilot')
     yield widget
     widget.close()
     app.processEvents()
@@ -25,98 +38,147 @@ def window(tmp_path, monkeypatch):
 def test_brand_and_all_original_symbols_render(window):
     from PySide6.QtGui import QImage
     from PySide6.QtWidgets import QPushButton
-    from visual_identity import APP_NAME, LOGO, SHAPES, PROJECT_ICONS, icon
+    from visual_identity import APP_NAME, LOGO, SHAPES, icon
     assert APP_NAME == 'PackPilot'
     assert window.windowTitle().startswith(APP_NAME)
     assert QImage(str(LOGO)).hasAlphaChannel()
     assert not window.windowIcon().isNull()
     for name in SHAPES:
         assert not icon(name).isNull(), name
-    for name in PROJECT_ICONS.values():
-        assert name in SHAPES
     from expert_chooser_card import ExpertChooserCard, ExpertStageMark
     cards = window.findChildren(ExpertChooserCard)
     assert cards
     assert all(isinstance(card.mark, ExpertStageMark) for card in cards)
 
 
-def test_catalog_renders_bundled_repository_logos(window):
+def test_catalog_uses_source_logo_or_generated_initials(window, tmp_path):
     from PySide6.QtGui import QIcon
-    from app_badges import LOGO_SOURCES, PROJECT_LOGOS
-    from catalog import CATEGORIES
+    from app_badges import make_app_icon
+    from shutil import copyfile
+    from visual_identity import LOGO
 
-    for category, projects in CATEGORIES.items():
-        window.category_choice.setCurrentText(category)
-        for name, project_id in projects.items():
-            if project_id not in LOGO_SOURCES:
-                continue
-            expected = QIcon(str(PROJECT_LOGOS / LOGO_SOURCES[project_id]['file'])).pixmap(24, 24)
-            actual = window.app_choice.itemIcon(window.app_choice.findText(name)).pixmap(24, 24)
-            assert not expected.isNull(), project_id
-            assert actual.toImage() == expected.toImage(), project_id
+    source_logo = tmp_path / 'source-logo.png'
+    copyfile(LOGO, source_logo)
+    expected = QIcon(str(source_logo)).pixmap(24, 24).toImage()
+    actual = make_app_icon('Fixture', 'fixture', logo_path=source_logo).pixmap(24, 24).toImage()
+    assert actual == expected
 
-
-def test_local_release_card_routes_to_signed_common_draft_pipeline(window, monkeypatch, tmp_path):
-    import main
-    source = tmp_path / 'original'
-    source.mkdir()
-    entry = source / 'main.py'
-    entry.write_text('print("personal source")')
-    window._set_source_mode('computer')
-    window._local_source_folders['rundows'] = str(source)
-    window._local_source_entries['rundows'] = str(entry)
-    window.version.setText('1.2.3')
-    approvals = []
-    def yes(parent, title, text, *args):
-        approvals.append(text)
-        return main.QMessageBox.Yes
-    monkeypatch.setattr(main.QMessageBox, 'question', yes)
-    import signing_manager
-    monkeypatch.setattr(signing_manager, 'key_status', lambda *args: {'fingerprint': 'test'})
-    monkeypatch.setattr(window, '_release_public_key', lambda: str(tmp_path / 'trusted.pem'))
-    calls = []
-    monkeypatch.setattr(window, '_launch', lambda command, *a, **kw: calls.append(command))
-    assert window.automatic_action_cards['Yeni sürüm hazırla'].isEnabled()
-    window._prepare_full_draft()
-    assert len(calls) == 1 and Path(calls[0][1]).name == 'automatic_draft_pipeline.py'
-    assert '--approve-draft' in calls[0]
-    assert calls[0][calls[0].index('--source') + 1] == str(source)
-    assert '--trusted-key' in calls[0]
-    assert approvals and 'Ed25519' in approvals[0]
-    assert 'RESMÎ YAYIN YAPILMAZ' in approvals[0]
+    missing = make_app_icon('Fixture', 'fixture', logo_path=tmp_path / 'missing.png')
+    initials = make_app_icon('Fixture', 'fixture')
+    assert not initials.isNull()
+    assert missing.pixmap(24, 24).toImage() == initials.pixmap(24, 24).toImage()
 
 
-def test_rejecting_local_upload_dialog_launches_nothing(window, monkeypatch, tmp_path):
-    import main
-    folder = tmp_path / 'source'
-    folder.mkdir()
-    entry = folder / 'main.py'
-    entry.write_text('print(1)')
-    window._set_source_mode('computer')
-    window._local_source_folders['rundows'] = str(folder)
-    window._local_source_entries['rundows'] = str(entry)
-    window.version.setText('1.2.3')
-    monkeypatch.setattr(main.QMessageBox, 'question', lambda *_: main.QMessageBox.No)
-    monkeypatch.setattr(window, '_launch', lambda *_a, **_kw: pytest.fail('unapproved command'))
-    window._prepare_local_draft()
+def test_local_release_card_routes_to_common_setup_pipeline():
+    from release_workflow_actions import ReleaseWorkflowActionsMixin
+
+    class Host(ReleaseWorkflowActionsMixin):
+        def _start_automatic_stages(self, **options):
+            return options
+
+    assert Host()._prepare_full_draft() == {'release': True, 'setup': True}
+
+
+def test_application_row_uses_a_separate_technology_cell(window):
+    from PySide6.QtGui import QIcon
+    from PySide6.QtWidgets import QLabel
+
+    row = window.recovery_panel._project_row({
+        'name': 'Fixture', 'kind': 'windows', 'repository': 'owner/fixture',
+        'source_facts': {'technology': 'Python + Node.js + PowerShell'},
+    }, QIcon())
+    assert row.findChild(QLabel, 'registeredApplicationKind').text() == 'Windows uygulaması'
+    technology = row.findChild(QLabel, 'registeredApplicationTechnology')
+    assert technology.text() == technology.toolTip() == 'Python + Node.js + PowerShell'
+
+
+def test_projects_heading_uses_release_task_layout(window):
+    from expert_chooser_card import ExpertStageMark
+    from PySide6.QtWidgets import QFrame, QLabel, QPushButton
+
+    header = window.recovery_panel.findChild(QFrame, 'releaseTaskCompactHeader')
+    assert header.findChild(QLabel, 'releaseTaskHeading').text() == 'Uygulamalarım'
+    assert header.findChild(ExpertStageMark) is not None
+    assert [button.text() for button in header.findChildren(QPushButton)] == ['Geri', 'Yenile', 'Ana Sayfa']
+
+
+def test_expert_category_change_waits_for_explicit_source(window, monkeypatch):
+    imports = []
+    monkeypatch.setattr('source_inspection_worker.start_source_inspection',
+                        lambda **options: imports.append(options['context']))
+    window.category_choice.setCurrentText('Chrome / Edge Eklentileri')
+    assert window.expert_app_selection.currentIndex() == 0
+    assert window.automatic_app_selection.currentIndex() == 0
+    assert window._expert_profile_context() == ('', 'github', '')
+    assert not window._expert_source_pending
+    assert imports == []
+
+    window.expert_app_selection.setCurrentText('Fixture Extension')
+    assert imports == [('fixture-extension', 'github', 'owner/extension')]
+    window.category_choice.setCurrentText('Windows Uygulamaları')
+    assert window._expert_profile_context() == ('', 'github', '')
+    assert not window._expert_source_pending
+    assert len(imports) == 1
+
+    window.expert_source_repository.setText('owner/direct')
+    window._accept_expert_repository()
+    assert imports[-1] == ('', 'github', 'owner/direct')
+
+
+def test_update_action_fits_sidebar_when_visible(window):
+    from PySide6.QtWidgets import QApplication
+
+    window.resize(1280, 800)
+    window.show()
+    window.sidebar_update_action.show()
+    QApplication.processEvents()
+    card = window.sidebar_update_frame
+    assert card.isVisible()
+    assert window.sidebar_brand_name.width() >= window.sidebar_brand_name.fontMetrics().horizontalAdvance('PackPilot')
+    assert card.contentsRect().contains(window.sidebar_update_action.geometry())
+
+
+def test_local_metadata_refresh_reports_when_facts_are_unchanged(window, tmp_path, monkeypatch):
+    from project_registry import load, save_project
+
+    panel = window.recovery_panel
+    panel.registry = tmp_path / 'isolated-projects.json'
+    save_project(panel.registry, {'id': 'local-fixture', 'name': 'Fixture', 'kind': 'windows',
+                                  'source_type': 'local', 'source_path': str(tmp_path),
+                                  'source_facts': {'technology': 'Python'}})
+    project = load(panel.registry)[0]
+    monkeypatch.setattr(panel, 'selected', lambda: project)
+    requests = []
+    monkeypatch.setattr(panel, '_fetch_source_facts', requests.append)
+    panel.refresh_selected_source()
+    assert requests == [project]
+    identity = (project['id'], project['repository'])
+    assert panel._source_refresh_status[identity][0]
+    panel._source_facts_ready(*identity, project['source_facts'], '')
+    assert panel._source_refresh_status[identity] == (False, 'Kaynak bilgileri zaten güncel.')
 
 
 def test_old_settings_and_key_locations_are_retained():
     import main
-    assert main.CONFIG_PATH.name == '.paketleme-merkezi.json'
+    assert main.CONFIG_PATH.name == 'settings.json'
     assert main.SIGNING_SETTINGS.name == '.paketleme-merkezi-signing.json'
 
 def test_self_packaging_preserves_both_source_choices(window, monkeypatch, tmp_path, qtbot):
+    """Source-switching remains available; no unverified auto build is authorized."""
     import main
     from shutil import copy2
     from packpilot_package import SOURCE_BUILD_FILES
+
+    window._set_usage_mode('automatic', persist=False)
     window.app_choice.setCurrentText('PackPilot')
-    window.automatic_mode_button.click()
     window._set_source_mode('github')
     assert window.source_mode == 'github'
     assert window.automatic_github_source_button.isEnabled()
-    assert window.automatic_action_cards['Yeni sürüm hazırla'].isEnabled()
-    assert window.source.text() == 'mburakharput/PackPilot'
+    # A catalog selection is not a verified source. The primary action must
+    # stay disabled when its context lacks a usable repository/source.
+    if not window._expert_profile_context()[2]:
+        assert not window.automatic_action_cards['Yeni sürüm hazırla'].isEnabled()
+
     window._set_source_mode('computer')
     window._set_local_self_version(main.ROOT)
     assert window.version.text() == (main.ROOT / 'VERSION.txt').read_text(encoding='utf-8').strip()
@@ -127,36 +189,52 @@ def test_self_packaging_preserves_both_source_choices(window, monkeypatch, tmp_p
         target.parent.mkdir(parents=True, exist_ok=True)
         copy2(main.ROOT / name, target)
     assert window._accept_automatic_local_source(str(source))
+    assert window.source_mode == 'computer'
+    assert window._expert_profile_context()[2] == str(source)
+    # Source selection only schedules read-only inspection. It cannot launch
+    # build/sign/publish by itself, and must preserve the selected local input.
     commands = []
     monkeypatch.setattr(window, '_launch', lambda command, *args, **kwargs: commands.append(command))
-    previous = window.stage_stack.currentWidget()
-    window._automatic_build()
-    qtbot.waitUntil(lambda: window._automatic_stages is None, timeout=12000)
-    assert not window._expert_source_error, window.expert_profile_inspection_warning.text()
-    assert len(commands) == 1
-    assert commands[0][commands[0].index('--source') + 1] == str(source)
-    assert '--test-only' in commands[0] and '--preflight-build' in commands[0]
-    assert window.stage_stack.currentWidget() is previous
-
+    qtbot.wait(100)
+    assert not commands
+    assert window._expert_profile_context()[2] == str(source)
+    assert window.automatic_local_source_button.isChecked()
 
 
 def test_self_local_source_exposes_review_and_draft_actions(window, monkeypatch, tmp_path):
+    """PR preview uses the release route; it never uploads without approval."""
     window.app_choice.setCurrentText('PackPilot')
     window._set_source_mode('computer')
     window._local_source_folders['packpilot'] = str(tmp_path)
     window._local_source_entries['packpilot'] = str(tmp_path / 'main.py')
     window._navigation_activate_route('publish-source')
     window.release_center_panel.source_folder.setText(str(tmp_path))
+    # The Publishing Center owns its own registered-app selector. Use that
+    # actual visible selector (by stable registry ID), not a stale global
+    # combo populated for whichever category was previously active.
+    panel = window.release_center_panel
+    panel._sync_source_application_selector()
+    index = panel.source_app_choice.findData('packpilot')
+    assert index > 0, 'PackPilot is missing from the registered Publishing Center app list'
+    panel.source_app_choice.setCurrentIndex(index)
+    assert window.selected_application_id() == 'packpilot'
+    window._set_source_mode('computer')
+    # Changing the app/source may invalidate a previous local folder text.
+    panel.source_folder.setText(str(tmp_path))
     window.show()
     from PySide6.QtWidgets import QApplication
     QApplication.instance().processEvents()
     assert not window.local_pr_review_button.isVisible()
     assert not window.local_pr_upload_button.isVisible()
-    calls = []
-    monkeypatch.setattr(window, '_launch', lambda command, *args, **kwargs: calls.append(command))
+
+    # The page delegates to the dedicated preview gate. Avoid asserting that
+    # it bypasses that gate to call the generic job launcher directly.
+    requests = []
+    monkeypatch.setattr(window, '_local_to_github_pr',
+                        lambda upload=False, **kw: requests.append((upload, kw)))
+    assert window.thread is None, 'An unrelated active operation blocks PR preview'
+    assert window._require_application(), 'Selected source app is not registered'
+    assert window.release_center_panel.source_folder.text().strip() == str(tmp_path)
     window.release_center_panel._source_action(False)
-    assert len(calls) == 1
-    assert '--upload' not in calls[0]
-    assert '--require-private' in calls[0]
-    assert calls[0][calls[0].index('--source')+1] == str(tmp_path)
-    assert calls[0][calls[0].index('--app')+1] == 'packpilot'
+    assert requests == [(False, {'source': str(tmp_path), 'source_mode': 'folder',
+                                'sync': window.release_center_panel.source_upload_method.currentData() == 'sync'})]

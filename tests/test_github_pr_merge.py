@@ -27,6 +27,12 @@ def test_merge_refuses_wrong_base():
     with pytest.raises(RuntimeError, match='main'):
         merge_approved_pr('mizansen', 5, SHA, reader=factory(baseRefName='dev'))
 
+
+def test_merge_refuses_repository_changed_after_approval():
+    with pytest.raises(RuntimeError, match='deposu değişti'):
+        merge_approved_pr('mizansen', 5, SHA, expected_repo='owner/another',
+                          reader=factory(), run=lambda *args, **kwargs: pytest.fail('merge sent'))
+
 def test_merge_sends_match_head_only_when_green():
     seen = []
     def run(cmd, **kwargs):

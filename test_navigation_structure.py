@@ -5,9 +5,9 @@ import ast
 from navigation_structure import NAVIGATION_GROUPS, LEGACY_GROUPS, group_for
 
 
-def test_exactly_six_unique_top_level_groups():
+def test_exactly_seven_unique_top_level_groups():
     keys = [item[0] for item in NAVIGATION_GROUPS]
-    assert keys == ['home', 'automatic', 'manual', 'release-center', 'history', 'settings']
+    assert keys == ['home', 'automatic', 'manual', 'test-center', 'release-center', 'history', 'settings']
     assert len(keys) == len(set(keys))
 
 
@@ -57,6 +57,18 @@ def test_ui_routes_reuse_existing_page_methods():
     required = ['_open_nested_navigation', '_open_expert_section', '_open_release_center',
                 '_open_recovery', '_open_windows_test_center', '_open_operation_queue',
                 '_open_generic_package', '_open_history_page', '_select_stage']
+    # Methods moved to explicitly declared mixins remain part of MainWindow's MRO.
+    main_class = next(cls for cls in tree.body if isinstance(cls, ast.ClassDef) and cls.name == 'MainWindow')
+    for base in main_class.bases:
+        if not isinstance(base, ast.Name) or not base.id.endswith('Mixin'):
+            continue
+        matches = [path for path in Path(__file__).parent.glob('*.py')
+                   if path.name != 'main.py' and ('class ' + base.id) in path.read_text(encoding='utf-8')]
+        assert len(matches) == 1, (base.id, matches)
+        mixin_tree = ast.parse(matches[0].read_text(encoding='utf-8'))
+        functions.update(node.name for cls in mixin_tree.body
+                         if isinstance(cls, ast.ClassDef) and cls.name == base.id
+                         for node in cls.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)))
     assert set(required).difference({'_open_nested_navigation'}).issubset(functions)
     mixin = Path(__file__).with_name('navigation_controller.py').read_text(encoding='utf-8')
     assert 'def _open_nested_navigation(self, route):' in mixin

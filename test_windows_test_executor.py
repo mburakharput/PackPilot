@@ -1,7 +1,7 @@
 import json
 from types import SimpleNamespace
 import pytest
-from build_receipt import receipt as make_receipt
+from build_receipt import sha256
 from windows_test_executor import execute, validate_plan
 
 
@@ -12,7 +12,15 @@ def fixture(tmp_path):
     blob[0x3c:0x40] = (64).to_bytes(4, 'little')
     blob[64:68] = b'PE\x00\x00'
     artifact.write_bytes(blob)
-    receipt = make_receipt(artifact, 'rundows', '1.0.0', kind='windows')
+    # Registered applications use schema=2; legacy schema=1 is PackPilot-only.
+    receipt = {
+        'schema': 2, 'artifact': artifact.name, 'version': '1.0.0',
+        'sha256': sha256(artifact), 'app': 'rundows', 'kind': 'windows',
+        'delivery': {
+            'app_id': 'rundows', 'name': 'RunDows', 'version': '1.0.0',
+            'format': 'setup', 'architecture': 'x64',
+        },
+    }
     executable = tmp_path/'test.exe'
     executable.write_bytes(b'demo')
     return artifact, receipt, [{'check': 'install', 'command': [str(executable)]}]

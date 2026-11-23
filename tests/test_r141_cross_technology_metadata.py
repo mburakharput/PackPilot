@@ -34,6 +34,13 @@ SAMPLES = [
      'Java', 'atlas', '5.6.7', 'pom.xml'),
     ({'CMakeLists.txt': 'project(atlas VERSION 1.2.3)'},
      'C/C++', 'atlas', '1.2.3', 'CMakeLists.txt'),
+    ({'requirements.txt': '', 'build-windows.ps1': 'param()',
+      'windows-build.json': '{"schema":1,"application":"Atlas","executable":"Atlas.exe"}',
+      'release-config.json': '{"version":"2026.10.28.2"}',
+      'packaging/Atlas.spec': "root = Path(SPECPATH).parent\na = Analysis([str(root / 'app' / 'start.py')])",
+      'app/start.py': '',
+      'packaging/setup.iss': '[Setup]\nAppName=Atlas\nAppPublisher=Studio\n'},
+     'Python', 'Atlas', '2026.10.28.2', ''),
 ]
 
 
@@ -51,8 +58,15 @@ def test_same_metadata_for_folder_archive_and_shared_reader(tmp_path, files, tec
     for profile in (pure, preview_fields(str(source)), preview_archive(zip_path), inspect_profile(str(source)), inspect_profile(str(zip_path))):
         assert profile.get('version', '') == version, (profile, version)
         assert profile.get('name', '') == name, (profile, name)
-        assert profile.get('recipe', '') == recipe, (profile, recipe)
+        expected_recipe = recipe
+        if ('windows-build.json' in files and
+                profile.get('_discovered_build_plan', '').startswith('PackPilot Setup · ')):
+            expected_recipe = 'build-windows.ps1'
+        assert profile.get('recipe', '') == expected_recipe, (profile, expected_recipe)
         assert profile.get('technology', profile.get('engine', '')) == technology, profile
+        if 'windows-build.json' in files:
+            assert profile['entry'] == 'app/start.py'
+            assert profile['publisher'] == 'Studio'
 
 
 def test_unknown_version_and_new_source_do_not_inherit_previous_release():

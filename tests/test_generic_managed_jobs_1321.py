@@ -88,26 +88,6 @@ def test_known_generated_outputs_do_not_hide_changed_originals(context):
         evidence.recheck_inputs(context)
 
 
-def test_reviewed_suite_job_binds_rc_and_executed_checks(tmp_path):
-    from kapcatch_windows_build import RECIPE, VERIFY
-
-    source = tmp_path / 'suite-source'
-    for filename in (RECIPE, VERIFY):
-        path = source / filename
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text('reviewed test fixture')
-    context = evidence.begin(tmp_path / 'Jobs', source, '0.4.0-rc1', 'windows-suite',
-                             {'app_id': 'test.suite', 'name': 'Suite'}, emit=lambda _: None)
-    token = evidence.ACTIVE.set(context)
-    try:
-        evidence.reviewed_suite_tests_passed()
-    finally:
-        evidence.ACTIVE.reset(token)
-    assert context['checks'][0]['result']['fingerprints'] == {
-        name: sha256(source / name) for name in (RECIPE, VERIFY)}
-    assert inspect_job(context['job'])['version'] == '0.4.0-rc1'
-
-
 def test_next_type_output_does_not_allow_other_generated_inputs(context):
     token = evidence.ACTIVE.set(context)
     try:

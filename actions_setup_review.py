@@ -2,6 +2,7 @@
 
 This is NOT an independently attested build, managed job, signature, or release approval.
 """
+from project_registry import registry_path
 import argparse
 import hashlib
 import json
@@ -25,7 +26,7 @@ def package_identity(app):
     if not repo:
         raise ValueError('Kayıtlı proje bulunamadı')
     from project_registry import load
-    projects = load(Path(__file__).parent / 'local-state' / 'projects.json')
+    projects = load(registry_path())
     custom = next((p for p in projects if p['id'] == app and p['enabled']), None)
     is_extension = (custom['kind'] == 'extension' if custom else
                     app in ('izrota', 'e-okul-yardimcisi'))

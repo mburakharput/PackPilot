@@ -44,3 +44,27 @@ def list_managed_jobs(jobs_directory, app):
             # Invalid evidence must not be offered as a reusable job.
             continue
     return results
+
+
+def list_contract_handoffs(queue, receipt_directory, *, verifiers):
+    """Read-only candidates from the shared contract queue.
+
+    Each result has been checked against the current on-disk outputs AND the
+    caller-supplied cryptographic family verifiers. Does not upload/publish.
+    """
+    from contract_queue_bridge import OPERATION, verified_publishing_handoff
+    candidates = []
+    for job in queue.list():
+        if job['operation'] != OPERATION or job['status'] != 'completed':
+            continue
+        try:
+            validated = verified_publishing_handoff(
+                queue, receipt_directory, job['id'], verifiers=verifiers)
+            candidates.append({'id': job['id'], 'app': job['app'],
+                               'version': validated['contract']['target_version'],
+                               'effective_contract': validated['contract']['effective'],
+                               'asset_roles': tuple(validated['assets']),
+                               'publishable': False})
+        except (ValueError, OSError, KeyError, TypeError):
+            continue
+    return candidates

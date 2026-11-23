@@ -3,13 +3,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = (ROOT / 'main.py').read_text(encoding='utf8')
+PROFILE = (ROOT / 'expert_profile_actions.py').read_text(encoding='utf8')
 STAGES = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf8')
 
 def test_inspection_keeps_unchanged_source_profile():
-    assert 'self._expert_source_detected_profile = dict(detected)' in MAIN
-    assert 'self._expert_source_detected_profile = {}' in MAIN
-    assert "values[identity_key] = saved_identity[identity_key].strip()" in MAIN
-    assert "for identity_key in ('name', 'publisher'):" in MAIN
+    assert 'self._expert_source_detected_profile = dict(detected)' in PROFILE
+    assert 'self._expert_source_detected_profile = {}' in PROFILE
+    from expert_profile_state import inspected_profile
+    facts, values = inspected_profile({'name':'Source','version':'1.0'},
+                                      ('app','computer','/src'), {},
+                                      {'name':'Saved', 'version':'2.0'})
+    assert facts['version'] == values['version'] == '1.0'
+    assert values['name'] == 'Saved'
 
 def test_source_summary_uses_immutable_inspection():
     assert "detected = getattr(self, '_expert_source_detected_profile', {}) if valid else {}" in MAIN

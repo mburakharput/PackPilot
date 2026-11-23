@@ -4,6 +4,7 @@ Never turns repository hints into verified build, signing or publication evidenc
 Technical repository identifiers remain unchanged; only the visible product name
 is normalized when a manifest provides no human-friendly product name.
 """
+from project_registry import registry_path
 import re
 
 
@@ -15,7 +16,7 @@ def registered_name(app_id):
     try:
         from project_registry import load
         from pathlib import Path
-        entries = load(Path(__file__).parent / 'local-state' / 'projects.json')
+        entries = load(registry_path())
     except (OSError, ValueError, TypeError):
         entries = ()
     for project in entries:

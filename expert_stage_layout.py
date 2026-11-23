@@ -10,7 +10,7 @@ STAGES = (
     (1, 'expert-source', 'Kaynak Yönetimi', 'Kaynağı alın ve dosyaları kontrol edin.'),
     (0, 'expert-config', 'Proje Yapılandırması', 'Uygulama kaydı ve derleme tarifini düzenleyin.'),
     (7, 'expert-customize', 'Paket Yapılandırması', 'Paket kimliği, görünüm, kurulum ve çıktı ayarlarını yönetin.'),
-    (2, 'expert-test', 'Test Merkezi', 'Proje testleri ile Windows kurulum kanıtları ayrı doğrulanır.'),
+    (2, 'expert-test', 'Proje Testleri', 'Kaynak kod testlerini çalıştırın ve sonuçlarını doğrulayın.'),
     (3, 'expert-build', 'Derleme Merkezi', 'Test edilmiş kaynaktan ortak motorla derleyin.'),
     (4, 'expert-package', 'Paketleme Merkezi', 'Çıktıyı, dosya bütünlüğünü ve bağlı kanıtları inceleyin.'),
     (5, 'expert-sign', 'İmza ve Güvenlik', 'Mevcut anahtarı koruyun; yalnız doğrulanmış paketi imzalayın.'),
@@ -42,7 +42,7 @@ STAGE_GUIDANCE = {
         'Paket tercihlerini ayarla',
         'Seçilen hedef sürümü, kurulum tercihlerini ve çıktı klasörünü düzenleyin.',
         'Desteklenmeyen tercihler derlemeden önce açıklanır; kaynak aslına dokunulmaz.',
-        'Kaydedip Test Merkezi aşamasına geçin.',
+        'Kaydedip Proje Testleri aşamasına geçin.',
     ),
     'expert-test': (
         'Testleri çalıştır ve kanıtı incele',
@@ -455,6 +455,14 @@ def create_stage(host, navigation, title, controls, *, extra=None, note=None):
     field_layout.setSpacing(12)
     if route in ('expert-config', 'expert-customize', 'expert-package'):
         content.addWidget(field_area)
+    # r217: approved inline expandable full-width bar; the 12 groups are
+    # shown directly below it, not in a second window.
+    analysis_panel = None
+    analysis_toggle = None
+    if route == 'expert-source':
+        from source_intelligence_detail import SourceAnalysisPanel
+        analysis_panel = SourceAnalysisPanel(page)
+        analysis_toggle = analysis_panel.toggle
     guidance = None
     primary_widget = QWidget(field_area) if route == 'expert-customize' else QWidget()
     primary_widget.setObjectName('expertPrimaryActions')
@@ -471,8 +479,9 @@ def create_stage(host, navigation, title, controls, *, extra=None, note=None):
         primary_heading = QLabel('TEMEL İŞLEM')
         primary_heading.setObjectName('sectionEyebrow')
         content.addWidget(details_widget)
-        content.addWidget(primary_heading)
-        content.addWidget(primary_widget)
+        if route != 'expert-source':
+            content.addWidget(primary_heading)
+            content.addWidget(primary_widget)
     if route == 'expert-source':
         hint_label = QLabel('Yerel kaynak dosyası, arşiv veya klasörü kaynak alanına sürükleyebilirsiniz.\nKaynak güvenlik kontrolünden geçmeden derleme başlamaz.')
         hint_label.setObjectName('expertSourceDropHint')
@@ -517,6 +526,11 @@ def create_stage(host, navigation, title, controls, *, extra=None, note=None):
     page._scroll = scroll
     page._compact_labels = ()
     outer.addWidget(scroll, 1)
+    if route == 'expert-source':
+        # Keep the analysis and primary controls visible even at 800×600.
+        outer.addWidget(analysis_panel.frame)
+        outer.addWidget(primary_heading)
+        outer.addWidget(primary_widget)
     # All seven stages retain the same scroll/content hierarchy. Stage 2's
     # primary operation follows its form; stages 3–7 now do exactly the same.
     # Do not pull the action below the scroll area, which caused the r48 mismatch.
@@ -573,7 +587,8 @@ def create_stage(host, navigation, title, controls, *, extra=None, note=None):
         technical_lines=getattr(page, '_source_fact_labels', None),
         progress_steps=getattr(page, '_progress_steps', []),
         next_stage_button=getattr(page, '_next_stage_button', None),
-        context_rows=context_rows)
+        context_rows=context_rows, analysis_toggle=analysis_toggle,
+        analysis_panel=analysis_panel)
 
 
 def finish_stages(host):
@@ -625,8 +640,17 @@ def finish_stages(host):
         if index == 5:
             # The actual managed-job signing operation is primary. Key setup
             # is a prerequisite/maintenance action, never the blue main CTA.
-            buttons[0].setText('Paketi İmzala')
-            buttons[0].setToolTip('Kaynak, test, derleme ve anahtar kanıtlarını doğrulayarak yönetilen paketi imzala.')
+            buttons[0].setText('Son derlemeyi imzala')
+            buttons[0].setToolTip('Bu oturumdaki son doğrulanmış derlemeyi imzala; paket bulunmazsa kurtarma seçeneği sun.')
+            previous_sign = QPushButton('Önceki derlemeyi seç')
+            previous_sign.setObjectName('expertSignPreviousBuildButton')
+            previous_sign.setToolTip('Mevcut EXE/ZIP dosyasını ve kalıcı derleme makbuzunu doğrulayarak imzala.')
+            previous_sign.clicked.connect(lambda checked=False: host._sign_package('previous'))
+            external_sign = QPushButton('Dış paketi imzala')
+            external_sign.setObjectName('expertSignExternalPackageButton')
+            external_sign.setToolTip('Kayıtlı olmayan bir EXE/ZIP dosyasını yalnızca yerel Ed25519 ile imzala.')
+            external_sign.clicked.connect(lambda checked=False: host._sign_package('external'))
+            section['signing_method_buttons'] = (previous_sign, external_sign)
             for grid, members in host._responsive_grids:
                 if host.sign_register_button in members:
                     grid.removeWidget(host.sign_register_button)
@@ -649,10 +673,12 @@ def finish_stages(host):
             package_format.addItem('Windows kurulum dosyası (Setup.exe)', 'setup')
             package_format.addItem('Taşınabilir paket (Portable)', 'portable')
             package_format.setFixedSize(520, 44)
-            from output_paths import desktop_path
+            # configured_output_root is strict for builds; startup_output_root
+            # is the safe read-only UI fallback when a build folder was deleted.
+            from output_paths import desktop_path, startup_output_root
             from pathlib import Path
             desktop = desktop_path()
-            target = (desktop if desktop.is_dir() else Path.home()) / 'Package-Pilotage-Ciktilar'
+            target = startup_output_root() or ((desktop if desktop.is_dir() else Path.home()) / 'Package-Pilotage-Ciktilar')
             folder = QLineEdit(str(target))
             folder.setObjectName('expertPackageOutputFolder')
             folder.setFixedSize(424, 44)
@@ -665,6 +691,10 @@ def finish_stages(host):
             browse.setMinimumWidth(88)
             browse.setMaximumWidth(88)
             browse.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+            if startup_output_root() is not None:
+                folder.setReadOnly(True)
+                browse.setEnabled(False)
+                browse.setToolTip('Ortak hedefi Ayarlar → Geliştirici Profili bölümünden değiştirin')
             browse.clicked.connect(lambda checked=False, field=folder:
                 field.setText(QFileDialog.getExistingDirectory(host, 'Paket klasörünü seç', field.text()) or field.text()))
             output_row = QHBoxLayout()
@@ -752,6 +782,17 @@ def finish_stages(host):
         if len(buttons) > 1:
             section['primary'].addLayout(button_grid(host, host.stage_panels[index][1], buttons[1:]))
         if index == 5:
+            # Keep all three signing methods visible beside the main action,
+            # without a blocking QInputDialog method selection.
+            sign_method_row = QHBoxLayout()
+            sign_method_row.setSpacing(8)
+            for method_button in section['signing_method_buttons']:
+                method_button.setObjectName(method_button.objectName())
+                method_button.setFixedSize(320, 44)
+                method_button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+                sign_method_row.addWidget(method_button)
+            sign_method_row.addStretch(1)
+            section['primary'].addLayout(sign_method_row)
             section['primary'].addWidget(section['signing_requirement'])
     # Old stage-specific explanatory/details panels were previously inserted
     # above the primary action and underneath the new context summary, causing
@@ -767,7 +808,7 @@ def finish_stages(host):
     for destination, buttons in (
         (3, [host.candidate_pipeline_button]),
         (5, [host.managed_sign_button, host.bridge_sign_button]),
-        (6, [host.local_delivery_button, host.local_delivery_retry]),
+        (6, [host.local_delivery_button, host.local_delivery_retry, host.local_binary_patch_exe_button]),
         (1, [host.local_cleanup_button]),
     ):
         for button in buttons:
@@ -1067,7 +1108,8 @@ def refresh_context(host):
     key_ready = bool(host.signing_fingerprint.text().strip())
     discovered = getattr(host, '_expert_detected_profile', {})
     detected_version = discovered.get('version', '')
-    identity = discovered.get('name') or app
+    from project_display_names import readable_name
+    identity = readable_name(discovered.get('name')) or app
     pending = getattr(host, '_expert_source_pending', False)
     error = getattr(host, '_expert_source_error', False)
     last_test = getattr(host, '_expert_last_test', None)
@@ -1077,21 +1119,43 @@ def refresh_context(host):
         if button.property('expertAction') == 'build':
             button.setText('Paketi Derle ve Doğrula' if app else 'Derle ve paketle')
     selected_app = bool(host.selected_application_id())
-    signing_available = selected_app and key_ready and host.thread is None
+    # The primary button can offer first-time key onboarding, but must have
+    # a verified build receipt for the exact active source/version.
+    signing_available = bool(selected_app and host.thread is None
+                             and getattr(host, '_expert_build_verified_context', None) == context
+                             and getattr(host, '_expert_build_verified_version', None) == host.version.text().strip()
+                             and isinstance(getattr(host, '_expert_build_verified_result', None), dict))
     for button in host.stage_panels[5][1].findChildren(QPushButton):
-        if button.property('expertAction') == 'sign' or button in (
-                host.sign_button, host.candidate_sign_button, host.managed_sign_button):
+        if button.property('expertAction') == 'sign':
+            # Keep the primary action clickable when no build is available so
+            # _sign_package can explain exactly which validated receipt is
+            # missing. Actual signing remains gated by verified_current_build.
+            button.setEnabled(host.thread is None)
+            button.setToolTip('Doğrulanmış derlemeyi kontrol et ve imzala' if signing_available
+                              else 'Eksik derleme/kanıt nedenini görmek için tıklayın; doğrulanmamış dosya imzalanmaz')
+        elif button in (host.sign_button, host.candidate_sign_button, host.managed_sign_button):
             button.setEnabled(signing_available)
+    for method_button in host._expert_stage_sections.get(5, {}).get('signing_method_buttons', ()):
+        method_button.setEnabled(host.thread is None)
     signing_note = host._expert_stage_sections.get(5, {}).get('signing_requirement')
     if signing_note is not None:
         if not selected_app:
-            signing_note.setText('İmzalama için güvenilir katalog kaydı ve doğrulanmış yönetilen paket gerekir.')
-        elif not key_ready:
-            signing_note.setText('İmza anahtarı kayıtlı değil. Gelişmiş araçlar > İmza anahtarı yönetimi bölümünden tanıtın.')
+            signing_note.setText('Önceki derlemeyi seç veya Dış paketi imzala ile EXE/ZIP dosyası kullanabilirsiniz. Dış paket için yalnızca yerel imza üretilir.')
         elif host.thread is not None:
             signing_note.setText('Devam eden işlem tamamlanınca imzalama kullanılabilir.')
+        elif not signing_available:
+            signing_note.setText('Son derleme bulunamadıysa Önceki derlemeyi seç veya Dış paketi imzala seçeneklerini kullanın.')
+        elif not key_ready:
+            signing_note.setText('İmza anahtarı kayıtlı değil. Seçtiğiniz yöntemde güvenli anahtar oluşturma onayı istenebilir.')
         else:
-            signing_note.setText('İmzalama başlamadan yönetilen işin kaynak, test ve derleme kanıtları ayrıca doğrulanır.')
+            signing_note.setText('İmzalanacak son doğrulanmış paket ve SHA-256 makbuzu yeniden kontrol edilir.')
+    # The current source context is checked by current_source_intelligence().
+    # Never display a snapshot from a previous repository or local folder.
+    analysis_panel = host._expert_stage_sections.get(1, {}).get('analysis_panel')
+    if analysis_panel is not None:
+        analysis_panel.update(host.current_source_intelligence(),
+                              pending=bool(pending), error=bool(error),
+                              selected=bool(source))
     from expert_stage_gate import evidence as expert_evidence
     stage_evidence = expert_evidence(host)
     if hasattr(host, 'go'):
@@ -1119,7 +1183,11 @@ def refresh_context(host):
         if pending:
             summary = 'Kaynak inceleniyor…  |  Katalog: ' + category
         elif error:
-            summary = 'Kaynak bilgileri okunamadı. Erişimi kontrol edin.'
+            cached = bool(getattr(host, '_expert_source_detected_profile', {}).get('technology')
+                          or getattr(host, '_expert_source_detected_profile', {}).get('version'))
+            reason = getattr(host, '_expert_source_error_detail', '')
+            summary = (('GitHub kaynağı doğrulanamadı · Kayıtlı bilgiler gösteriliyor. ' if cached else '')
+                       + (reason or 'Kaynak incelemesi başarısız. Günlük ayrıntısını inceleyin.'))
         section['status'].setText(summary if source or app
                                   else 'Kaynak Yönetimi aşamasında kaynak seçin.')
         section['status'].setToolTip(source or 'Kaynak seçilmedi')
@@ -1156,27 +1224,12 @@ def refresh_context(host):
                 fact_label.setText(readable)
         # Only actual evidence is allowed to mark a previous stage complete.
         # Merely visiting a page is not proof of testing, signing, or publishing.
-        for step_no, (dot, caption, step_widget) in enumerate(section.get('progress_steps', ()) , 1):
-            evidence = (step_no == 1 and bool(source) and not pending and not error
-                        and getattr(host, '_expert_source_checked_context', None) == context)
-            if step_no == 2:
-                evidence = (bool(source) and not pending and not error and
-                            getattr(host, '_expert_configuration_checked_context', None) == context)
-            if step_no == 3:
-                # Stage 3 is Package Customization, not the Test Center.
-                # Never infer completion from merely visiting the stage or from
-                # a saved but unsupported customization profile.
-                verified = getattr(host, '_expert_package_customization_verified', None)
-                current_values = (host.package_customization_read()
-                                  if callable(getattr(host, 'package_customization_read', None)) else None)
-                evidence = bool(source and not pending and not error and verified
-                                and verified[0] == context
-                                and verified[1] == current_values)
-            if step_no == 4 and tested is not None:
-                # The fourth circle represents the Test Center. Only its real
-                # successful result may mark this stage complete.
-                evidence = bool(tested is True or (type(tested) is int and tested == 0)
-                                or getattr(tested, 'passed', False))
+        from expert_stage_status import progress_status
+        verified_progress = progress_status(stage_evidence)
+        for step_no, (dot, caption, step_widget) in enumerate(section.get('progress_steps', ()), 1):
+            # All eight dots (not just the first four) are bound to the same
+            # source/version/commit-aware verified evidence as Next buttons.
+            evidence = verified_progress[step_no - 1]
             dot.setProperty('completedStageDot', bool(evidence))
             dot.setText('' if evidence else str(step_no))
             dot.update()
@@ -1630,6 +1683,10 @@ def reflow_advanced_group_grids(host):
                 trigger = frame.findChild(QPushButton, 'expertSourceToolDisclosure')
             expanded = expanded or bool(trigger and trigger.isChecked())
         columns = 1 if single_column or expanded or available < 740 else 2
+        signature = (columns, single_column and available >= 900, tuple(frames))
+        if getattr(grid, '_packpilot_group_geometry', None) == signature:
+            continue
+        grid._packpilot_group_geometry = signature
         for frame in frames:
             grid.removeWidget(frame)
         for index, frame in enumerate(frames):

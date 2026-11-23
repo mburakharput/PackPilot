@@ -1,8 +1,15 @@
+import pytest
 import unittest
 from runner_candidate_review import review_candidate
 from github_sync import REPOSITORIES
 
-APP = next(iter(REPOSITORIES))
+APP = 'gh-test-owner-test-app'
+
+
+@pytest.fixture(autouse=True)
+def example_repository(monkeypatch):
+    # Test-only GitHub project; never writes to the user registry/catalog.
+    monkeypatch.setitem(REPOSITORIES, APP, 'test-owner/test-app')
 SHA = 'a' * 40
 
 def package(app, commit=None):

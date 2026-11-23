@@ -6,15 +6,16 @@ ROOT = Path(__file__).resolve().parents[1]
 def source(name):
     return (ROOT / name).read_text(encoding='utf-8')
 
-def test_completed_operation_schedules_30_second_journal_expiry():
-    code = source('main.py')
-    assert 'self._journal_auto_hide_ms = 30_000' in code
-    assert 'self._schedule_journal_auto_hide()' in code
-    assert 'QTimer.singleShot(self._journal_auto_hide_ms, self,' in code
+def test_release_journal_survives_other_operations_30_second_expiry():
+    assert 'self._journal_auto_hide_ms = 30_000' in source('operation_journal_setup.py')
+    assert 'QTimer.singleShot(self._journal_auto_hide_ms, self,' in source('main.py')
+    finish = source('worker_event_handlers.py').split('    def _finished(', 1)[1]
+    assert "('universal_release_review', 'github_source_pr')" in finish
+    assert 'if not preserve_titles:\n            self._schedule_journal_auto_hide()' in finish
 
 def test_new_operation_invalidates_old_expiry_and_never_clears_active_work():
     code = source('main.py')
-    assert 'self._journal_cleanup_generation += 1  # Invalidate a previous run' in code
+    assert 'self._journal_cleanup_generation += 1  # Invalidate a previous run' in source('worker_operation_start.py')
     assert 'if generation != self._journal_cleanup_generation:' in code
     assert 'if self.thread is not None' in code
 

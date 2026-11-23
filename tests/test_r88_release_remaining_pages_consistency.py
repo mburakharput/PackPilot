@@ -27,10 +27,11 @@ def test_source_pr_has_inline_folder_picker_and_no_unreviewed_upload():
     assert 'self.source_action_grid = controls' in s
     assert 'self._reflow_source_actions()' in s
     assert "self.source_action_buttons = (download, inspect, upload)" in s
-    assert "self.source_folder_choose_button.clicked.connect(self._choose_source_folder)" in s
+    assert "self.source_folder_choose_button.clicked.connect(self._choose_source_upload_path)" in s
     assert "upload.clicked.connect(lambda: self._source_action(True))" in s
     assert 'self.host._local_to_github_pr(upload, source=source,' in s
-    assert "'Özel depoda taslak PR aç'" in s
+    assert 'taslak PR olarak gönderilebilir' in s
+    assert 'Ön inceleme ve açık kullanıcı onayı zorunludur' in s
 
 
 def test_versions_keep_three_real_modes_and_read_only_theming():
@@ -38,8 +39,11 @@ def test_versions_keep_three_real_modes_and_read_only_theming():
     assert "self._style_release_versions_table(self.versions_table)" in s
     assert "self._style_release_versions_table(table)" in s
     assert 'table.setSelectionBehavior(QAbstractItemView.SelectRows)' in s
-    assert "mode == 1 and r['draft']" in s
-    assert "mode == 2 and not r['draft']" in s
+    # The current version filter is a pure helper shared by all three views.
+    policy = read('release_center_version_views.py')
+    assert 'filtered_versions(self._version_records, mode)' in s
+    assert 'def filtered_versions(' in policy
+    assert "record['draft']" in policy
     assert 'worker = VersionListWorker(app, self)' in s
 
 
@@ -48,17 +52,17 @@ def test_projects_crud_and_navigation_are_intact():
     for callback in ('self.edit', 'self.remove', 'self.open_repository_settings',
                      'self.add_from_github', 'self.add_local'):
         assert callback in s
-    assert 'self.project_action_buttons = [edit_button, self.repository_button, self.remove_project_button]' in s
+    assert 'self.project_action_buttons = [edit_button, self.repository_button, refresh_button, self.remove_project_button]' in s
     # Custom row widgets own their background and selection border.
     # Alternating native item backgrounds would reintroduce white edge artifacts.
     assert "self.projects.setAlternatingRowColors(False)" in s
     assert "self.projects.setItemDelegate(_ApplicationListDelegate(self.projects))" in s
     assert "self.projects.currentItemChanged.connect(self._project_selection_changed)" in s
-    assert "row_widget.setProperty('selected', item is current)" in s
+    assert "row_widget.setProperty('selected', item is current and selected)" in s
     theme = read('theme_stylesheet.py')
     assert "QListWidget#registeredApplicationsList::item:selected {{ background: transparent; border: none; outline: none; }}" in theme
     assert 'QWidget#registeredApplicationRow[selected="true"]' in theme
-    assert "self.selected_project_hint.setObjectName('releaseSelectionSummary')" in s
+    assert "self.selected_project_hint.setObjectName('registeredSourceRefreshStatus')" in s
 
 
 def test_release_security_and_theme_preserved():

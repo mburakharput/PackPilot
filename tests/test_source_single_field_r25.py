@@ -1,7 +1,12 @@
 """Ensure stage-one local source is a single, 520x44 drop/click field."""
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
-MAIN = (ROOT/'main.py').read_text(encoding='utf-8')
+MAIN = ("\n".join((
+    (ROOT/'main.py').read_text(encoding='utf-8'),
+    (ROOT/'main_page_builders.py').read_text(encoding='utf-8'),
+    (ROOT/'main_workflow_actions.py').read_text(encoding='utf-8'),
+    (ROOT/'source_drop_widgets.py').read_text(encoding='utf-8'),
+)))
 STAGE = (ROOT/'expert_stage_layout.py').read_text(encoding='utf-8')
 
 

@@ -1,18 +1,20 @@
 from pathlib import Path
 
-SOURCE = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = (ROOT / 'main.py').read_text(encoding='utf-8')
+PAGE_SOURCE = (ROOT / 'main_page_builders.py').read_text(encoding='utf-8')
 
 def test_signing_directory_is_in_developer_profile_not_appearance():
-    section = SOURCE.split('def _build_settings_page(self, setup_row):', 1)[1].split('def _open_settings(self):', 1)[0]
+    section = PAGE_SOURCE.split('def _build_settings_page(self, setup_row):', 1)[1]
     appearance = section.split("tabs.addTab(appearance_scroll, 'Görünüm')", 1)[0]
     publisher = section.split("tabs.addTab(appearance_scroll, 'Görünüm')", 1)[1].split("tabs.addTab(publisher_page, 'Geliştirici Profili')", 1)[0]
     assert 'signing_folder_title' not in appearance
-    assert 'Ed25519 imza anahtarları · Ortak klasör' in publisher
+    assert 'Ed25519 İmza Anahtarları' in publisher
     assert 'self.settings_key_directory' in publisher
     assert 'choose_keys_folder.clicked.connect(self._choose_signing_directory)' in publisher
 
 def test_publisher_page_scrolls_independently_and_preserves_save():
-    section = SOURCE.split('def _build_settings_page(self, setup_row):', 1)[1].split('def _open_settings(self):', 1)[0]
+    section = PAGE_SOURCE.split('def _build_settings_page(self, setup_row):', 1)[1]
     assert 'publisher_page = QScrollArea()' in section
     assert 'publisher_page.setWidget(publisher_body)' in section
     assert "save = QPushButton('Ayarları kaydet')" in section

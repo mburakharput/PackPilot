@@ -4,6 +4,7 @@ Only separately signed Windows evidence can be marked independently verified.
 A local unsigned observation cannot be promoted to a passed installation test.
 """
 from pathlib import Path
+from build_receipt import verify_receipt
 from windows_install_test_gate import CHECKS, review as verify_signed
 from windows_install_test_session import prepare as prepare_session
 
@@ -34,7 +35,8 @@ def verify(artifact, receipt, evidence, signature, trusted_test_key, trusted_pub
                            trusted_publisher_key=trusted_publisher_key)
     if result.get('verified') is not True:
         raise ValueError('Bağımsız Windows test doğrulaması başarısız')
-    return {'app': receipt['app'], 'version': receipt['version'],
+    normalized = verify_receipt(artifact, receipt)
+    return {'app': normalized['app'], 'version': normalized['version'],
             'artifact_sha256': result['artifact_sha256'], 'session_id': result['session_id'],
             'checks': {key: 'passed' for key in CHECKS},
             'independently_verified': True, 'release_authorized': False,

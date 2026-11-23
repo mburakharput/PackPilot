@@ -36,8 +36,9 @@ def test_progress_and_noisy_lines_hidden_but_raw_preserved():
 
 
 def test_filter_wiring_and_result_summary():
-    source = (Path(__file__).parents[1] / 'main.py').read_text('utf-8')
+    source = ((Path(__file__).parents[1] / 'main.py').read_text('utf-8') + '\n' + (Path(__file__).parents[1] / 'operation_journal_setup.py').read_text('utf-8') + '\n' + (Path(__file__).parents[1] / 'worker_result_details.py').read_text('utf-8'))
     assert 'journalLogFilter' in source
     assert "self.log_filter.addItem('Tüm teknik kayıtlar', 'all')" in source
     assert 'diagnostic_summary' in source
-    assert "complete_log = getattr(self, 'operation_log_lines', ())" in source
+    assert "complete_log = select_journal_lines(" in source
+    assert "from journal_log_source import select_journal_lines" in source

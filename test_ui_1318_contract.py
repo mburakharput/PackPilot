@@ -12,7 +12,10 @@ def test_exactly_seven_expert_tabs_without_retired_routes():
         'expert-evidence', 'expert-runner', 'expert-steps', 'expert-work'))
 
 def test_common_header_and_stage_actions_reuse_existing_routes():
-    source = (ROOT / 'main.py').read_text(encoding='utf-8')
+    source = "\n".join(
+        (ROOT / filename).read_text(encoding="utf-8-sig")
+        for filename in ('main.py', 'main_navigation_workspace.py')
+    )
     ast.parse(source)
     assert "self.section_back_button = QPushButton('Geri')" in source
     assert "self.section_home_button = QPushButton('Ana Sayfa')" in source

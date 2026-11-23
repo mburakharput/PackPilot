@@ -31,7 +31,7 @@ def window(tmp_path, monkeypatch):
 
 
 def test_six_main_menus_eight_expert_steps_and_release_filters(window):
-    assert len(window.primary_nav_buttons) == 6
+    assert len(window.primary_nav_buttons) == 7
     from navigation_structure import NAVIGATION_GROUPS
     expert = next(children for group, _, children in NAVIGATION_GROUPS if group == 'manual')
     assert len(expert) == 8
@@ -71,7 +71,9 @@ def test_release_page_and_navigation_render(window, width, height, tmp_path):
     QApplication.processEvents()
     assert window.stage_stack.currentWidget() is window.release_center_panel
     assert window.release_center_panel.tabs.currentIndex() == 4
-    assert window.release_center_panel.versions_table.isVisible()
+    drafts_table = window.release_center_panel._version_views[1]['table']
+    assert drafts_table.isVisible()
+    assert not window.release_center_panel.versions_table.isVisible()
     target = tmp_path / f'gui-1.3.19-{width}.png'
     assert window.grab().save(str(target))
 

@@ -2,7 +2,7 @@
 import json
 from zipfile import ZipFile
 from expert_project_profile import inspect_profile, merge_edits
-from github_repository_preview import _identity_from_files
+from legacy_card_expectations import legacy_card
 
 
 def manifest():
@@ -17,7 +17,7 @@ def test_local_and_github_declarative_hints_match(tmp_path):
     (tmp_path / 'desktop/main.js').write_text('throw Error("do not run")', encoding='utf-8')
     (tmp_path / 'package.json').write_text(json.dumps(manifest()), encoding='utf-8')
     local = inspect_profile(str(tmp_path))
-    remote = _identity_from_files('owner/desk-app', {'package.json', 'desktop/main.js'},
+    remote = legacy_card('owner/desk-app', {'package.json', 'desktop/main.js'},
                                   lambda name: manifest())
     assert local['entry'] == remote['entry'] == 'desktop/main.js'
     assert local['recipe'] == remote['recipe'] == 'npm run dist'
@@ -37,7 +37,7 @@ def test_local_archive_also_exposes_entry_and_recipe(tmp_path):
 
 
 def test_unconfirmed_script_and_untrusted_entry_are_not_invented():
-    remote = _identity_from_files('owner/demo', {'package.json'},
+    remote = legacy_card('owner/demo', {'package.json'},
                                   lambda name: {'main': '../outside.js', 'scripts': {}})
     assert remote['entry'] == ''
     assert remote['recipe'] == ''
@@ -51,7 +51,7 @@ def test_remote_builder_manifest_exposes_app_id_and_icon_without_execution():
         'electron-builder.json': {'productName': 'Demo Desktop',
                                   'appId': 'tr.demo.desktop', 'icon': 'assets/app.ico'},
     }
-    data = _identity_from_files('owner/demo', files, manifests.__getitem__)
+    data = legacy_card('owner/demo', files, manifests.__getitem__)
     assert data['name'] == 'Demo Desktop'
     assert data['app_id'] == 'tr.demo.desktop'
     assert data['icon'] == 'assets/app.ico'

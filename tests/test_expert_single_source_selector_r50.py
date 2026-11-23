@@ -4,7 +4,10 @@ import ast
 
 ROOT = Path(__file__).resolve().parents[1]
 STAGE = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
-MAIN = (ROOT / 'main.py').read_text(encoding='utf-8')
+MAIN = "\n".join(
+    (ROOT / filename).read_text(encoding="utf-8-sig")
+    for filename in ('main.py', 'main_page_builders.py')
+)
 
 def test_only_source_stage_has_application_combo():
     ast.parse(STAGE)
@@ -19,7 +22,7 @@ def test_downstream_stages_do_not_duplicate_application_row():
         row = STAGE.split('context_labels = {', 1)[1].split('}[route]', 1)[0]
         assert key in row
         assert "'Uygulama'," not in row.split(key, 1)[1].split('\n', 1)[0]
-    assert "'expert-config': ('Uygulama', 'Kaynak', 'Sürüm')" in STAGE  # Existing unused mapping; editor stays.
+    assert "'expert-config':" not in row  # Configuration owns its own editable form.
 
 def test_unselected_source_is_not_duplicated_as_select_control():
     assert "app = host.app_choice.currentText() if host.selected_application_id() else ''" in STAGE

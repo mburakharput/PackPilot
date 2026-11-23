@@ -32,7 +32,7 @@ def plan(source: Path, app: str, expected_version=None):
     if not suites:
         raise ValueError('Otomatik test klasörü bulunamadı. Test olmadan paketleme engellendi.')
     # The existing build script remains the sole canonical build entrypoint.
-    return version, [([sys.executable, '-m', 'pytest', '-q', *suites], 'Testler'),
+    return version, [([sys.executable, '-m', 'pytest', '-q', '--maxfail=1', *suites], 'Testler'),
                      ([sys.executable, str(build)], 'Mevcut Windows paketleyicisi')]
 
 

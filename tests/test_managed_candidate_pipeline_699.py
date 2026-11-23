@@ -46,7 +46,30 @@ def test_failed_tests_stop_build_and_publish(tmp_path):
 
 
 def test_gui_has_explicit_nonpublishing_button():
-    src = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+    src = "\n".join(
+        (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
+        for filename in ('main.py', 'expert_stage_controls.py', 'release_workflow_actions.py')
+    )
     assert 'self.candidate_pipeline_button.clicked.connect(self._prepare_managed_candidate)' in src
-    assert "str(ROOT / 'managed_candidate_pipeline.py')" in src
+    assert '_start_automatic_stages(release=False, target_version=version, setup=True)' in src
     assert 'QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No' in src
+
+
+@pytest.mark.parametrize('mode, source', [('github', 'owner/project'), ('computer', 'project.zip')])
+def test_candidate_confirmation_uses_same_pipeline_for_both_sources(monkeypatch, mode, source):
+    from types import SimpleNamespace
+    from release_workflow_actions import QMessageBox, ReleaseWorkflowActionsMixin
+
+    calls = []
+    host = SimpleNamespace(
+        _expert_profile_context=lambda: ('fixture', mode, source),
+        version=SimpleNamespace(text=lambda: '1.2.3'),
+        _start_automatic_stages=lambda **options: calls.append(options),
+    )
+    monkeypatch.setattr(QMessageBox, 'question', lambda *args: QMessageBox.No)
+    ReleaseWorkflowActionsMixin._prepare_managed_candidate(host)
+    assert not calls
+
+    monkeypatch.setattr(QMessageBox, 'question', lambda *args: QMessageBox.Yes)
+    ReleaseWorkflowActionsMixin._prepare_managed_candidate(host)
+    assert calls == [{'release': False, 'target_version': '1.2.3', 'setup': True}]

@@ -1,7 +1,10 @@
 """Responsive Qt layout contract tests, runnable without a Windows display."""
 from pathlib import Path
 
-SOURCE = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+SOURCE = "\n".join(
+    (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
+    for filename in ('main.py', 'main_navigation_workspace.py', 'operation_journal_setup.py')
+)
 
 
 def test_stage_action_grid_reflows_to_one_column():

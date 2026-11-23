@@ -16,12 +16,12 @@ class HomeDashboard(QScrollArea):
         content = QWidget()
         self.setWidget(content)
         layout = QVBoxLayout(content)
-        layout.setContentsMargins(14, 12, 14, 12)
-        layout.setSpacing(12)
+        layout.setContentsMargins(8, 5, 8, 8)
+        layout.setSpacing(6)
         # Modern Ana Sayfa: all data comes from registered projects and actual jobs.
         hero = self._panel('dashboardHero')
         hero_row = QHBoxLayout(hero)
-        hero_row.setContentsMargins(16, 11, 16, 11)
+        hero_row.setContentsMargins(12, 6, 12, 6)
         hero_copy = QVBoxLayout()
         # The application brand is already visible in the permanent top bar.
         # Avoid a second oversized brand banner in the dashboard content.
@@ -65,11 +65,11 @@ class HomeDashboard(QScrollArea):
         self.source.textChanged.connect(lambda: self._inspect_timer.start())
 
         mode_grid = QGridLayout()
-        mode_grid.setSpacing(12)
+        mode_grid.setSpacing(7)
         mode_entries = (
             ('Otomatik Mod', 'Hızlı ve sihirbaz destekli paketleme.', 'automatic', '#247BD5', 'automatic'),
             ('Uzman Modu', 'Yedi aşamayı ayrıntılı yönetin.', 'manual', '#755CE3', 'manual'),
-            ('Projeler', 'Kayıtlı uygulamaları inceleyin.', 'release-center', '#15997D', 'release-center'),
+            ('Uygulamalarım', 'GitHub depolarını ve kayıtları yönetin.', 'projects', '#15997D', 'release-center'),
         )
         self.mode_cards = []
         self.mode_grid = mode_grid
@@ -80,7 +80,7 @@ class HomeDashboard(QScrollArea):
             card.setObjectName('dashboardModeCard')
             card.setProperty('navigationOnly', True)
             card.setAccessibleName(name)
-            card.setMinimumHeight(92)
+            card.setMinimumHeight(70)
             card.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
             card.setCursor(Qt.PointingHandCursor)
             card.setStyleSheet(self._card_css(accent))
@@ -93,7 +93,7 @@ class HomeDashboard(QScrollArea):
         layout.addLayout(mode_grid)
 
         self.metrics_grid = QGridLayout()
-        self.metrics_grid.setSpacing(10)
+        self.metrics_grid.setSpacing(6)
         self.metric_values = {}
         self.metric_panels = []
         for column, (key, label, accent) in enumerate((
@@ -104,9 +104,9 @@ class HomeDashboard(QScrollArea):
         )):
             panel = self._panel('dashboardMetric')
             column_layout = QVBoxLayout(panel)
-            column_layout.setContentsMargins(15, 11, 15, 11)
+            column_layout.setContentsMargins(10, 6, 10, 6)
             value = QLabel('—')
-            value.setStyleSheet(f'font-size: 25px; font-weight: 700; color: {accent}; background: transparent;')
+            value.setStyleSheet(f'font-size: 21px; font-weight: 700; color: {accent}; background: transparent;')
             label_widget = QLabel(label)
             label_widget.setObjectName('dashboardMetricLabel')
             column_layout.addWidget(value)
@@ -120,12 +120,12 @@ class HomeDashboard(QScrollArea):
         tools_title.setObjectName('dashboardSectionTitle')
         layout.addWidget(tools_title)
         quick_grid = QGridLayout()
-        quick_grid.setSpacing(9)
+        quick_grid.setSpacing(6)
         # Distinct destinations only: Automatic Mode is already on the cards
         # above, so do not show the same action twice under different names.
         tool_actions = (
             ('Uygulamalarım', 'release-center', lambda: host._open_recovery()),
-            ('Test Merkezi', 'manual', lambda: host._navigation_activate_route('expert-test')),
+            ('Test Merkezi', 'test-center', lambda: host._navigation_activate_route('tests-home')),
             ('İşlem Geçmişi', 'history', host._open_history_page),
             ('Yayın Merkezi', 'release-center', host._open_release_center),
         )
@@ -136,7 +136,7 @@ class HomeDashboard(QScrollArea):
             button.setIconSize(QSize(19, 19))
             button.setProperty('navigationOnly', True)
             button.setObjectName('dashboardQuickAction')
-            button.setMinimumHeight(44)
+            button.setMinimumHeight(36)
             button.clicked.connect(handler)
             quick_grid.addWidget(button, 0, index)
             button.setMinimumWidth(0)
@@ -161,7 +161,7 @@ class HomeDashboard(QScrollArea):
 
         bottom_grid = QGridLayout()
         self.bottom_grid = bottom_grid
-        bottom_grid.setSpacing(12)
+        bottom_grid.setSpacing(7)
         recent = QGroupBox('Son Çalışmalar')
         self.recent_layout = QVBoxLayout(recent)
         bottom_grid.addWidget(recent, 0, 0)
@@ -193,7 +193,7 @@ class HomeDashboard(QScrollArea):
     def refresh_navigation_icons(self, dark):
         for card, key in zip(self.mode_cards, ('automatic', 'manual', 'release-center')):
             card.setIcon(navigation_icon(key, dark=dark))
-        for button, key in zip(self.quick_buttons, ('release-center', 'manual', 'history', 'release-center')):
+        for button, key in zip(self.quick_buttons, ('release-center', 'test-center', 'history', 'release-center')):
             button.setIcon(navigation_icon(key, dark=dark))
 
     @staticmethod
@@ -206,7 +206,7 @@ class HomeDashboard(QScrollArea):
     def _card_css(accent):
         return (f'QPushButton#dashboardModeCard {{ background-color: #152841; '
                 f'border: 1px solid {accent}; border-radius: 15px; '
-                'color: #F4F8FF; text-align: left; padding: 14px 18px; '
+                'color: #F4F8FF; text-align: left; padding: 9px 12px; '
                 'font-size: 15px; font-weight: 700; }'
                 f'QPushButton#dashboardModeCard:hover {{ background-color: #203D61; border: 2px solid {accent}; }}')
 
@@ -214,7 +214,7 @@ class HomeDashboard(QScrollArea):
         self.setStyleSheet("""
             QFrame#dashboardHero { background: #142640; border: 1px solid #375679;
                 border-radius: 16px; }
-            QLabel#dashboardHeroTitle { color: #F4F8FF; font-size: 26px;
+            QLabel#dashboardHeroTitle { color: #F4F8FF; font-size: 21px;
                 font-weight: 800; background: transparent; }
             QLabel#dashboardSubtitle { color: #C1D0E6; font-size: 12px;
                 background: transparent; }
@@ -224,7 +224,7 @@ class HomeDashboard(QScrollArea):
                 border-radius: 14px; }
             QLabel#dashboardMetricLabel { color: #D9E5F5; font-weight: 600;
                 font-size: 12px; background: transparent; }
-            QLabel#dashboardSectionTitle { color: #F5F8FF; font-size: 17px;
+            QLabel#dashboardSectionTitle { color: #F5F8FF; font-size: 15px;
                 font-weight: 700; background: transparent; }
             QPushButton#dashboardQuickAction { background: #192F4B; color: #EAF2FF;
                 border: 1px solid #375679; border-radius: 12px; font-size: 12px;
@@ -245,23 +245,23 @@ class HomeDashboard(QScrollArea):
         if not hasattr(self, 'mode_cards') or not hasattr(self, 'quick_buttons'):
             return
         width = self.viewport().width()
-        mode_cols = 1 if width < 720 else 3
-        quick_cols = 2 if width < 780 else 5
+        mode_cols = 1 if width < 390 else (2 if width < 540 else 3)
+        quick_cols = 2 if width < 610 else 4
         if getattr(self, '_current_mode_cols', None) != mode_cols:
             self._move_widgets(self.mode_grid, self.mode_cards, mode_cols)
             self._current_mode_cols = mode_cols
         if getattr(self, '_current_quick_cols', None) != quick_cols:
             self._move_widgets(self.quick_grid, self.quick_buttons, quick_cols)
             self._current_quick_cols = quick_cols
-        if width < 650 and getattr(self, '_metric_cols', None) != 2:
+        if width < 520 and getattr(self, '_metric_cols', None) != 2:
             self._move_widgets(self.metrics_grid, list(self.metric_panels), 2)
         elif getattr(self, '_metric_cols', None) != 4:
             self._move_widgets(self.metrics_grid, list(self.metric_panels), 4)
-        self._metric_cols = 2 if width < 650 else 4
+        self._metric_cols = 2 if width < 520 else 4
 
     def output_folder(self):
-        from output_paths import desktop_path
-        return desktop_path() / 'Package-Pilotage-Ciktilar'
+        from output_paths import desktop_path, configured_output_root
+        return configured_output_root() or desktop_path() / 'Package-Pilotage-Ciktilar'
 
     def inspect_source(self):
         from package_form_metadata import preview_fields

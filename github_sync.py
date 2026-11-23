@@ -1,4 +1,5 @@
 """Safe, non-publishing GitHub source synchronization for known private projects."""
+from project_registry import registry_path
 from path_safety import resolve_existing
 import json
 import os
@@ -8,33 +9,29 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from build_recipes import inspect_recipe
+from technology_detection import detect_project
 
-REPOSITORIES = {
-    'packpilot': 'mburakharput/PackPilot',
-    'rundows': 'mburakharput/RunDows',
-    'izrota': 'mburakharput/izrota',
-    'paranoya': 'mburakharput/ParaNoya',
-    'mediasist': 'mburakharput/MediAsist',
-    'ogretmen-asistani': 'mburakharput/Ogretmen-Asistani',
-    'video-rip-studio': 'mburakharput/Video-Rip-Studio',
-    'playlist-studio': 'mburakharput/Playlist-Studio',
-    'kanalizasyon': 'mburakharput/Kanal-i-zasyon',
-    'mizansen': 'mburakharput/Mizansen',
-    'e-okul-yardimcisi': 'mburakharput/e-Okul-Yardimcisi-Eklentisi',
-}
+# Historical fixed repository names must not pre-register user applications.
+REPOSITORIES = {}  # Mutable view shared with existing imports; never hardcode repositories.
 
 
 def repositories():
-    """Merge enabled user projects without mutating the reviewed built-in registry."""
+    """Resolve GitHub sources exclusively from saved user projects."""
     from project_registry import load
-    custom = load(Path(__file__).parent / 'local-state' / 'projects.json')
-    return {**REPOSITORIES, **{p['id']: p['repository'] for p in custom if p['enabled']}}
+    custom = load(registry_path())
+    return {p['id']: p['repository'] for p in custom
+            if p['enabled'] and p['source_type'] == 'github'}
+
+
+# Separate CLI processes must see the saved account inventory, even before
+# the Qt application has opened and populated its in-memory application list.
+REPOSITORIES.update(repositories())
 
 
 def run(*args, cwd=None):
     return subprocess.run(args, cwd=cwd, check=True, capture_output=True,
-                          text=True, timeout=120).stdout.strip()
+                          text=True, encoding='utf-8', errors='strict', timeout=120,
+                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)).stdout.strip()
 
 
 def receipt_path(destination):
@@ -57,19 +54,25 @@ def _normalized_origin(value):
 
 def _validate_source(app, destination):
     destination = Path(destination)
-    if (destination / '.git').is_symlink():
+    if ((destination / '.git').is_symlink() or
+            getattr(destination / '.git', 'is_junction', lambda: False)()):
         raise ValueError('Kaynak Git metadata bağlantı içeriyor; güvenli biçimde doğrulanamadı')
     for current, directories, filenames in os.walk(destination, followlinks=False):
         current_path = Path(current)
-        directories[:] = [name for name in directories if name != '.git']
         for name in (*directories, *filenames):
-            if (current_path / name).is_symlink():
-                raise ValueError('İndirilen kaynak sembolik bağlantı içeriyor; işlem durduruldu')
-    existing, missing = inspect_recipe(destination, app)
-    if missing:
-        raise ValueError('İndirilen kaynak seçili uygulama profiline uymuyor; eksik dosyalar: '
-                         + ', '.join(missing))
-    return existing
+            entry = current_path / name
+            if entry.is_symlink() or getattr(entry, 'is_junction', lambda: False)():
+                raise ValueError('İndirilen kaynak bağlantı veya junction içeriyor; işlem durduruldu')
+        directories[:] = [name for name in directories if name != '.git']
+    # GitHub checkout identity comes from the saved repository and pinned Git
+    # commit, not from an application-name-specific list of required files.
+    detection = detect_project(destination)
+    if detection['issues']:
+        raise ValueError('Kaynak teknoloji incelemesi başarısız: ' + '; '.join(detection['issues']))
+    evidence = detection['evidence']
+    if not evidence:
+        raise ValueError('Kaynakta doğrulanabilir proje/teknoloji yapılandırması bulunamadı')
+    return evidence
 
 
 def _write_receipt(destination, data):

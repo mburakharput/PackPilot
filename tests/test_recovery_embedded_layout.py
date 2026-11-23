@@ -8,7 +8,8 @@ def test_recovery_is_embedded_not_dialog():
     assert 'class RecoveryPanel(QWidget)' in panel
     assert 'self.stage_stack.addWidget(self.recovery_panel)' in main
     assert 'self.recovery_panel.show()' not in main
-    assert 'self._select_stage(7)' in main
+    assert 'target = self.stage_stack.indexOf(self.recovery_panel)' in main
+    assert 'self._select_stage(target)' in main
 
 
 def test_managed_actions_are_embedded_in_expert_stages_not_legacy_tabs():
@@ -22,5 +23,5 @@ def test_managed_actions_are_embedded_in_expert_stages_not_legacy_tabs():
 
 
 def test_management_page_remains_visible_for_extensions():
-    source = (ROOT / 'main.py').read_text(encoding='utf-8')
-    assert 'if i >= 7:' in source
+    source = (ROOT / 'main_workflow_actions.py').read_text(encoding='utf-8')
+    assert 'visible_indexes.update(range(7, len(self.stage_panels)))' in source

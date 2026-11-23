@@ -4,7 +4,15 @@ from release_center_jobs import list_managed_jobs
 from release_session_bridge import adopt_job
 
 
-def test_lists_only_owned_matching_jobs(tmp_path):
+def test_lists_only_owned_matching_jobs(tmp_path, monkeypatch):
+    import project_registry
+    from recovery_storage import write
+    registry = tmp_path / 'projects.json'
+    write(registry, {'schema': 1, 'projects': [dict(id='rundows', name='RunDows',
+        repository='mburakharput/RunDows', source_type='github', kind='windows', enabled=True)]})
+    monkeypatch.setattr(project_registry, 'registry_path', lambda: registry)
+    import github_sync
+    monkeypatch.setattr(github_sync, 'registry_path', lambda: registry)
     jobs = tmp_path / 'Jobs'
     good = create(jobs, 'packpilot', '1.3.3')
     wrong = create(jobs, 'rundows', '0.9.31')

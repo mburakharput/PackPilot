@@ -3,7 +3,10 @@ from pathlib import Path
 import ast
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = (ROOT / 'main.py').read_text(encoding='utf-8')
+SOURCE = "\n".join(
+    (ROOT / filename).read_text(encoding="utf-8-sig")
+    for filename in ('main.py', 'main_workflow_actions.py')
+)
 TREE = ast.parse(SOURCE)
 
 

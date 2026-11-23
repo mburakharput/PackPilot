@@ -9,8 +9,18 @@ import pytest
 import json
 
 
+@pytest.fixture
+def registered_build_apps(registered_test_apps, monkeypatch):
+    """Use real validated registry entries, never a bundled application catalogue."""
+    import common_build_adapter
+    import project_registry
+    monkeypatch.setattr(common_build_adapter, 'registry_path', project_registry.registry_path)
+    return registered_test_apps
+
+
 def test_all_applications_have_reviewed_recipe_metadata():
-    assert set(RECIPES) == set(APPLICATIONS.values()) == set(KINDS)
+    assert APPLICATIONS == {}  # No application is pre-registered by built-in recipes.
+    assert set(RECIPES) == set(KINDS)  # Legacy capability hints remain descriptive only.
 
 
 def test_inspection_is_read_only(tmp_path):
@@ -82,7 +92,7 @@ def test_multiple_technology_signals_do_not_claim_build_verification(tmp_path):
     assert result['build_verified'] is False
 
 
-def test_build_audit_exposes_detection_without_enabling_unverified_profile(tmp_path):
+def test_build_audit_exposes_detection_without_enabling_unverified_profile(tmp_path, registered_build_apps):
     (tmp_path / 'package.json').write_text(json.dumps({
         'dependencies': {'next': '16'}, 'scripts': {'build': 'next build'}}))
     (tmp_path / 'package-lock.json').write_text('{}')
@@ -221,7 +231,7 @@ def test_detection_reports_existing_build_and_installer_entrypoints(tmp_path):
     assert 'Inno Setup' in result['engine_candidates']
 
 
-def test_rundows_profile_preserves_its_packaging_and_update_contract(tmp_path):
+def test_rundows_registered_project_is_detected_without_implicit_release_authority(tmp_path, registered_build_apps):
     (tmp_path / 'Windows_Kurulum_Olustur.ps1').write_text('build')
     (tmp_path / 'installer').mkdir()
     (tmp_path / 'installer' / 'rundows.iss').write_text('[Setup]')
@@ -229,36 +239,35 @@ def test_rundows_profile_preserves_its_packaging_and_update_contract(tmp_path):
     (tmp_path / 'release-config.json').write_text(json.dumps({'version': '0.9.31'}))
     result = inspect_build(tmp_path, 'rundows')
     profile = result['profile']
-    assert profile['engine'] == 'PowerShell + PyInstaller + Inno Setup'
-    assert profile['update_contract'] == 'Ed25519 signed update manifest'
-    assert profile['entrypoint_present'] and profile['installer_present']
-    assert profile['build_route_authorized'] is True
+    assert result['app'] == 'rundows'
+    assert result['technology']['primary'] == 'unknown'  # A lone main.py is not a verified Python project
+    assert 'Windows_Kurulum_Olustur.ps1' in result['technology']['build_entrypoints']
+    assert profile['known_profile'] is False
+    assert profile['build_route_authorized'] is False
     assert profile['release_enabled'] is False
-    assert 'sürüm kaynaklarından' not in ' '.join(profile['problems'])
 
 
-def test_teacher_profile_does_not_authorize_unverified_release(tmp_path):
+def test_teacher_registered_profile_does_not_authorize_unverified_release(tmp_path, registered_build_apps):
     profile = inspect_build(tmp_path, 'ogretmen-asistani')['profile']
-    assert profile['engine'] == 'Next.js standalone + PowerShell + Inno Setup'
-    assert profile['alternate_candidate'].startswith('Electron Builder NSIS')
+    assert profile['app'] == 'ogretmen-asistani'
+    assert not profile['known_profile']
     assert not profile['build_route_authorized']
     assert not profile['release_enabled']
 
 
-def test_profile_reads_app_id_and_declared_versions_without_inventing_them(tmp_path):
+def test_registered_profile_does_not_infer_publishing_identity_from_release_config(tmp_path, registered_build_apps):
     (tmp_path / 'installer').mkdir()
     (tmp_path / 'installer' / 'rundows.iss').write_text(
         '[Setup]\nAppId={{10A435BD-555D-47AF-96A2-4557829C0131}\nAppName=RunDows\nAppVersion=0.9.31\n')
     (tmp_path / 'release-config.json').write_text(json.dumps({
-        'version': '0.9.31', 'repository': 'mburakharput/uygulama-guncellemeleri',
+        'version': '0.9.31', 'repository': 'another-owner/another-repository',
         'asset_prefix': 'RunDows', 'tag_prefix': 'RunDows-v', 'signing_public_key': 'a' * 64,
     }))
-    observed = inspect_build(tmp_path, 'rundows')['profile']['observed_identity']
-    assert observed['application_id'] == '10A435BD-555D-47AF-96A2-4557829C0131'
-    assert observed['installer_version'] == '0.9.31'
-    assert observed['release_config_version'] == '0.9.31'
-    assert observed['trusted_update_key_present'] is True
-    assert observed['source_version'] is None
+    profile = inspect_build(tmp_path, 'rundows')['profile']
+    assert profile['app'] == 'rundows'
+    assert profile['release_enabled'] is False
+    assert profile['build_route_authorized'] is False
+    assert profile['known_profile'] is False
 
 
 def test_teacher_inno_preprocessor_version_is_read_from_define_before_reference(tmp_path):
@@ -273,20 +282,21 @@ def test_teacher_inno_preprocessor_version_is_read_from_define_before_reference(
     assert profile['declared_versions']['desktop/setup.iss'] == '1.0.1'
 
 
-def test_version_disagreement_is_reported_as_a_profile_blocker(tmp_path):
+def test_conflicting_source_versions_do_not_authorize_registered_build(tmp_path, registered_build_apps):
     (tmp_path / 'Windows_Kurulum_Olustur.ps1').write_text('version = release-config.json')
     (tmp_path / 'main.py').write_text("APP_VERSION = '0.9.31'\n")
     (tmp_path / 'installer').mkdir()
     (tmp_path / 'installer' / 'rundows.iss').write_text('[Setup]\nAppVersion=0.9.31\n')
     (tmp_path / 'release-config.json').write_text(json.dumps({'version': '0.9.32'}))
     profile = inspect_build(tmp_path, 'rundows')['profile']
-    assert 'Uygulama, derleme ve kurulum sürümleri uyuşmuyor' in profile['problems']
+    assert profile['build_route_authorized'] is False
+    assert profile['release_enabled'] is False
 
 
-def test_registered_app_without_explicit_profile_gets_non_authorizing_fallback(tmp_path):
+def test_registered_app_without_recipe_gets_non_authorizing_generic_profile(tmp_path, registered_build_apps):
     profile = inspect_build(tmp_path, 'mediasist')['profile']
-    assert profile['known_profile'] is True
-    assert profile['build_entrypoint'] == RECIPES['mediasist'][0]
+    assert profile['known_profile'] is False
+    assert profile['build_entrypoint'] is None
     assert profile['build_route_authorized'] is False
     assert profile['release_enabled'] is False
 
@@ -318,3 +328,13 @@ def test_new_registered_project_uses_generic_detection_and_test_recipe(tmp_path)
     assert result['build_enabled'] is False
     assert result['ready_for_build'] is False
     assert result['profile']['release_enabled'] is False
+
+
+def test_unregistered_app_cannot_inspect_build_as_registered(tmp_path, monkeypatch):
+    import common_build_adapter
+    import project_registry
+    registry = tmp_path / 'empty-projects.json'
+    monkeypatch.setattr(common_build_adapter, 'registry_path', lambda: registry)
+    (tmp_path / 'main.py').write_text('print("not authorized")', encoding='utf-8')
+    with pytest.raises(ValueError, match='Uygulamalarım üzerinden kaydedilmeli'):
+        inspect_build(tmp_path, 'unregistered-app')

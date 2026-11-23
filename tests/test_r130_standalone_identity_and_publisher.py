@@ -100,7 +100,12 @@ def test_generic_pipeline_does_not_reimpose_source_publisher():
 
 
 def test_saved_identity_is_restored_after_read_only_source_inspection():
-    main=(ROOT/'main.py').read_text('utf8')
+    main=(ROOT/'expert_profile_actions.py').read_text('utf8')
     assert "saved_identity = saved_profiles.get(key, {})" in main
-    assert "identity_key not in edits" in main
-    assert "values[identity_key] = saved_identity[identity_key].strip()" in main
+    from expert_profile_state import inspected_profile
+    _, values = inspected_profile({'name': 'Source', 'publisher': 'Original'},
+                                  ('app', 'computer', '/source'),
+                                  {'name': 'Explicit'},
+                                  {'name': 'Saved', 'publisher': 'Saved Publisher'})
+    assert values['name'] == 'Explicit'
+    assert values['publisher'] == 'Saved Publisher'

@@ -76,3 +76,57 @@ def finalize(path, trusted_public_key, *, approval, first_release=False, test_ev
     if clean:
         cleanup(path, result, app=owner['app'], version=owner['version'])
     return result
+
+
+def prepare_resource_delta_assets(path, *, old_install_root, new_install_root, base_version,
+                                  policy_path, signing_key):
+    """Prepare optional resource-only delta for this already-signed PackPilot job.
+
+    Returned paths can be supplied via the existing `draft(..., additional, ...)`
+    pipeline. Neither generation nor this helper authorizes publishing.
+    """
+    path, owner = validate(path)
+    if owner['app'] != 'packpilot':
+        raise ValueError('Bu delta üretimi yalnız PackPilot kurulumuna ait')
+    if not state(path)['steps'].get('build') or not state(path)['steps'].get('sign'):
+        raise ValueError('Hızlı güncelleme için aynı işte doğrulanmış derleme ve imza gerekli')
+    from delta_builder import build_resource_delta
+    output = path / 'output'
+    if not output.is_dir():
+        raise ValueError('Yayın işi çıktı klasörü bulunamadı')
+    return build_resource_delta(old_install_root, new_install_root, policy_path,
+                                base_version, owner['version'], signing_key, output)
+
+
+def prepare_registered_delivery_delta_assets(path, *, old_install_root, new_install_root,
+                                             base_version, installed_updater, capability_raw,
+                                             capability_signature, pinned_public_key,
+                                             signing_private_key):
+    """Create three signed external-resource assets under an existing signed job.
+
+    This is an opt-in release preparation entry point, not a delta-only release
+    publisher. The existing draft stage still requires the independently
+    verified full build and explicit authorization; standalone delta-only
+    publishing remains disabled until the client updater accepts schema 2.
+    """
+    path, owner = validate(path)
+    if owner['app'] == 'generic-project':
+        raise ValueError('Kayıtlı ve doğrulanmış uygulama kimliği gerekli')
+    steps = state(path)['steps']
+    if not steps.get('build') or not steps.get('sign'):
+        raise ValueError('Aynı işte doğrulanmış derleme ve imza gerekli')
+    from delivery_delta_builder import build_signed_delivery_delta, verify_signed_delivery_delta
+    output = path / 'output'
+    assets = build_signed_delivery_delta(
+        app_id=owner['app'], base_version=base_version, target_version=owner['version'],
+        old_root=old_install_root, new_root=new_install_root,
+        installed_updater=installed_updater, capability_raw=capability_raw,
+        capability_signature=capability_signature, pinned_public_key=pinned_public_key,
+        signing_private_key=signing_private_key, output_dir=output,
+    )
+    verify_signed_delivery_delta(
+        assets[0].read_bytes(), assets[1].read_bytes(), assets[2].read_bytes(),
+        pinned_public_key, app_id=owner['app'], base_version=base_version,
+        target_version=owner['version'], installed_updater=installed_updater,
+    )
+    return assets

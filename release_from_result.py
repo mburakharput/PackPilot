@@ -1,4 +1,5 @@
 """Resolve a local Setup, its receipt and its registered release destination."""
+from project_registry import registry_path
 from pathlib import Path
 import re
 
@@ -20,19 +21,13 @@ def setup_receipt_path(artifact):
 
 
 def registered_release_app(project_url, app_id):
-    from generic_exe import repository
-    from github_sync import repositories
-    from project_registry import load
-
+    """Compatibility facade; source/app_id matching is centrally validated."""
+    from common_application_identity import find_identity
     try:
-        repo = repository(str(project_url or '').strip().rstrip('/')).casefold()
+        found = find_identity(project_url, app_id)
     except ValueError:
-        repo = ''
-    matches = {app for app, url in repositories().items() if url.casefold() == repo}
-    if isinstance(app_id, str) and app_id:
-        matches.update(project['id'] for project in load(Path(__file__).parent / 'local-state' / 'projects.json')
-                       if project['enabled'] and project.get('app_id') == app_id)
-    return next(iter(matches)) if len(matches) == 1 else None
+        return None
+    return found.registry_id if found else None
 
 
 def inspect_setup(artifact):
@@ -49,27 +44,45 @@ def inspect_setup(artifact):
     verify_result({'artifact': str(path), 'sha256': record.get('sha256')})
     if not re.fullmatch(r'[0-9a-f]{64}', str(record.get('source_sha256', ''))):
         raise ValueError('Paket kaydında kaynak dosyalarının SHA-256 özeti bulunamadı.')
-    app = registered_release_app(delivery.get('url'), delivery.get('app_id'))
+    from common_application_identity import find_identity
+    try:
+        identity = find_identity(delivery.get('url'), delivery.get('app_id'))
+    except ValueError as exc:
+        identity = None
+        identity_problem = str(exc)
+    else:
+        identity_problem = ''
+    app = identity.registry_id if identity else None
     version = record.get('version')
     destination = None
     problem = ''
     if app is None:
-        problem = 'Paketin kaynak deposu tek bir kayıtlı uygulamayla eşleşmiyor.'
+        problem = identity_problem or 'Paketin kaynak deposu tek bir kayıtlı uygulamayla eşleşmiyor.'
     else:
         from common_release_layout import layout
         from common_updater_compatibility import required_assets
         try:
+            # A release layout alone does not establish that the installed
+            # application's signed updater understands this asset contract.
+            # Refuse unsupported applications before offering draft actions.
+            contract = identity.updater_contract
+            if contract is None:
+                raise ValueError('Uygulamanın güncelleyici sözleşmesi henüz doğrulanmadı')
+            expected = required_assets(contract, version)[0]
             destination = layout(app, version)
-            expected = required_assets(app, version)[0]
-            if path.name != expected:
-                problem = f'Yayın profili {expected} dosya adını bekliyor.'
+            if contract == 'packpilot':
+                if path.name != expected:
+                    problem = f'Yayın profili {expected} dosya adını bekliyor.'
         except ValueError as exc:
             problem = str(exc) + '.'
     return {'artifact': path, 'receipt': receipt, 'sha256': record['sha256'],
             'managed_job': record.get('managed_job'),
-            'universal_available': bool(app and destination),
+            'universal_available': bool(app and destination and not problem),
             'source_sha256': record['source_sha256'], 'version': version,
-            'name': delivery.get('name') or path.stem, 'app': app, 'destination': destination,
+            'name': delivery.get('name') or path.stem, 'app': app,
+            'app_id': identity.app_id if identity else None,
+            'updater_contract': identity.updater_contract if identity else None,
+            'destination': destination,
             'tested': record.get('tests_passed') is True, 'problem': problem}
 
 

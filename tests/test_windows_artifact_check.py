@@ -48,35 +48,22 @@ def test_wrong_expected_version_refused(tmp_path):
         capture_before(tmp_path,'rundows','9.9.9')
 
 
-def test_workflow_requires_fresh_installer(tmp_path):
+def test_legacy_workflow_cannot_produce_installer_for_unregistered_name(tmp_path):
+    """Only the managed pipeline can build a registered application's installer."""
     from workflow import execute
-    from types import SimpleNamespace
-    (tmp_path/'release-config.json').write_text(json.dumps({'version':'1.2.3'}))
-    (tmp_path/'output').mkdir()
-    calls=[]
-    def runner(command, **kw):
-        calls.append(command)
-        if '--source' in command and command[1].endswith('playlist_standard_build.py'):
-            binary = bytearray(256)
-            binary[:2] = b'MZ'
-            binary[60:64] = (128).to_bytes(4, 'little')
-            binary[128:132] = b'PE\x00\x00'
-            (tmp_path/'output/RunDows-1.2.3-Setup-x64.exe').write_bytes(binary)
-        return SimpleNamespace(returncode=0, stdout='', stderr='')
-    assert execute('rundows', tmp_path, runner=runner, emit=lambda _:None, output=tmp_path/'preserved',
-                   source_verifier=lambda app, source: {'commit_sha': 'a' * 40})==0
-    assert len(calls)==4
+    calls = []
+    with pytest.raises(ValueError, match='Bilinmeyen uygulama'):
+        execute('rundows', tmp_path, runner=lambda *a, **k: calls.append(a),
+                output=tmp_path / 'preserved', emit=lambda _: None)
+    assert calls == []
+    assert not (tmp_path / 'output').exists()
 
 
-def test_workflow_refuses_missing_installer(tmp_path):
+def test_legacy_workflow_cannot_claim_success_without_installer(tmp_path):
     from workflow import execute
-    from types import SimpleNamespace
-    (tmp_path/'release-config.json').write_text(json.dumps({'version':'1.2.3'}))
-    (tmp_path/'output').mkdir()
-    calls=[]
-    def runner(command, **kw):
-        calls.append(command)
-        return SimpleNamespace(returncode=0,stdout='',stderr='')
-    assert execute('rundows',tmp_path,runner=runner,emit=lambda _:None,
-                   source_verifier=lambda app, source: {'commit_sha': 'a' * 40})==1
-    assert len(calls)==4
+    calls = []
+    with pytest.raises(ValueError, match='Bilinmeyen uygulama'):
+        execute('rundows', tmp_path, runner=lambda *a, **k: calls.append(a),
+                emit=lambda _: None)
+    assert calls == []
+    assert not list(tmp_path.rglob('*.exe'))

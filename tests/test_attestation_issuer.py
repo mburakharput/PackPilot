@@ -6,8 +6,11 @@ from signing_attestation import verify_attestation, AttestationError
 from attestation_issuer import issue_attestation
 
 
-def setup(tmp_path):
-    app = next(iter(REPOSITORIES))
+def setup(tmp_path, monkeypatch):
+    # An empty user registry is valid. A temporary in-memory registration
+    # isolates attestation tests without weakening production allowlists.
+    app = "test-attestation-app"
+    monkeypatch.setitem(REPOSITORIES, app, "test-owner/test-repository")
     artifact = tmp_path / 'candidate.zip'
     artifact.write_bytes(b'package')
     key = Ed25519PrivateKey.generate()
@@ -24,8 +27,8 @@ def setup(tmp_path):
     return kwargs, public
 
 
-def test_offline_issued_attestation_roundtrip(tmp_path):
-    opts, pub = setup(tmp_path)
+def test_offline_issued_attestation_roundtrip(tmp_path, monkeypatch):
+    opts, pub = setup(tmp_path, monkeypatch)
     issued = issue_attestation(**opts)
     result = verify_attestation(app=opts['app'], artifact=opts['artifact'],
                                 claims=issued['claims'], signature=issued['signature'],
@@ -41,22 +44,22 @@ def test_offline_issued_attestation_roundtrip(tmp_path):
     {'reviewed_runner_isolation': False}, {'running_on_build_runner': True},
     {'commit': 'INVALID'}, {'run_id': 0}, {'run_id': True},
 ])
-def test_issuer_fails_closed(tmp_path, override):
-    opts, _ = setup(tmp_path)
+def test_issuer_fails_closed(tmp_path, override, monkeypatch):
+    opts, _ = setup(tmp_path, monkeypatch)
     opts.update(override)
     with pytest.raises(AttestationError):
         issue_attestation(**opts)
 
 
-def test_key_is_not_artifact(tmp_path):
-    opts, _ = setup(tmp_path)
+def test_key_is_not_artifact(tmp_path, monkeypatch):
+    opts, _ = setup(tmp_path, monkeypatch)
     opts['key_path'] = opts['artifact']
     with pytest.raises(AttestationError):
         issue_attestation(**opts)
 
 
-def test_modified_artifact_fails_verification(tmp_path):
-    opts, pub = setup(tmp_path)
+def test_modified_artifact_fails_verification(tmp_path, monkeypatch):
+    opts, pub = setup(tmp_path, monkeypatch)
     issued = issue_attestation(**opts)
     opts['artifact'].write_bytes(b'tampered')
     with pytest.raises(AttestationError):

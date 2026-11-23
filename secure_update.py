@@ -10,14 +10,17 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from common_updater_compatibility import packpilot_setup_name
 from release_center_profiles import validate_repository
 
 MAX_INSTALLER = 1024 ** 3
 VERSION = re.compile(r'\d+\.\d+\.\d+(?:\.\d+)?\Z')
 
 
-def version_tuple(value):
+def version_tuple(value, *, installed=False):
+    if installed and isinstance(value, str):
+        revision = re.fullmatch(r"(\d+\.\d+\.\d+(?:\.\d+)?)-r\d+", value)
+        if revision:
+            value = revision.group(1)
     if not isinstance(value, str) or not VERSION.fullmatch(value):
         raise ValueError('Güncelleme sürümü geçersiz')
     numbers = tuple(map(int, value.split('.')))
@@ -35,12 +38,15 @@ def load_policy(path):
     path = no_links(path)
     data = json.loads(path.read_text(encoding='utf-8'))
     if (not isinstance(data, dict) or type(data.get('schema')) is not int or data.get('schema') != 1
-            or data.get('app') != 'Package-Pilotage'
+            or data.get('app') not in ('PackPilot', 'Package-Pilotage')
             or not isinstance(data.get('public_key'), str)
             or Path(data['public_key']).name != data['public_key']
             or not re.fullmatch(r'[A-Za-z0-9_-]+\.(?:pem|pub)', data['public_key'])):
         raise ValueError('Kurulumla gelen güncelleme güven politikası geçersiz')
     validate_repository(data.get('repository'))
+    if 'repository_id' in data:
+        from release_repository_identity import validate_id
+        validate_id(data['repository_id'])
     key_path = no_links(path.parent / data['public_key'])
     key = serialization.load_pem_public_key(key_path.read_bytes())
     if not isinstance(key, Ed25519PublicKey):
@@ -72,12 +78,14 @@ def verify_manifest(raw, signature, policy, key, current_version):
     if not isinstance(data, dict):
         raise ValueError('Güncelleme manifesti geçersiz')
     version = data.get('version')
-    if version_tuple(version) <= version_tuple(current_version):
+    if version_tuple(version) <= version_tuple(current_version, installed=True):
         raise ValueError('Geriye veya aynı sürüme güncelleme engellendi')
     expected = {'schema', 'app', 'version', 'tag', 'name', 'size', 'sha256'}
     if (set(data) != expected or type(data['schema']) is not int or data['schema'] != 1
             or data['app'] != policy['app'] or data['tag'] != policy['app'] + '-v' + version
-            or data['name'] != packpilot_setup_name(version)
+            or not isinstance(data['name'], str)
+            or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*\.exe', data['name'], re.IGNORECASE)
+            or '..' in data['name']
             or type(data['size']) is not int or not 0 < data['size'] <= MAX_INSTALLER
             or not isinstance(data['sha256'], str) or not re.fullmatch(r'[0-9a-f]{64}', data['sha256'])):
         raise ValueError('Güncelleme uygulama, dosya veya sürüm bilgisi uyuşmuyor')
@@ -109,15 +117,55 @@ def download(url, limit):
     return payload
 
 
+class NoRepositoryRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError('GitHub depo kimliği yönlendirmesi reddedildi')
+
+
+def effective_repository(policy, *, fetch=None):
+    """Resolve optional pinned repository ID, never trust mutable local settings.
+
+    Legacy installed policies without an ID keep their pinned owner/repo.
+    New policies use GitHub's immutable ID and strict HTTPS API response validation.
+    """
+    from release_center_profiles import validate_repository
+    from release_repository_identity import validate_id
+    repo_id = policy.get('repository_id')
+    if repo_id is None:
+        return validate_repository(policy['repository'])
+    validate_id(repo_id)
+    endpoint = f'https://api.github.com/repositories/{repo_id}'
+    if fetch is None:
+        with build_opener(NoRepositoryRedirect()).open(
+                Request(endpoint, headers={'Accept': 'application/vnd.github+json',
+                                            'User-Agent': 'PackPilot-Update'}), timeout=20) as response:
+            payload = response.read(65537)
+    else:
+        payload = fetch(endpoint)
+    if not isinstance(payload, (str, bytes)) or len(payload) > 65536:
+        raise ValueError('GitHub depo kimliği yanıtı geçersiz')
+    try:
+        record = json.loads(payload)
+    except (ValueError, TypeError) as exc:
+        raise ValueError('GitHub depo kimliği yanıtı okunamadı') from exc
+    if not isinstance(record, dict) or type(record.get('id')) is not int or record['id'] != repo_id:
+        raise ValueError('GitHub depo kimliği uyuşmuyor; güncelleme durduruldu')
+    name = validate_repository(record.get('full_name'))
+    if record.get('private') is not False or record.get('archived') is True or record.get('disabled') is True:
+        raise ValueError('Güncelleme deposu herkese açık ve etkin değil')
+    return name
+
+
 def asset_url(policy, tag, name):
-    return f"https://github.com/{policy['repository']}/releases/download/{quote(tag, safe='')}/{quote(name, safe='')}"
+    repository = effective_repository(policy)
+    return f"https://github.com/{repository}/releases/download/{quote(tag, safe='')}/{quote(name, safe='')}"
 
 
 def check(policy_path, current_version, *, run=None, fetch=None):
     policy, key = load_policy(policy_path)
-    version_tuple(current_version)
+    version_tuple(current_version, installed=True)
     command = ['gh', 'api', '--paginate', '--slurp',
-               f"repos/{policy['repository']}/releases?per_page=100"]
+               f"repos/{effective_repository(policy)}/releases?per_page=100"]
     raw = (run or subprocess.run)(command, check=True, capture_output=True,
                                  text=True, encoding='utf-8', timeout=60,
                                  creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)).stdout
@@ -137,23 +185,25 @@ def check(policy_path, current_version, *, run=None, fetch=None):
             continue
         if release.get('draft') is not False or release.get('prerelease') is not False:
             continue
-        if version_tuple(version) > version_tuple(current_version):
+        if version_tuple(version) > version_tuple(current_version, installed=True):
             candidates.append((version_tuple(version), release, version))
     if not candidates:
         return None
     _, release, version = max(candidates, key=lambda c: c[0])
     name = policy['app'] + '-' + version + '-manifest.json'
     names = [a.get('name') for a in release.get('assets', []) if isinstance(a, dict)]
-    required = [name, name + '.sig', packpilot_setup_name(version)]
+    required = [name, name + '.sig']
     if any(names.count(n) != 1 for n in required):
         raise ValueError('Güncelleme yayın dosyaları eksik veya yinelenmiş')
     fetch = fetch or download
     raw = fetch(asset_url(policy, release['tag_name'], name), 65536)
     signature = fetch(asset_url(policy, release['tag_name'], name + '.sig'), 256)
     data = verify_manifest(raw, signature, policy, key, current_version)
+    if names.count(data['name']) != 1:
+        raise ValueError('İmzalı manifestteki kurulum dosyası GitHub yayınında tekil değil')
     if data['version'] != version or data['tag'] != release['tag_name']:
         raise ValueError('İmzalı manifest ve GitHub sürümü uyuşmuyor')
-    return {'manifest': data, 'raw': raw, 'signature': signature}
+    return {'manifest': data, 'raw': raw, 'signature': signature, 'release_assets': names}
 
 
 def stage(policy_path, current_version, parent, candidate, *, fetch=None):
@@ -207,4 +257,60 @@ def launch_setup(policy_path, current_version, directory, *, approved=False):
         verify_staged(policy_path, current_version, directory)
         verify_windows_pe(artifact)
         process = subprocess.Popen([str(artifact)], cwd=str(artifact.parent), close_fds=True)
+    return process
+
+
+def launch_managed_setup(policy_path, current_version, directory, *, approved=False):
+    """Start a verified Windows Setup via a detached waiter that owns temp cleanup.
+
+    Only an installer exit code of zero permits deletion of the verified
+    ephemeral staging folder. Failure and cancellation retain evidence for
+    recovery. No downloaded scripts or signing keys are ever executed.
+    """
+    import base64
+    import os
+    if not approved:
+        raise ValueError('Kurulum için ayrı açık onay gerekli')
+    if os.name != 'nt':
+        raise ValueError('Windows Setup yalnız Windows üzerinde çalıştırılabilir')
+    from windows_file_locks import locked_artifact
+    from build_receipt import verify_windows_pe
+    directory = no_links(directory)
+    # Restrict automatic removal to the exact application-created temp tree.
+    temp_root = no_links(Path(tempfile.gettempdir()) / 'PackPilot-Updates')
+    if directory.parent != temp_root or not directory.name.startswith('pilotage-update-'):
+        raise ValueError('Otomatik kurulum yalnız güvenli geçici indirme alanını kullanır')
+    artifact = verify_staged(policy_path, current_version, directory)
+    with locked_artifact(artifact):
+        verify_staged(policy_path, current_version, directory)
+        verify_windows_pe(artifact)
+        with artifact.open('rb') as stream:
+            digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+        # The detached Windows PowerShell process waits for Setup to finish.
+        # Encode paths as base64 to prevent PowerShell source interpolation.
+        encoded_exe = base64.b64encode(str(artifact).encode('utf-8')).decode('ascii')
+        encoded_dir = base64.b64encode(str(directory).encode('utf-8')).decode('ascii')
+        script = (
+            "$ErrorActionPreference='Stop'\n"
+            "$exe=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + encoded_exe + "'))\n"
+            "$stage=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + encoded_dir + "'))\n"
+            "try {\n"
+            "  if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant() -ne '" + digest + "') { exit 2 }\n"
+            "  $setup=Start-Process -FilePath $exe -WorkingDirectory $stage -Wait -PassThru -ErrorAction Stop\n"
+            "  if ($setup.ExitCode -eq 0) {\n"
+            "    Start-Sleep -Milliseconds 800\n"
+            "    Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction Stop\n"
+            "  }\n"
+            "} catch { exit 3 }\n"
+        )
+        encoded_script = base64.b64encode(script.encode('utf-16le')).decode('ascii')
+        system_root = Path(os.environ.get('SystemRoot', r'C:\\Windows'))
+        powershell = no_links(system_root / 'System32' / 'WindowsPowerShell' / 'v1.0' / 'powershell.exe')
+        if not powershell.is_file():
+            raise ValueError('Güvenilir Windows PowerShell bulunamadı')
+        process = subprocess.Popen([str(powershell), '-NoProfile', '-NonInteractive',
+                                    '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded_script],
+                                   cwd=str(directory), close_fds=True,
+                                   creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0) |
+                                                 getattr(subprocess, 'DETACHED_PROCESS', 0))
     return process

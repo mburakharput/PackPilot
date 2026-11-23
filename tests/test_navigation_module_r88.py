@@ -29,7 +29,7 @@ def test_settings_and_history_guards_remain_in_controller():
                   'self._navigation_history[-50:]', '_navigation_restoring = True'):
         assert guard in code
     assert [item[0] for item in NAVIGATION_GROUPS] == [
-        'home', 'automatic', 'manual', 'release-center', 'history', 'settings']
+        'home', 'automatic', 'manual', 'test-center', 'release-center', 'history', 'settings']
 
 
 def test_workflow_captions_are_pure_and_mode_dependent():

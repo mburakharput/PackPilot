@@ -1,5 +1,6 @@
 import json
 import pytest
+pytestmark = pytest.mark.usefixtures("registered_test_apps")
 from metadata_migration_review import assess
 from common_release_layout import layout
 

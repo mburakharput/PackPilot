@@ -3,7 +3,13 @@ import pytest
 from candidate_bridge import bind_candidate, CandidateBridgeError
 from github_sync import REPOSITORIES
 
-APP = next(iter(REPOSITORIES))
+APP = 'gh-test-owner-test-app'
+
+
+@pytest.fixture(autouse=True)
+def example_repository(monkeypatch):
+    # Test-only GitHub project; never writes to the user registry/catalog.
+    monkeypatch.setitem(REPOSITORIES, APP, 'test-owner/test-app')
 COMMIT = 'a'*40
 
 def review():

@@ -5,12 +5,15 @@ from job_lock import locked
 
 
 @pytest.fixture
-def job(tmp_path, monkeypatch):
+def job(tmp_path, monkeypatch, registered_test_apps):
     from common_release_layout import RELEASE_REPOSITORY
     monkeypatch.setattr('common_release_layout.target_for', lambda *args: RELEASE_REPOSITORY)
     path = create(tmp_path / 'Jobs', 'rundows', '1.2.3')
-    record(path, 'draft', {'plan': {'app': 'rundows', 'version': '1.2.3', 'tag': 'RunDows-v1.2.3',
-                                   'repository': 'mburakharput/uygulama-guncellemeleri'}})
+    from common_release_layout import layout
+    destination = layout('rundows', '1.2.3')
+    record(path, 'draft', {'plan': {'app': 'rundows', 'version': '1.2.3',
+                                   'tag': destination.tag,
+                                   'repository': destination.release_repository}})
     return path
 
 

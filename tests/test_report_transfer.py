@@ -3,6 +3,8 @@ import json
 
 import pytest
 
+pytestmark = pytest.mark.usefixtures("registered_test_apps")
+
 from github_sync import REPOSITORIES
 from report_transfer import ReportTransferError, prepare_transfer, receive_transfer
 

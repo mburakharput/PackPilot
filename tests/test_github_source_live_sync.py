@@ -1,6 +1,9 @@
 from pathlib import Path
 
-S = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+S = "\n".join(
+    (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
+    for filename in ('main.py', 'main_page_builders.py', 'source_tool_controls.py')
+)
 
 
 def test_settings_github_page_owns_single_compact_connection_row():

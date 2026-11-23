@@ -3,7 +3,10 @@ from pathlib import Path
 from rich_project_identity import normalize_preview, readable_repository_name, technical_summary
 
 
-def test_known_app_slug_display_is_human_readable_and_native_name_survives():
+def test_known_app_slug_display_is_human_readable_and_native_name_survives(monkeypatch):
+    # A canonical name comes from the registered application, not an empty global catalog.
+    monkeypatch.setattr('rich_project_identity.registered_name',
+                        lambda app: 'Öğretmen Asistanı' if app == 'ogretmen-asistani' else '')
     p = normalize_preview({'name': 'Ogretmen-Asistani', 'version': '1.0.3',
                            'technology': 'Next.js + Electron', 'app_id': 'tr.app'},
                           'ogretmen-asistani', 'github', 'mburakharput/Ogretmen-Asistani')
@@ -34,9 +37,16 @@ def test_unknown_repository_name_readable_without_changing_address():
 
 
 def test_existing_expert_inspection_keeps_user_edits_and_native_name():
-    main = (Path(__file__).resolve().parents[1] / 'main.py').read_text('utf-8')
-    assert 'detected = normalize_preview(detected, context[0], context[1], context[2])' in main
-    assert 'values = merge_edits(detected, edits)' in main
+    main = "\n".join(
+        (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
+        for filename in ('main.py', 'expert_profile_actions.py')
+    )
+    from expert_profile_state import inspected_profile
+    facts, values = inspected_profile({'name':'Demo'},
+                                      ('demo','computer','/src'),
+                                      {'name':'User Name'}, {})
+    assert facts['name'] == 'Demo'
+    assert values['name'] == 'User Name'
     assert "self._expert_native_name = detected.get('_native_name', '')" in main
 
 

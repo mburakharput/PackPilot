@@ -15,8 +15,10 @@ def fixture_project(tmp_path):
     return tmp_path
 
 
-def test_four_apps_enabled():
-    assert windows_build.SUPPORTED <= VERIFIED_BUILD
+def test_historical_adapter_does_not_authorize_registered_releases():
+    # Legacy test-build support is not a verified generic release permit.
+    assert windows_build.SUPPORTED
+    assert not windows_build.SUPPORTED.intersection(VERIFIED_BUILD)
 
 
 def test_version_guard(monkeypatch, tmp_path):
@@ -34,7 +36,7 @@ def test_tests_run_before_build(monkeypatch, tmp_path):
         calls.append(command)
         return SimpleNamespace(returncode=0)
     windows_build.build_test(project, 'mediasist', runner=runner, emit=lambda _:None)
-    assert len(calls)==2 and 'pytest' in calls[0] and 'build_windows.py' in calls[1][-1]
+    assert len(calls)==2 and 'pytest' in calls[0] and '--maxfail=1' in calls[0] and 'build_windows.py' in calls[1][-1]
 
 
 def test_failed_tests_prevent_build(monkeypatch, tmp_path):

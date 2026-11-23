@@ -1,5 +1,7 @@
 import pytest
 
+pytestmark = pytest.mark.usefixtures("registered_test_apps")
+
 from test_report_transfer import setup
 from transfer_inbox import TransferInboxError, inspect_inbox
 
