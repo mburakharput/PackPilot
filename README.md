@@ -1,3 +1,15 @@
+<p align="center">
+  <img src="assets/packpilot-logo.png" alt="PackPilot logosu" width="112">
+</p>
+
+<h1 align="center">PackPilot</h1>
+
+<p align="center"><strong>Koddan pakete, kontrollü yayına.</strong></p>
+
+<p align="center">Windows · Python · PySide6</p>
+
+---
+
 > **Belge düzeni:** Eski sürüm raporları eksiksiz olarak [birleştirilmiş geliştirme geçmişinde](docs/GELISTIRME_GECMISI.md) saklanır. Güncel test başlangıcı `Testi-Baslat.bat`, ayrıntılı test yürütücüsü `Test-Tam-Regresyon.ps1` dosyasıdır.
 
 > **r427 geliştirme adayı:** Karma Python/Node tam doğrulama ayrıntıları için `docs/GELISTIRME_GECMISI.md`. Windows uçtan uca kabul bekleniyor.
@@ -370,3 +382,13 @@ Proje içindeki basit Windows tam-test başlatıcıları statik çözümlenebili
 Test motoru uygulama adına özel bir istisna içermez. Bu projenin testi `packpilot-tests.json` sözleşmesinde bildirilir; diğer projeler de aynı sözleşmeyi kullanabilir. Ayrıntılar: `docs/GENEL_TEST_SOZLESMESI_R440.md`.
 
 Test sözleşmesinde `app` isteğe bağlı bir görünen addır; gerçek uygulama kimliğinin yerine geçmez. Ayrıntılar: `docs/GENEL_TEST_SOZLESMESI_R440.md`.
+
+## Son kaynak düzeltmesi — taslak PR günlüğü ve temizlik
+
+Kaynak Gönderimi fark incelemesi dört doğrulama adımını korur. Taslak PR
+oluşturma ise önceki inceleme kontrollerini güvenlik için tekrar yaparken
+üç ayrı günlük satırı gösterir: ön inceleme kanıtlarını yeniden doğrulama,
+izole PR dalı hazırlama/gönderme ve taslak PR bağlantısını doğrulama.
+Günlük farklı işlemlerin satırlarını birbirine taşımamalıdır. Temizlik
+ayrıntıları `docs/KAYNAK_TEMIZLIGI_VE_TEST_DOGRULAMA.md` içindedir.
+

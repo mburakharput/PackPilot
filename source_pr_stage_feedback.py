@@ -30,7 +30,10 @@ def stage_footer(stages, *, outcome=None, description=''):
 
 def source_pr_step_for_worker(stage, *, uploading):
     """Map source worker stages to Release Center's separate 6-step timeline."""
-    if not isinstance(stage, int) or not 1 <= stage <= (6 if uploading else 4):
+    if not isinstance(stage, int) or not 1 <= stage <= (3 if uploading else 4):
         return None
-    # 1/2: source+repository; 3/4: comparison; 5/6: PR creation.
-    return 2 if stage <= 2 else 3 if stage <= 4 else 4
+    # Draft: one visible revalidation, branch preparation, remote PR receipt.
+    # Preview: source checks (1/2), comparison and planned changes (3/4).
+    if uploading:
+        return 2 if stage == 1 else 4
+    return 2 if stage <= 2 else 3
