@@ -12,10 +12,18 @@ def build_main_stylesheet(*, dark, bg, surface, foreground, muted, accent, borde
             QLabel#sidebarBrandIcon {{ background: transparent; border: none; }}
             QLabel#sidebarBrandName {{ background: transparent; color: {foreground}; font-size: 12px; font-weight: 700; }}
             QLabel#sidebarVersionLabel {{ background: transparent; color: {muted}; font-size: 10px; font-weight: 500; }}
-            QLabel#sidebarUpdateStatus {{ background: transparent; border: none; }}
-            QPushButton#sidebarUpdateButton {{ background: transparent; color: {muted}; border: 1px solid transparent; border-radius: 8px; font-size: 17px; font-weight: 700; padding: 0; }}
+            QLabel#sidebarUpdateStatus {{ background: transparent; border: none;
+                color: {muted}; font-size: 11px; padding: 0; margin: 0; }}
+            QLabel#sidebarUpdateStatus[updateAvailable="true"] {{ color: {'#F4BD4A' if dark else '#98610B'}; font-weight: 650; }}
+            QPushButton#sidebarUpdateAction {{ background: {surface}; color: {foreground};
+                border: 1px solid {border}; border-radius: 8px; padding: 0 8px;
+                font-size: 11px; font-weight: 650; text-align: center; }}
+            QPushButton#sidebarUpdateAction:hover:enabled {{ background: {hover}; border-color: {accent}; }}
+            QPushButton#sidebarUpdateAction:disabled {{ color: {muted}; }}
+            QPushButton#sidebarUpdateButton {{ background: transparent; color: {muted}; border: 1px solid {border}; border-radius: 15px; font-size: 17px; font-weight: 700; padding: 0; }}
             /* Keep the small status check centered: do not paint a large hover strip. */
-            QPushButton#sidebarUpdateButton:hover:enabled {{ background: transparent; border-color: transparent; }}
+            QPushButton#sidebarUpdateButton:hover:enabled {{ background: {hover}; border-color: {accent}; }}
+            QPushButton#sidebarUpdateButton:pressed:enabled {{ background: {button_press}; }}
             QPushButton#sidebarUpdateButton[updateState="current"] {{ color: #22c55e; }}
             QPushButton#sidebarUpdateButton[updateState="available"] {{ color: {accent}; }}
             QPushButton#compactNavigationButton {{ padding: 7px 13px; font-weight: 600; }}
@@ -83,19 +91,61 @@ def build_main_stylesheet(*, dark, bg, surface, foreground, muted, accent, borde
                 selection-background-color: {accent}; selection-color: white; }}
             QTableWidget#releaseVersionsTable QHeaderView::section {{ background: {surface};
                 color: {foreground}; padding: 7px 9px; border: 0; border-bottom: 1px solid {border}; }}
-            QListWidget#registeredApplicationsList {{ background: transparent;
+            QListWidget#registeredApplicationsList {{ background: {surface};
                 color: {foreground}; border: 1px solid {border}; border-radius: 10px;
-                padding: 6px; outline: none; }}
+                padding: 4px; outline: none; }}
             QListWidget#registeredApplicationsList::item {{ background: transparent; border: none; margin: 0; padding: 0; }}
             QListWidget#registeredApplicationsList::item:hover {{ background: transparent; border: none; }}
             QListWidget#registeredApplicationsList::item:selected {{ background: transparent; border: none; outline: none; }}
-            QWidget#registeredApplicationRow {{ background: {surface}; border: 1px solid {border}; border-radius: 8px; }}
-            QWidget#registeredApplicationRow[selected="true"] {{ background: {hover}; border: 1px solid {accent}; border-radius: 8px; }}
+            QWidget#registeredApplicationRow {{ background: transparent; border: none;
+                border-bottom: 1px solid {border}; border-radius: 0; }}
+            QWidget#registeredApplicationRow[alternate="true"] {{ background: transparent; border: none;
+                border-bottom: 1px solid {border}; border-radius: 0; }}
+            QWidget#registeredApplicationRow[selected="true"] {{ background: {hover};
+                border: none; border-left: 2px solid {accent}; border-bottom: 1px solid {border};
+                border-radius: 3px; }}
+            QWidget#registeredApplicationRow QWidget#registeredApplicationNameCell {{ background: transparent; border: none; }}
+            QWidget#registeredApplicationRow QLabel {{ background: transparent; border: none; }}
             QWidget#registeredApplicationsHeader {{ background: transparent; border: none; }}
             QLabel#registeredApplicationsColumnLabel {{ background: transparent;
                 color: {muted}; font-size: 11px; font-weight: 700; }}
-            QLabel#registeredApplicationName {{ background: transparent; color: {foreground}; font-weight: 600; font-size: 12px; }}
-            QLabel#registeredApplicationMeta {{ background: transparent; color: {muted}; font-size: 11px; }}
+            QLabel#registeredApplicationGroupHeading {{ background: transparent; color: {muted}; font-size: 11px; font-weight: 700; }}
+            QLabel#registeredApplicationName {{ background: transparent; color: {foreground}; font-weight: 600; font-size: 11px; }}
+            QLabel#registeredApplicationMeta, QLabel#registeredApplicationKind,
+            QLabel#registeredApplicationTechnology, QLabel#registeredApplicationVersion {{ background: transparent; color: {muted}; font-size: 11px; }}
+            QWidget#registeredApplicationVersionCell {{ background: transparent; border: none; }}
+            QWidget#registeredApplicationRow QLabel#registeredApplicationVersion[hasVersion="true"] {{
+                background-color: rgba(42, 170, 111, 0.10); color: #a7f3d0;
+                border: 1px solid #3bb987; border-radius: 11px;
+                padding: 2px 9px; min-height: 20px;
+                font-size: 11px; font-weight: 700;
+            }}
+            QFrame#registeredSelectedProjectPanel {{ background: {surface}; border: 1px solid {accent}; border-radius: 10px; }}
+            QWidget#registeredSelectedProjectDetails, QWidget#registeredSelectedProjectActions {{ background: transparent; border: none; }}
+            QFrame#registeredSelectedProjectSeparator {{ background: {border}; border: none; }}
+            QLabel#registeredSourceRefreshStatus {{ color: {muted}; background: {surface};
+                border: 1px solid {border}; border-radius: 6px; padding: 6px 10px;
+                font-size: 11px; }}
+            QLabel#registeredSelectedProjectIcon {{ background: {sidebar}; border: 1px solid {border}; border-radius: 10px; padding: 5px; }}
+            QWidget#registeredSelectedProjectFactRow, QLabel#registeredSelectedProjectFactIcon, QWidget#registeredActionCell, QWidget#registeredFilterCell {{ background: transparent; border: none; }}
+            QPushButton#registeredClearSelectionButton {{ background: {surface}; color: {muted};
+                border: 1px solid {border}; border-radius: 9px; padding: 0px;
+                font-size: 20px; font-weight: 500; text-align: center; }}
+            QPushButton#registeredClearSelectionButton:hover {{ background: {button_hover}; color: {foreground}; border-color: {accent}; }}
+            QLabel#registeredSelectedProjectName {{ color: {foreground}; background: transparent;
+                font-size: 14px; font-weight: 700; }}
+            QLabel#registeredSelectedProjectMeta {{ color: {muted}; background: transparent; font-size: 11px; }}
+            QLabel#registeredApplicationLastChecked {{ color: {muted}; background: transparent; font-size: 11px; }}
+            /* Standalone registry actions must have their own rounded boundary.
+               Adjacent controls are not a segmented-button group. */
+            QPushButton#registeredProjectActionButton {{ margin: 0; background: {surface}; color: {foreground};
+                border: 1px solid {border}; border-radius: 8px; padding: 4px 7px;
+                font-size: 11px; font-weight: 600; text-align: center; }}
+            QPushButton#registeredProjectActionButton:hover:enabled {{ background: {button_hover}; border-color: {accent}; }}
+            QPushButton#registeredApplicationFilter {{ margin: 0; background: {surface}; color: {foreground};
+                border: 1px solid {border}; border-radius: 7px; padding: 7px 12px; font-size: 12px; }}
+            QPushButton#registeredApplicationFilter:checked {{ background: {accent}; color: white;
+                border: 1px solid {accent}; font-weight: 700; }}
             QWidget#expertSourceFactPanel {{ background: transparent; border: none; }}
             QLabel#expertSourceFactValue {{ background: transparent; border: none;
                 color: {muted}; font-size: 11px; font-weight: 400; padding: 0; }}
@@ -113,6 +163,8 @@ def build_main_stylesheet(*, dark, bg, surface, foreground, muted, accent, borde
                 border: 1px solid {border}; border-radius: 16px; font-weight: 700; }}
             QLabel#releaseArtifactStepDot[activeStep="true"] {{ background: {accent};
                 border-color: {accent}; color: white; }}
+            QLabel#releaseArtifactStepDot[verifiedStep="true"] {{ background: #14866b;
+                border-color: #14866b; color: white; }}
             QLabel#releaseArtifactStepCaption {{ color: {foreground}; background: transparent;
                 font-size: 12px; font-weight: 600; }}
             QFrame#releaseArtifactStepConnector {{ background: {border}; border: none; }}
@@ -201,6 +253,30 @@ def build_main_stylesheet(*, dark, bg, surface, foreground, muted, accent, borde
             QPushButton#expertAdvancedToggle {{ min-height: 44px; font-weight: 600; }}
             QPushButton#expertSourceAdvancedInline {{ background: {surface}; color: {foreground}; border: 1px solid {border}; border-radius: 8px; font-weight: 600; padding: 0px; }}
             QPushButton#expertSourceAdvancedInline:hover {{ background: {button_hover}; }}
+            QFrame#expertSourceAnalysisPanel {{ background: {surface}; border: 1px solid {accent};
+                border-radius: 9px; }}
+            QWidget#expertSourceAnalysisBody, QWidget#expertSourceAnalysisGroupContainer {{
+                background: transparent; border: none; }}
+            QLabel#expertSourceAnalysisDisclaimer {{ color: {muted}; font-size: 11px; }}
+            QLabel#expertAnalysisEvidenceHeading {{ color: {foreground}; font-size: 12px; font-weight: 700; }}
+            QPushButton#expertSourceAnalysisToggle {{
+                background: {surface}; color: {foreground}; border: none;
+                border-radius: 7px; padding: 0px 12px; text-align: left;
+                font-size: 12px; font-weight: 700; }}
+            QPushButton#expertSourceAnalysisToggle:hover {{ background: {button_hover}; }}
+            QDialog#expertSourceAnalysisDialog, QDialog#expertAnalysisEvidenceDetail {{
+                background: {bg}; color: {foreground}; }}
+            QLabel#expertAnalysisDialogSummary {{ font-size: 15px; font-weight: 700; }}
+            QPushButton#expertAnalysisGroupButton {{
+                text-align: left; padding: 2px 9px; color: {foreground};
+                background: {surface}; border: 1px solid {border};
+                border-radius: 7px; font-size: 11px; }}
+            QPushButton#expertAnalysisGroupButton[evidenceStatus="observed"] {{ border-left: 3px solid #2CB17E; }}
+            QPushButton#expertAnalysisGroupButton:hover {{
+                background: {button_hover}; border: 1px solid {accent}; }}
+            QTextEdit#expertAnalysisEvidenceText {{
+                background: {surface}; border: 1px solid {border};
+                border-radius: 8px; color: {foreground}; padding: 8px; }}
             QFrame#expertAdvancedToolGroup {{ background: transparent; border: 1px solid {border}; border-radius: 9px; }}
             QWidget#expertAdvancedGroupHeader {{ background: {surface}; border-radius: 9px; }}
             QPushButton#expertAdvancedGroupDisclosure {{ min-height: 44px; max-height: 44px;

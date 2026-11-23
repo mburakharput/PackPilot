@@ -16,7 +16,7 @@ def test_package_checkbox_has_explicit_checked_and_unchecked_states():
 
 def test_install_path_hint_only_for_windows_apps():
     assert "self.install_path_hint.setVisible(" in SOURCE
-    assert "APPLICATIONS[name] in ('rundows', 'paranoya')" in SOURCE
+    assert "self.registered_projects.get(APPLICATIONS[name], {}).get('kind') == 'windows'" in SOURCE
 
 
 def test_disabled_option_remains_readable():

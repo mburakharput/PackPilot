@@ -33,7 +33,17 @@ def main():
     if public.read_bytes() != public_pem(key):
         raise ValueError('Kurulum güven kökü kayıtlı imza anahtarıyla uyuşmuyor')
     raw = key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
-    base = {'schema': 1, 'app': 'Package-Pilotage', 'repository': 'mburakharput/Software-Releases',
+    from release_center_profiles import configured_mapping
+    from release_repository_identity import resolve_id
+    mapping = configured_mapping(Path.home() / '.package-pilotage' / 'release-center.json')
+    repository_id = mapping.get('default_repository_id')
+    if repository_id is None:
+        raise ValueError('Önce Geliştirici Profili üzerinden GitHub yayın deposunu ID ile seçip kaydedin')
+    chosen = resolve_id(repository_id)
+    if chosen['private']:
+        raise ValueError('Güncelleme deposu herkese açık olmalı')
+    base = {'schema': 1, 'app': 'PackPilot',
+            'repository': chosen['repository'], 'repository_id': repository_id,
             'public_key': public.name, 'key_sha256': hashlib.sha256(raw).hexdigest()}
     work = ROOT / 'local-state' / ('updater-build-' + version)
     if work.exists():

@@ -1,10 +1,12 @@
 from pathlib import Path
 
-SOURCE = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = (ROOT / 'main.py').read_text(encoding='utf-8')
+CONTROLS_SOURCE = (ROOT / 'source_tool_controls.py').read_text(encoding='utf-8')
 
 
 def test_full_fingerprint_visible_and_readonly():
-    assert "self.signing_fingerprint.setReadOnly(True)" in SOURCE
+    assert "self.signing_fingerprint.setReadOnly(True)" in CONTROLS_SOURCE
     assert "self.signing_fingerprint.setText(record['fingerprint'])" in SOURCE
 
 

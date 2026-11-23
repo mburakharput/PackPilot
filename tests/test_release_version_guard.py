@@ -1,6 +1,8 @@
 import json
 
 import pytest
+
+pytestmark = pytest.mark.usefixtures("registered_test_apps")
 from unittest.mock import patch
 
 import common_release_final
@@ -62,3 +64,10 @@ def test_final_publication_rechecks_version_before_github_mutation():
                 plan, 'publisher-key', approval='approved', api=api,
                 windows_test_override=common_release_final.windows_test_override_text('approved'))
     assert not api_calls
+
+
+def test_release_version_lookup_rejects_repository_switch_before_remote_access():
+    from release_version_guard import release_history
+    with pytest.raises(ValueError, match='Yayın deposu'):
+        release_history('rundows', repository='attacker/forged',
+                        api=lambda *a: pytest.fail('remote access should not occur'))

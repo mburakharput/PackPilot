@@ -3,7 +3,10 @@ from pathlib import Path
 from source_path_display import SOURCE_PLACEHOLDER, format_source_selection
 
 ROOT = Path(__file__).resolve().parents[1]
-MAIN = (ROOT / 'main.py').read_text(encoding='utf-8')
+MAIN = "\n".join(
+    (ROOT / filename).read_text(encoding="utf-8-sig")
+    for filename in ('main.py', 'main_page_builders.py', 'main_workflow_actions.py', 'source_drop_widgets.py')
+)
 
 
 def test_unselected_field_uses_requested_placeholder():
@@ -38,7 +41,7 @@ def test_dropped_source_flows_through_validation_and_refresh():
     accept = MAIN.split('    def _accept_automatic_local_source(self, selected, *, independent=False):',1)[1].split('    def _choose_local_folder(self):',1)[0]
     assert 'path.exists()' in accept
     assert "self._set_source_mode('computer')" in accept
-    assert 'self._update_category_workflow()' in accept
+    assert 'refresh_source_identity(self)' in accept  # r232 targeted refresh avoids a full workflow rebuild
     assert 'self._local_source_entries[app] = str(entrypoint)' in accept
 
 

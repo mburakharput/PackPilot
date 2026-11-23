@@ -1,10 +1,11 @@
+import pytest
 import json
 import unittest
 from types import SimpleNamespace
 from github_sync import REPOSITORIES
 from runner_evidence import inspect_build_evidence
 
-APP = next(iter(REPOSITORIES))
+APP = 'gh-test-owner-test-app'
 SHA = 'a' * 40
 LABELS = ['self-hosted', 'Windows', 'X64', 'paketleme-merkezi']
 
@@ -63,3 +64,8 @@ class EvidenceTests(unittest.TestCase):
 
 
 if __name__ == '__main__': unittest.main()
+
+
+@pytest.fixture(autouse=True)
+def example_repository(monkeypatch):
+    monkeypatch.setitem(REPOSITORIES, APP, 'test-owner/test-app')

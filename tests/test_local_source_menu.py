@@ -1,11 +1,15 @@
 from pathlib import Path
 import pytest
+pytestmark = pytest.mark.usefixtures("registered_test_apps")
 from local_source_prepare import (copy_project, inspect_project, prepare_project,
                                   project_root_for_entry, verify_prepared_project)
 from workflow import commands
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = (ROOT / 'main.py').read_text(encoding='utf-8')
+SOURCE = "\n".join(
+    (ROOT / filename).read_text(encoding="utf-8-sig")
+    for filename in ('main.py', 'main_navigation_workspace.py', 'main_workflow_actions.py')
+)
 
 
 def test_sidebar_contains_independent_source_selection_and_footer():
@@ -21,22 +25,18 @@ def test_sidebar_contains_independent_source_selection_and_footer():
 
 def test_local_source_uses_copy_not_github_sync(tmp_path):
     source = tmp_path / 'input'; source.mkdir()
-    stages = commands('mizansen', tmp_path / 'output', package=False, local_source=source)
-    assert stages[0][1][1].endswith('local_source_prepare.py')
-    assert 'github_sync.py' not in stages[0][1][1]
+    with pytest.raises(ValueError, match='eski iş akışında çalıştırılamaz'):
+        commands('mizansen', tmp_path / 'output', package=False, local_source=source)
+    # Source copying is instead performed by the generic owned-source staging
+    # route; the legacy command must not invoke GitHub or a build.
 
 
 def test_local_source_workflow_marks_special_preflight_as_copy(tmp_path):
     source = tmp_path / 'input'
     source.mkdir()
-    stages = commands('ogretmen-asistani', tmp_path / 'output',
-                       expected_version='1.0.1', package=True, local_source=source)
-    preflight = stages[1][1]
-    assert '--local-copy' in preflight
-    assert '--expected-version' in preflight
-    build = stages[-1][1]
-    assert build[1].endswith('profile_build_cli.py')
-    assert '--expected-version' in build
+    with pytest.raises(ValueError, match='eski iş akışında çalıştırılamaz'):
+        commands('ogretmen-asistani', tmp_path / 'output',
+                 expected_version='1.0.1', package=True, local_source=source)
 
 
 def test_local_copy_ignores_private_files_and_keeps_source(tmp_path):
@@ -143,7 +143,7 @@ def test_local_python_profile_reads_requirements_without_installing_them(tmp_pat
     result = inspect_project(entry, 'rundows')
     assert result['technology']['primary'] == 'python'
     assert result['dependencies'] == ['PySide6', 'pytest']
-    assert result['profile_build_supported'] is True
+    assert result['profile_build_supported'] is False  # Legacy profile permission is retired; generic builder is separate.
     assert result['technology']['build_verified'] is False
 
 

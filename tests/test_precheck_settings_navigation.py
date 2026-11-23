@@ -1,11 +1,12 @@
 from pathlib import Path
 
 SOURCE = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+PRECHECK = (Path(__file__).resolve().parents[1] / 'precheck_panel_actions.py').read_text(encoding='utf-8')
 QSS = (Path(__file__).resolve().parents[1] / 'theme_stylesheet.py').read_text(encoding='utf-8')
 
 
 def test_precheck_tools_button_opens_tools_tab():
-    assert 'settings.clicked.connect(self._open_required_tools_settings)' in SOURCE
+    assert 'settings.clicked.connect(self._open_required_tools_settings)' in PRECHECK
     section = SOURCE.split('def _open_required_tools_settings(self):', 1)[1].split('def _save_settings_publisher(', 1)[0]
     assert 'self._open_settings()' in section
     assert 'if self.stage_stack.currentWidget() is self.settings_page:' in section

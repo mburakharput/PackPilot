@@ -53,7 +53,7 @@ def test_windows_suite_folder_zip_and_release_wrapper(tmp_path):
         'desktop/desktop.py': '', 'host/helper.spec': '',
         'installer/build-windows.ps1': 'throw "metadata only"',
         'installer/Example.iss': '[Setup]\nAppPublisher=Example Studio',
-        'branding/example.ico': ICON, 'extension/package.json': '{"name":"example-extension"}',
+        'branding/example.png': ICON, 'extension/package.json': '{"name":"example-extension"}',
         'tests/test_example.py': 'def test_example(): assert True',
     }
     root = tmp_path / 'release' / 'source'
@@ -68,7 +68,7 @@ def test_windows_suite_folder_zip_and_release_wrapper(tmp_path):
         assert result['publisher'] == 'Example Studio'
         assert result['entry'] == 'desktop/desktop.py'
         assert result['recipe'] == 'installer/build-windows.ps1'
-        assert result['test_recipe'] == 'python -m pytest -q tests'
+        assert result['test_recipe'] == 'Python · pytest'
         assert result['_icon_bytes'] == ICON
 
 
@@ -97,7 +97,7 @@ def test_dotnet_app_with_test_project_and_nested_icon(tmp_path):
     profile = inspect_profile(str(tmp_path), include_icon=True)
     assert profile['name'] == 'Client'
     assert profile['recipe'] == 'Client/Client.csproj'
-    assert profile['test_recipe'] == 'dotnet test tests/Client.Tests/Client.Tests.csproj'
+    assert profile['test_recipe'] == '.NET · dotnet test'
     assert profile['_icon_bytes'] == ICON
 
 
@@ -111,12 +111,12 @@ def test_source_first_eight_expert_stages(tmp_path, monkeypatch):
     app = QApplication.instance() or QApplication([])
     monkeypatch.setattr(main.MainWindow, '_load_config', lambda self: {'usage_mode': 'manual'})
     monkeypatch.setattr(main.MainWindow, '_save_config', lambda self: None)
-    window = main.MainWindow()
     sha = 'a' * 40
     repo = 'example/pilot'
     api_calls = []
 
-    def github_api(endpoint):
+    def github_api(endpoint, *, timeout=10):
+        assert 0 < timeout <= 30
         api_calls.append(endpoint)
         if endpoint == 'repos/' + repo:
             return {'full_name': repo, 'default_branch': 'main'}
@@ -131,16 +131,35 @@ def test_source_first_eight_expert_stages(tmp_path, monkeypatch):
         return {'type': 'file', 'encoding': 'base64', 'size': len(raw),
                 'content': base64.b64encode(raw).decode()}
 
+    # Install the fake transport before MainWindow startup. Startup can
+    # already initiate a read-only preview; a real HTTP request there would
+    # monopolize the bounded inspection worker and make this test time out.
     monkeypatch.setattr(github, '_api', github_api)
+    # This is a UI contract test of all eight stages, not a concurrency test.
+    # Deliver the same validated inspection result deterministically through
+    # the production Qt completed signal. Worker queue/retirement is covered
+    # by dedicated source_inspection_worker tests; competing startup jobs must
+    # not add a 20-second network race to a layout test.
+    from PySide6.QtCore import QTimer
+    from source_inspection_worker import inspect_source_safely
+    def deterministic_inspection(**kwargs):
+        rid, context = kwargs['request_id'], kwargs['context']
+        result = inspect_source_safely(context, kwargs['inspect_profile'], kwargs['field_names'])
+        icon = result.pop('_icon_bytes', None)
+        QTimer.singleShot(0, lambda: kwargs['signals'].completed.emit(rid, context, result, icon))
+        return True
+    monkeypatch.setattr('source_inspection_worker.start_source_inspection', deterministic_inspection)
+    window = main.MainWindow()
     launches = []
     monkeypatch.setattr(window, '_launch', lambda command, *a, **kw: launches.append(command))
     monkeypatch.setattr(QMessageBox, 'question', lambda *a, **kw: QMessageBox.Yes)
 
     def wait_for_profile():
-        deadline = time.monotonic() + 6
+        deadline = time.monotonic() + 20
         while window._expert_source_pending and time.monotonic() < deadline:
             QTest.qWait(20)
-        assert not window._expert_source_pending and not window._expert_source_error
+        assert not window._expert_source_pending, "inspection remained pending"
+        assert not window._expert_source_error, (window._expert_source_error_detail, api_calls)
 
     def check_stages():
         assert not window.selected_application_id()

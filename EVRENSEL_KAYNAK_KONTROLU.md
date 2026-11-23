@@ -1,7 +1,0 @@
-# Evrensel kaynak ve çalışma bileşeni ön kontrolü — 1.2.5
-
-`universal_resource_audit.inspect_source()` salt okunur çalışır; projedeki hiçbir kodu çalıştırmaz. 24 ekosistem/tür için manifest işaretlerini ve çalışma zamanı kategorilerini tanır: Python, Electron, Node.js, Next.js, .NET, Java, Kotlin, C/C++, Rust, Go, Flutter, Dart, PHP, Ruby, Swift, Android, iOS, Unity, Godot, Tauri, Qt, tarayıcı eklentileri, C# ve PowerShell.
-
-Bu **tanıma kapsamı**, hepsi için tek tık Windows EXE oluşturma desteği anlamına gelmez. Mevcut derleme reçeteleri Python, Electron, Node/Next.js, .NET, Java, C/C++ ve tarayıcı eklentisi için sınırlı biçimde sürer. Ön kontrol çıktısı `SOURCE_RESOURCE_AUDIT` satırında JSON'dur: işaretler, kullanılan çalışma zamanı kategorileri, mevcut varlık klasörleri, açıkça bildirilmiş mevcut/eksik dosyalar ve belirsiz yollar. Eksik görünen manifest yolları `SOURCE_RESOURCE_REVIEW_REQUIRED` ile raporlanır; bazı dosyalar derleme sırasında oluştuğu için bu ön kontrol otomatik olarak derlemeyi engellemez. Son çıktı doğrulaması ayrı tutulur. Dinamik kaynak yolları güvenle otomatik çözülemez ve ayrıca inceleme gerektirir.
-
-Ön kontrol tek başına çalışma zamanı dosyalarını otomatik paketlemez, .NET self-contained publish, Java JRE gömme, WebView2, Qt platform eklentileri, native DLL'ler, imza ve kurulu uygulama açılış kanıtını garanti etmez. Bunlar ekosisteme özgü adapter, bağımlılık çözümlemesi ve gerçek Windows kurulumu/smoke testleri gerektirir. Bu sürümde bunlar destekleniyor gibi gösterilmez.

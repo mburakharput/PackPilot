@@ -1,5 +1,6 @@
 """Category-specific local workflow; no side effects or publication authority."""
-from catalog import APPLICATIONS, SELF_APP
+from project_registry import registry_path
+from catalog import SELF_APP
 
 
 def stages(kind):
@@ -11,13 +12,17 @@ def stages(kind):
 
 
 def kind_for(app):
+    """Resolve application type only from user-owned project records.
+
+    No bundled repository, slug or former application catalogue grants an
+    implicit kind. PackPilot source archives retain their self-update type.
+    """
     if app == SELF_APP:
         return 'source-zip'
-    if app not in APPLICATIONS.values():
-        from project_registry import load
-        from pathlib import Path
-        custom = next((p for p in load(Path(__file__).parent / 'local-state' / 'projects.json') if p['id'] == app and p['enabled']), None)
-        if custom is None:
-            raise ValueError('Bilinmeyen proje')
-        return custom['kind']
-    return 'extension' if app in ('izrota', 'e-okul-yardimcisi') else 'windows'
+    from project_registry import load
+    from pathlib import Path
+    projects = load(registry_path())
+    match = next((p for p in projects if p['id'] == app and p['enabled']), None)
+    if match is None:
+        raise ValueError('Uygulama Uygulamalarım üzerinden kaydedilmeli')
+    return match['kind']

@@ -207,19 +207,16 @@ def windows_project(source, app, package=False, expected_version=None, output=No
 
 
 def paranoya(source, package=False, expected_version=None, output=None):
-    from paranoya_build import REQUIRED, run, VERSION
-    for item in REQUIRED:
-        safe_file(source, item)
-    contents = safe_file(source, 'installer/ParaNoya.iss').read_text(encoding='utf-8-sig')
-    match = VERSION.search(contents)
-    if not match or (expected_version and expected_version != match.group(1)):
-        raise ValueError('ParaNoya sürümü doğrulanamadı')
-    print('ParaNoya kaynak ve sürüm doğrulandı:', match.group(1))
-    if package:
-        from installer_policy import validate_inno_setup
-        validate_inno_setup(source / 'installer' / 'ParaNoya.iss', app_name='ParaNoya')
-        run(source, expected_version)
-    return None
+    """Fail closed: retired name-specific builder is not an authorized recipe.
+
+    User-registered applications instead use the reviewed, technology-based
+    common_local_build -> generic_exe path. This legacy CLI cannot provide the
+    generic job's source/test/receipt evidence or explicit authorization.
+    """
+    raise ValueError(
+        'Eski ParaNoya özel derlemesi kaldırıldı. Uygulamayı Uygulamalarım içinden '
+        'seçip ortak kaynak incelemesi, test ve derleme işlemini başlatın.'
+    )
 
 
 def source_check(source, app, package=False, expected_version=None, output=None, local_copy=False):

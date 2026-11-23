@@ -8,15 +8,18 @@ def test_custom_application_delegate_removes_native_focus_only():
     assert 'class _ApplicationListDelegate(QStyledItemDelegate)' in source
     assert 'def paint(self, painter, option, index):' in source
     assert '        return' in source.split('class _ApplicationListDelegate', 1)[1].split('class RecoveryPanel', 1)[0]
-    assert "row_widget.setProperty('selected', item is current)" in source
+    assert "row_widget.setProperty('selected', item is current and selected)" in source
     assert 'self.projects.setItemDelegate(_ApplicationListDelegate(self.projects))' in source
     assert 'self.projects.setItemWidget(item, self._project_row(p, icon))' in source
 
 
 def test_sidebar_brand_mark_is_real_bundled_asset_and_updater_is_safe():
-    source = (ROOT / 'main.py').read_text(encoding='utf-8')
+    source = "\n".join(
+        (ROOT / filename).read_text(encoding="utf-8-sig")
+        for filename in ('main.py', 'main_navigation_workspace.py')
+    )
     assert (ROOT / 'assets' / 'packpilot-logo.png').is_file()
-    assert "self.sidebar_brand_icon.setFixedSize(30, 30)" in source
+    assert "self.sidebar_brand_icon.setFixedSize(26, 26)" in source
     assert "self.sidebar_brand_name = QLabel('PackPilot')" in source
     assert 'self.sidebar_update_button.clicked.connect(self._check_updates_from_sidebar)' in source
     assert 'panel.check()  # Signed check only' in source

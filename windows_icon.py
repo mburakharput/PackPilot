@@ -44,20 +44,52 @@ def extract_executable_icon(executable, destination):
     return Path(destination)
 
 
+
+def validate_svg_artwork(text):
+    """Reject active/external SVG content before delegating rendering to Qt."""
+    import re
+    if not isinstance(text, str) or len(text) > 2 * 1024 * 1024:
+        raise ValueError('SVG simgesi çok büyük veya geçersiz.')
+    forbidden = (r'<!DOCTYPE|<!ENTITY|<\s*(?:script|foreignObject|iframe|image|use)\b',
+                 r'\b(?:xlink:)?href\s*=', r'\bon[a-z]+\s*=',
+                 r'@import\b|url\(\s*[^#\s]')
+    if any(re.search(pattern, text, re.I) for pattern in forbidden):
+        raise ValueError('SVG simgesi etkin içerik, dış kaynak veya bağlantı içeremez.')
+    from xml.etree import ElementTree
+    try:
+        root = ElementTree.fromstring(text)
+    except ElementTree.ParseError as exc:
+        raise ValueError('SVG simgesi geçerli XML değil.') from exc
+    if root.tag != '{http://www.w3.org/2000/svg}svg':
+        raise ValueError('Simge SVG kök öğesi içermiyor.')
+
+
 def prepare_icon(source, destination):
     from PySide6.QtGui import QImageReader, QImage, QPainter
     from PySide6.QtCore import QByteArray, QBuffer, QIODevice, Qt
     source, destination = Path(source), Path(destination)
+    from local_source_prepare import _path_has_link_component
+    if _path_has_link_component(source) or _path_has_link_component(destination):
+        raise ValueError('Simge yolu bağlantı içeremez.')
+    if not source.is_file() or source.stat().st_size > 20 * 1024 * 1024:
+        raise ValueError('Simge dosyası bulunamadı veya boyut sınırını aşıyor.')
     if source.suffix.lower() == '.svg':
         import re
         if source.stat().st_size > 2*1024*1024:
             raise ValueError('SVG simgesi çok büyük.')
         text=source.read_text(encoding='utf-8-sig')
-        if re.search(r'<!DOCTYPE|<!ENTITY|\b(?:xlink:)?href\s*=|url\(\s*[^#\s]',text,re.I):
-            raise ValueError('SVG simgesi dış kaynak veya bağlantı içeremez.')
+        validate_svg_artwork(text)
     if destination.exists() or destination.is_symlink():
         raise ValueError('Simge hedefi yeni çalışma dosyası olmalı.')
     reader = QImageReader(str(source))
+    size = reader.size()
+    if size.width() > 8192 or size.height() > 8192 or reader.imageCount() > 64:
+        raise ValueError('Simge görüntü boyutu veya kare sayısı sınırını aşıyor.')
+    if source.suffix.lower() == '.svg' and size.isValid():
+        # Rasterize the vector at the largest output frame, rather than
+        # enlarging a low-resolution image rendered at the SVG's default size.
+        size.scale(256, 256, Qt.KeepAspectRatio)
+        reader.setScaledSize(size)
     images = []
     for index in range(max(1, reader.imageCount())):
         reader.jumpToImage(index)

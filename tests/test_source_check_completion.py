@@ -14,7 +14,10 @@ def test_source_check_failure_is_not_success(tmp_path):
 
 
 def test_main_detects_check_only_workflow():
-    main = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+    main = "\n".join(
+        (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
+        for filename in ('main.py', 'worker_operation_classification.py')
+    )
     assert "program == 'workflow.py' and '--check-only' in command" in main
 
 

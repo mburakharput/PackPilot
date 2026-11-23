@@ -4,7 +4,10 @@ import sys
 from safe_cancel_policy import can_cancel
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = (ROOT / 'main.py').read_text(encoding='utf-8')
+SOURCE = "\n".join(
+    (ROOT / filename).read_text(encoding="utf-8-sig")
+    for filename in ('main.py', 'main_window_chrome.py', 'worker_operation_start.py')
+)
 
 
 def test_readonly_checks_may_be_cancelled():

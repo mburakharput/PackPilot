@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "app": "PackPilot",
+  "commands": [
+    [
+      "python",
+      "tools/run_audit_tests.py",
+      "-v",
+      "tests"
+    ]
+  ],
+  "inputs": [
+    "tools/run_audit_tests.py",
+    "requirements-test.txt",
+    "requirements.txt"
+  ]
+}

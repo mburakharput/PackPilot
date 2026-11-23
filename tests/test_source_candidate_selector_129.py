@@ -51,6 +51,10 @@ def test_backend_receives_selected_dotnet_recipe():
     source = Path(__file__).parents[1].joinpath('generic_exe.py').read_text(encoding='utf-8')
     assert "selected_recipe=getattr(args, 'recipe', None)" in source or 'selected_recipe=getattr(args, "recipe", None)' in source
     assert "parser.add_argument('--recipe'" in source
-    gui = Path(__file__).parents[1].joinpath('main.py').read_text(encoding='utf-8')
+    gui = ("\n".join((
+    Path(__file__).parents[1].joinpath('main.py').read_text(encoding='utf-8'),
+    Path(__file__).parents[1].joinpath('generic_exe.py').read_text(encoding='utf-8'),
+    Path(__file__).parents[1].joinpath('main_workflow_actions.py').read_text(encoding='utf-8'),
+)))
     assert "command.extend(['--recipe', selected_recipe])" in gui
     assert "len(options['dotnet_projects']) > 1 and not selected_recipe" in gui

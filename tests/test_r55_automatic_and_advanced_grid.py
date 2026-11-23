@@ -2,7 +2,10 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MAIN = (ROOT / 'main.py').read_text(encoding='utf-8')
+MAIN = "\n".join(
+    (ROOT / filename).read_text(encoding="utf-8-sig")
+    for filename in ('main.py', 'expert_stage_controls.py', 'main_page_builders.py')
+)
 STAGE = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
 
 

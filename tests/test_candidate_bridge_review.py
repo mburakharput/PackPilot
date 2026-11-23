@@ -4,7 +4,13 @@ from candidate_bridge_review import review_local_candidate, main
 from github_sync import REPOSITORIES
 import pytest
 
-APP = next(iter(REPOSITORIES))
+APP = 'gh-test-owner-test-app'
+
+
+@pytest.fixture(autouse=True)
+def example_repository(monkeypatch):
+    # Test-only GitHub project; never writes to the user registry/catalog.
+    monkeypatch.setitem(REPOSITORIES, APP, 'test-owner/test-app')
 SHA = 'a' * 40
 
 

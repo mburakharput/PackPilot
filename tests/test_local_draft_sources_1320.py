@@ -29,7 +29,7 @@ def test_folder_zip_and_explicit_file_share_entry_choice(project, tmp_path):
     for selected in (project, archive, project / 'main.py'):
         info = describe(selected)
         assert choose(info) == 'main.py'
-    assert sorted(p.name for p in tmp_path.iterdir()) == ['project', 'project.zip']
+    assert sorted(p.name for p in tmp_path.iterdir() if p.name != 'ui-profile') == ['project', 'project.zip']
 
 
 def test_wrapped_folder_and_zip_agree_with_worker_root(project, tmp_path):
@@ -89,26 +89,20 @@ def test_archive_link_member_is_rejected_without_extracting(tmp_path):
 
 
 @pytest.mark.parametrize('kind', ['folder', 'zip', 'entry'])
-def test_worker_dispatches_local_source_to_existing_candidate_engine(project, tmp_path, monkeypatch, kind):
+def test_retired_draft_engine_refuses_registered_project_without_touching_source(project, tmp_path, monkeypatch, kind, registered_test_apps):
+    """A legacy draft route must never bypass registered generic build gates."""
     import automatic_draft_pipeline as pipeline
     import local_delivery
     import managed_full_draft_pipeline
-    calls = []
     monkeypatch.setattr(managed_full_draft_pipeline, 'preflight_signing', lambda *a: None)
-    def candidate(jobs, app, version, source, entry):
-        calls.append((source, entry.relative_to(source).as_posix()))
-        assert (source / 'main.py').read_text() == 'print("source")'
-        return Path(jobs) / 'job-dispatch-fixture'
-    monkeypatch.setattr(local_delivery, 'prepare', candidate)
-    monkeypatch.setattr(pipeline, 'continue_draft', lambda *a, **k: {'dispatch_only': True})
-    source = (archive_project(project, tmp_path / 'project.zip') if kind == 'zip'
-              else project / 'main.py' if kind == 'entry' else project)
-    result = pipeline.prepare(tmp_path / 'Jobs', 'rundows', '1.2.3', 'config', 'trusted',
-                              source=source, authorized=True)
-    assert result == {'dispatch_only': True} and len(calls) == 1
-    assert calls[0][1] == 'main.py'
-    if kind == 'zip':
-        assert not calls[0][0].exists()  # Owned unpack workspace is cleaned.
+    monkeypatch.setattr(local_delivery, 'prepare', lambda *a: pytest.fail('legacy candidate engine must not execute'))
+    selected = archive_project(project, tmp_path / 'project.zip') if kind == 'zip' else (
+        project / 'main.py' if kind == 'entry' else project)
+    # Entry selection is still supported by the new source-neutral path.
+    assert choose(describe(selected)) == 'main.py'
+    with pytest.raises(ValueError, match='eski iş akışında çalıştırılamaz'):
+        pipeline.prepare(tmp_path / 'Jobs', 'rundows', '1.2.3', 'config', 'trusted',
+                         source=selected, authorized=True)
     assert (project / 'main.py').read_text() == 'print("source")'
 
 
@@ -132,11 +126,22 @@ def window(tmp_path, monkeypatch):
     import main
     import release_center_panel
     from PySide6.QtWidgets import QApplication
-    from catalog import APPLICATIONS
+    from project_registry import save_project
+    registry = tmp_path / 'projects.json'
+    save_project(registry, {'id': 'fixture', 'name': 'Fixture',
+                            'repository': 'owner/fixture', 'kind': 'windows'})
+    monkeypatch.setattr(main, 'registry_path', lambda: registry)
+    monkeypatch.setattr('project_registry.registry_path', lambda: registry)
+    monkeypatch.setattr('github_sync.registry_path', lambda: registry)
+    monkeypatch.setattr('operation_queue_dialog.QUEUE_FILE', tmp_path / 'queue.json')
+    test_temp = tmp_path / 'runtime'
+    test_temp.mkdir()
+    monkeypatch.setattr('tempfile.tempdir', str(test_temp))
+    monkeypatch.setattr(main.QMessageBox, 'warning', lambda *_: main.QMessageBox.Ok)
     monkeypatch.setattr(main, 'CONFIG_PATH', tmp_path / 'settings.json')
     monkeypatch.setattr('output_paths.desktop_path', lambda: tmp_path)
     monkeypatch.setattr(main.MainWindow, '_load_config', lambda self: {
-        'saved_project_profiles': list(APPLICATIONS.values()), 'window_layout': 'wide'})
+        'github_registry_migrated': True, 'window_layout': 'wide'})
     monkeypatch.setattr(main.MainWindow, '_save_config', lambda self: None)
     monkeypatch.setattr(release_center_panel.RepositoryListWorker, 'run',
                         lambda self: self.completed.emit([], ''))
@@ -146,7 +151,7 @@ def window(tmp_path, monkeypatch):
     app.setFont(QFont('Segoe UI', 9))
     widget = main.MainWindow()
     widget.show()
-    widget.app_choice.setCurrentText('RunDows')
+    widget.app_choice.setCurrentText('Fixture')
     widget._set_source_mode('computer')
     widget.version.setText('1.2.3')
     app.processEvents()
@@ -180,38 +185,33 @@ def test_gui_launches_same_pipeline_with_explicit_source(window, project, tmp_pa
     assert '--test-only' in command and '--preflight-build' in command
 
 
-def test_gui_cancel_ambiguous_entry_starts_no_work(window, project, monkeypatch):
-    import main
-    (project / 'app.py').write_text('print("second")')
-    window._local_source_entries['rundows'] = str(project)
-    window._local_source_folders['rundows'] = str(project)
-    monkeypatch.setattr(main.QInputDialog, 'getItem', lambda *a: ('app.py', False))
-    monkeypatch.setattr(window, '_launch', lambda *a, **k: pytest.fail('cancelled source ran'))
-    window._prepare_full_draft()
+@pytest.mark.parametrize('picked', [False, True])
+def test_local_draft_uses_shared_source_picker(picked, tmp_path):
+    from release_workflow_actions import ReleaseWorkflowActionsMixin
 
+    class Host(ReleaseWorkflowActionsMixin):
+        source_mode = 'github'
+        source = None
+        started = None
 
-def test_gui_ambiguous_choice_reaches_same_worker_and_draft_approval_remains_required(window, project, monkeypatch):
-    import main
-    import signing_manager
-    (project / 'app.py').write_text('print("second")')
-    window._local_source_entries['rundows'] = str(project)
-    window._local_source_folders['rundows'] = str(project)
-    monkeypatch.setattr(main.QInputDialog, 'getItem', lambda *a: ('app.py', True))
-    # Selecting a new source may clear the previously displayed version hint.
-    # Explicit user version is supplied after the new source was selected.
-    window.version.setText('1.2.3')
-    monkeypatch.setattr(signing_manager, 'key_status', lambda *a: {'fingerprint': 'fixture'})
-    monkeypatch.setattr(window, '_release_public_key', lambda: 'trusted.pem')
-    launches = []
-    monkeypatch.setattr(window, '_launch', lambda command, *a, **k: launches.append(command))
-    monkeypatch.setattr(main.QMessageBox, 'question', lambda *a: main.QMessageBox.No)
-    window._prepare_full_draft()
-    assert launches == []
-    monkeypatch.setattr(main.QMessageBox, 'question', lambda *a: main.QMessageBox.Yes)
-    window._prepare_full_draft()
-    assert len(launches) == 1
-    command = launches[0]
-    assert command[command.index('--entrypoint') + 1] == 'app.py'
+        def _set_source_mode(self, mode):
+            self.source_mode = mode
+
+        def _expert_profile_context(self):
+            return ('fixture', self.source_mode, self.source)
+
+        def _choose_unified_local_source(self, *, independent):
+            assert independent is True
+            if picked:
+                self.source = str(tmp_path)
+
+        def _start_automatic_stages(self, **options):
+            self.started = options
+
+    host = Host()
+    host._prepare_local_draft()
+    assert host.source_mode == 'computer'
+    assert host.started == ({'release': True, 'setup': True} if picked else None)
 
 
 @pytest.mark.parametrize('width,height', [(800, 600), (1280, 850)])

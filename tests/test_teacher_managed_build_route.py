@@ -41,41 +41,28 @@ def test_teacher_build_plan_routes_to_existing_windows_builder(tmp_path, monkeyp
                        'Bypass', '-File', str(tmp_path / 'desktop' / 'build-windows.ps1')]
 
 
-def test_common_local_build_uses_profile_command(monkeypatch, tmp_path):
+def test_common_local_build_rejects_unregistered_teacher_profile(tmp_path, monkeypatch):
     _teacher_source(tmp_path)
-    _public_config(monkeypatch)
-    command = plan(tmp_path, 'ogretmen-asistani', '1.0.1', tmp_path / 'unused-output')
-    assert command[-1].endswith('desktop\\build-windows.ps1')
-
-
-def test_teacher_build_route_fails_closed_without_public_runtime_config(tmp_path, monkeypatch):
-    _teacher_source(tmp_path)
-    monkeypatch.delenv('NEXT_PUBLIC_SUPABASE_URL', raising=False)
-    monkeypatch.delenv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', raising=False)
-    with pytest.raises(ValueError, match='NEXT_PUBLIC_SUPABASE_URL'):
+    monkeypatch.setattr('project_registry.load', lambda _: [])
+    with pytest.raises(ValueError, match='Uygulama kaydı bulunamadı'):
         plan(tmp_path, 'ogretmen-asistani', '1.0.1', tmp_path / 'unused-output')
 
 
-def test_teacher_build_route_rejects_version_disagreement(tmp_path, monkeypatch):
-    _teacher_source(tmp_path, builder_version='1.0.2')
-    _public_config(monkeypatch)
-    with pytest.raises(ValueError, match='sürüm veya Windows kurulum tarifi uyuşmuyor'):
-        plan(tmp_path, 'ogretmen-asistani', '1.0.1', tmp_path / 'unused-output')
-
-
-def test_single_click_workflow_uses_same_teacher_candidate_builder(tmp_path, monkeypatch):
-    monkeypatch.setattr(application_profiles, 'build_command',
-                        lambda app, source, version: ['powershell.exe', '-File',
-                                                       str(Path(source) / 'desktop' / 'build-windows.ps1')])
-    stages = commands('ogretmen-asistani', tmp_path / 'checkout',
-                      expected_version='1.0.1', package=True)
-    assert stages[-2][0] == 'Uygulama testlerini çalıştır'
-    assert stages[-2][1][1].endswith('profile_test_cli.py')
-    assert stages[-1][1][1].endswith('profile_build_cli.py')
-    assert stages[-1][1][-2:] == ['--expected-version', '1.0.1']
+def test_registered_teacher_cannot_use_retired_name_based_workflow(tmp_path, monkeypatch):
+    from project_registry import save_project
+    registry = tmp_path / 'registry.json'
+    save_project(registry, {'id': 'ogretmen-asistani', 'name': 'Öğretmen Asistanı',
+                            'repository': 'owner/ogretmen-asistani', 'kind': 'windows'})
+    monkeypatch.setattr('workflow.registry_path', lambda: registry)
+    with pytest.raises(ValueError, match='genel teknoloji tabanlı'):
+        commands('ogretmen-asistani', tmp_path / 'checkout',
+                 expected_version='1.0.1', package=True)
 
 
 def test_profile_build_cli_resolves_recipe_only_after_source_exists(tmp_path, monkeypatch):
+    import sys
+    if sys.platform != 'win32':
+        pytest.skip('Windows kurulum betiği yürütme sözleşmesi yalnız Windows üzerinde doğrulanır')
     _teacher_source(tmp_path)
     _public_config(monkeypatch)
     iscc = tmp_path / 'Inno Setup 6' / 'ISCC.exe'
@@ -127,7 +114,9 @@ def test_teacher_installer_has_exact_managed_output_identity(tmp_path):
     assert candidate == tmp_path / 'release' / 'OgretmenAsistani-1.0.1-Setup-x64.exe'
 
 
-def test_teacher_installer_can_use_shared_windows_receipt_and_output_staging(tmp_path):
+def test_teacher_installer_must_have_independent_schema2_receipt_before_staging(tmp_path):
+    """A valid PE header alone never confers managed build evidence."""
+    from build_receipt import ReceiptError
     candidate = resolve_candidate(tmp_path, 'ogretmen-asistani', '1.0.1')
     candidate.parent.mkdir()
     pe = bytearray(256)
@@ -135,11 +124,11 @@ def test_teacher_installer_can_use_shared_windows_receipt_and_output_staging(tmp
     pe[60:64] = (128).to_bytes(4, 'little')
     pe[128:132] = b'PE\x00\x00'
     candidate.write_bytes(pe)
-    data = receipt(candidate, 'ogretmen-asistani', '1.0.1', kind='windows')
-    staged, staged_receipt = stage(candidate, tmp_path / 'managed-output',
-                                   'ogretmen-asistani', '1.0.1')
-    assert staged.name == candidate.name
-    assert verify_receipt(staged, staged_receipt)['sha256'] == data['sha256']
+    with pytest.raises(ReceiptError, match='schema=2'):
+        receipt(candidate, 'ogretmen-asistani', '1.0.1', kind='windows')
+    with pytest.raises(ReceiptError, match='schema=2'):
+        stage(candidate, tmp_path / 'managed-output', 'ogretmen-asistani', '1.0.1')
+    assert not (tmp_path / 'managed-output').exists()
 
 
 def test_teacher_release_version_comes_from_builder_and_inno_recipe(tmp_path):

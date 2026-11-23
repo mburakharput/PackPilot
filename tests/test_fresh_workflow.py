@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+pytestmark = pytest.mark.usefixtures("registered_test_apps")
 import workflow
 
 
@@ -142,8 +143,7 @@ def test_owned_cleanup_removes_windows_readonly_checkout_files(tmp_path):
 
 
 def test_delivered_windows_output_requires_fresh_receipt(tmp_path):
-    from build_receipt import receipt
-    from receipt_store import store
+    from tests.schema2_fixture import store_windows_candidate
 
     source = tmp_path / 'source'
     source.mkdir()
@@ -157,8 +157,7 @@ def test_delivered_windows_output_requires_fresh_receipt(tmp_path):
     payload[0x3c:0x40] = (64).to_bytes(4, 'little')
     payload[64:68] = b'PE\0\0'
     artifact.write_bytes(payload)
-    data = receipt(artifact, 'rundows', '1.2.3', kind='windows')
-    store(artifact, data)
+    data = store_windows_candidate(artifact, 'rundows', '1.2.3')
 
     verified = workflow._verify_delivered_windows_output(
         'rundows', source, output, artifact.stat().st_mtime - 5)
@@ -171,7 +170,10 @@ def test_delivered_windows_output_requires_fresh_receipt(tmp_path):
                                                   artifact.stat().st_mtime - 5)
 
 
-def test_gui_one_click_uses_fresh_workspace():
-    source = Path(__file__).resolve().parents[1].joinpath('main.py').read_text(encoding='utf-8')
-    assert "'--fresh-workspace'" in source
-    assert "'--output', str(self._output_destination(app))" in source
+def test_gui_generic_packaging_stages_source_in_managed_pipeline():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / 'main_workflow_actions.py').read_text(encoding='utf-8')
+    assert 'def _start_generic_package(' in source
+    assert "source_args = ['--source', raw]" in source
+    assert "source_args = ['--github', repository(raw)]" in source
+    assert 'require_test_evidence=True' in source

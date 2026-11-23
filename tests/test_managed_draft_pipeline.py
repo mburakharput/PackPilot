@@ -4,6 +4,9 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import pytest
 import managed_draft_pipeline as pipeline
+# Import before test doubles patch common_job_workspace.validate/state.
+# common_job_sign binds those functions at import time.
+import common_job_sign
 
 
 def test_unapproved_draft_never_accesses_job():
@@ -63,7 +66,9 @@ def test_success_creates_draft_never_publishes(monkeypatch, tmp_path):
 
 
 def test_gui_has_combined_button_and_confirmation():
-    text = (Path(__file__).parents[1] / 'main.py').read_text(encoding='utf8')
-    assert 'self.draft_pipeline_button.clicked.connect(self._sign_and_prepare_draft)' in text
-    assert "'--approve-draft'" in text
-    assert 'QMessageBox.question(self, \'İmzala ve GitHub taslağı oluştur\'' in text
+    root = Path(__file__).parents[1]
+    controls = (root / 'expert_stage_controls.py').read_text(encoding='utf8')
+    actions = (root / 'release_workflow_actions.py').read_text(encoding='utf8')
+    assert 'self.draft_pipeline_button.clicked.connect(self._sign_and_prepare_draft)' in controls
+    assert "'--approve-draft'" in actions
+    assert 'QMessageBox.question(self, \'İmzala ve GitHub taslağı oluştur\'' in actions

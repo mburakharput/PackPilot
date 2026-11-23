@@ -19,9 +19,9 @@ def archive_names(path):
         raise ValueError('Bu arşivi okumak için Windows tar aracı gerekli.')
     try:
         result = subprocess.run([tool, '-tf', str(path)], capture_output=True,
-                                check=True, timeout=30)
+                                check=True, timeout=30, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         types = subprocess.run([tool, '-tvf', str(path)], capture_output=True,
-                               check=True, timeout=30)
+                               check=True, timeout=30, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         if any(line and line[:1] not in (b'-', b'd') for line in types.stdout.splitlines()):
             raise ValueError('Arşivde bağlantı veya özel dosya var. Normal kaynak dosyalarını kullanın.')
     except (OSError, subprocess.SubprocessError) as exc:
@@ -29,6 +29,11 @@ def archive_names(path):
     names = result.stdout.decode('utf-8', errors='strict').splitlines()
     if not names or len(names) > 20000:
         raise ValueError('Arşiv boş veya 20000 dosya sınırını aşıyor.')
+    modes = [line[:1] for line in types.stdout.splitlines() if line]
+    if len(modes) != len(names):
+        raise ValueError('Arşiv dosya türleri ve yol listesi eşleşmiyor.')
+    names = [name.rstrip('/\\') + '/' if mode == b'd' else name
+             for name, mode in zip(names, modes)]
     return names
 
 
@@ -52,7 +57,8 @@ def convert_to_zip(path, output):
             # Member contents are streamed to a ZIP entry. Archive paths, links and
             # device nodes are never created on the filesystem.
             process = subprocess.Popen([tool, '-xOf', str(path), '--', name],
-                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                       creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
             timer = threading.Timer(30, process.kill)
             timer.start()
             try:

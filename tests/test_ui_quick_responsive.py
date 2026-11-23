@@ -1,6 +1,10 @@
 """Balanced navigation without duplicate quick action rows."""
 from pathlib import Path
-SOURCE=(Path(__file__).resolve().parents[1]/'main.py').read_text(encoding='utf-8')
+SOURCE=("\n".join((
+    (Path(__file__).resolve().parents[1]/'main.py').read_text(encoding='utf-8'),
+    (Path(__file__).resolve().parents[1]/'main_navigation_workspace.py').read_text(encoding='utf-8'),
+    (Path(__file__).resolve().parents[1]/'operation_journal_setup.py').read_text(encoding='utf-8'),
+)))
 
 def test_balanced_panels():
     assert 'content_layout.addWidget(sidebar)' in SOURCE

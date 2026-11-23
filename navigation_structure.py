@@ -9,11 +9,18 @@ NAVIGATION_GROUPS = (
         ('expert-source', 'Kaynak Yönetimi'),
         ('expert-config', 'Proje Yapılandırması'),
         ('expert-customize', 'Paket Yapılandırması'),
-        ('expert-test', 'Test Merkezi'),
+        ('expert-test', 'Proje Testleri'),
         ('expert-build', 'Derleme Merkezi'),
         ('expert-package', 'Paketleme Merkezi'),
         ('expert-sign', 'İmza ve Güvenlik'),
         ('expert-release', 'GitHub Yayını'),
+    )),
+    ('test-center', 'Test Merkezi', (
+        ('tests-home', 'Genel Bakış'),
+        ('tests-source', 'Kaynak ve Teknoloji'),
+        ('tests-ui', 'Uygulama ve Arayüz'),
+        ('tests-pipeline', 'Paketleme ve Yayın'),
+        ('tests-history', 'Test Geçmişi ve Raporlar'),
     )),
     ('release-center', 'Yayın Merkezi', (('publish-home', 'İşlem Seçimi'),)),
     ('history', 'İşlem Geçmişi', (
@@ -32,6 +39,8 @@ NAVIGATION_GROUPS = (
 )
 
 LEGACY_GROUPS = {
+    **{route: 'test-center' for route in ('tests-package', 'tests-windows', 'tests-install',
+        'tests-security', 'tests-ci', 'tests-performance', 'tests-release')},
     'package': 'manual', 'projects': 'release-center',
     'windows': 'manual', 'queue': 'history',
     # Legacy deep links remain addressable; the release navigation itself has one entry.

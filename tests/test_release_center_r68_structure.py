@@ -19,7 +19,7 @@ def test_release_center_retains_all_existing_pages_and_adds_task_chooser():
     ast.parse(content)
     assert "self.home_tab_index = self.tabs.addTab" in content
     assert 'self.repository_import_index = self.tabs.addTab' in content
-    for label in ('Hazır EXE Yayımla', 'Kaynaktan Yayımla', 'İmzalı Paketten Devam',
+    for label in ('Paket Yayını', 'Kaynaktan paket hazırla', 'İmzalı Paketten Devam',
                   'GitHub Taslakları', 'Kaynak Gönderimi', 'GitHub Projesi Tanıt'):
         assert label in content
     assert 'self.tabs.setCurrentIndex(self.home_tab_index)' in content
@@ -44,6 +44,6 @@ def test_navigation_and_button_sizing_explicitly_support_release_cards():
     main = read_ui_contract(ROOT)
     assert "route == 'publish-home'" in main
     assert "self.release_center_panel.tabs.tabBar().hide()" in main
-    assert "'_artifact_worker'" in main  # Block close during a live worker.
+    assert "'_artifact_worker'" in source('qt_close_state.py')
     assert "'releaseTaskCard', 'releaseReturnButton'" in source('action_layout.py')
     assert 'QPushButton#releaseTaskCard' in main

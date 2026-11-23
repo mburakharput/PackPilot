@@ -6,6 +6,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from common_artifact_receipt import create
+from build_receipt import sha256
 from common_receipt_signing import sign
 from common_job_workspace import create as create_job, record as record_job, state
 from common_operation_queue import OperationQueue
@@ -15,6 +16,11 @@ from common_evidence_status import review_status
 from receipt_store import store
 from signing_manager import enroll_key, fingerprint
 from signed_package_import import review_existing_package, link_review_to_job
+
+
+@pytest.fixture(autouse=True)
+def _registered_import_apps(registered_test_apps):
+    return registered_test_apps
 
 
 def _pem_files(directory, prefix, key):
@@ -40,29 +46,14 @@ def _signed_rundows_package(directory):
     private, trusted_public = _pem_files(directory, 'publisher', publisher)
     config = directory / 'signing.json'
     enroll_key(config, 'rundows', private, fingerprint(publisher))
+    store(artifact, {'schema': 2, 'artifact': artifact.name,
+                     'sha256': sha256(artifact), 'version': '1.2.3',
+                     'source_commit': 'a' * 40,
+                     'delivery': {'format': 'setup', 'app_id': 'rundows',
+                                  'version': '1.2.3', 'name': 'RunDows',
+                                  'architecture': 'x64'}})
     receipt = create(artifact, 'rundows', '1.2.3', commit='a' * 40)
-    store(artifact, receipt)
     sign(artifact, receipt, config, trusted_public)
-    return artifact, trusted_public
-
-
-def _signed_legacy_build_receipt_package(directory):
-    artifact = directory / 'RunDows-1.2.3-Setup-x64.exe'
-    pe = bytearray(256)
-    pe[:2] = b'MZ'
-    pe[60:64] = (128).to_bytes(4, 'little')
-    pe[128:132] = b'PE\x00\x00'
-    artifact.write_bytes(pe)
-    publisher = Ed25519PrivateKey.generate()
-    private, trusted_public = _pem_files(directory, 'publisher', publisher)
-    config = directory / 'signing.json'
-    enroll_key(config, 'rundows', private, fingerprint(publisher))
-    from build_receipt import receipt as build_receipt
-    from common_artifact_receipt import create as source_receipt
-    legacy_receipt = build_receipt(artifact, 'rundows', '1.2.3', kind='windows')
-    store(artifact, legacy_receipt)
-    sign(artifact, source_receipt(artifact, 'rundows', '1.2.3', commit='a' * 40),
-         config, trusted_public)
     return artifact, trusted_public
 
 
@@ -94,8 +85,13 @@ def _managed_rundows_build_job(jobs, app, version, monkeypatch, public_key='0' *
     pe[60:64] = (128).to_bytes(4, 'little')
     pe[128:132] = b'PE\x00\x00'
     artifact.write_bytes(pe)
+    store(artifact, {'schema': 2, 'artifact': artifact.name,
+                     'sha256': sha256(artifact), 'version': version,
+                     'source_commit': commit,
+                     'delivery': {'format': 'setup', 'app_id': app,
+                                  'version': version, 'name': 'RunDows',
+                                  'architecture': 'x64'}})
     receipt = create(artifact, app, version, commit=commit)
-    store(artifact, receipt)
     record_job(job, 'build', {'artifact': artifact.name, 'receipt': receipt})
     return job, artifact
 
@@ -113,22 +109,17 @@ def test_signed_package_is_reviewed_but_never_release_ready(tmp_path):
     assert 'explicit_release_preflight_and_approval' in result['missing']
 
 
-def test_legacy_build_receipt_package_verifies_read_only_but_keeps_missing_evidence(tmp_path):
-    artifact, trusted_public = _signed_legacy_build_receipt_package(tmp_path)
-    receipt_path = Path(str(artifact) + '.receipt.json')
-    original_receipt = receipt_path.read_bytes()
-    original_artifact = artifact.read_bytes()
-    result = review_existing_package('rundows', artifact, trusted_public)
-    assert result['receipt_format'] == 'legacy-build-receipt'
-    assert result['package_integrity_verified'] is True
-    assert result['package_signature_verified'] is True
-    assert result['updater_manifest_verified'] is True
-    assert result['source_receipt_verified'] is False
-    assert result['test_evidence_verified'] is False
-    assert 'previous_test_evidence' in result['missing']
-    assert result['release_eligible'] is False
-    assert receipt_path.read_bytes() == original_receipt
-    assert artifact.read_bytes() == original_artifact
+def test_registered_legacy_receipt_is_not_accepted_as_schema2(tmp_path, registered_test_apps):
+    artifact, trusted_public = _signed_rundows_package(tmp_path)
+    old = {'app': 'rundows', 'version': '1.2.3', 'kind': 'windows',
+           'file': artifact.name, 'sha256': sha256(artifact),
+           'size': artifact.stat().st_size}
+    from recovery_storage import write
+    Path(str(artifact) + '.receipt.json').unlink()
+    write(Path(str(artifact) + '.receipt.json'), old, exclusive=True)
+    with pytest.raises(ValueError, match='schema=2'):
+        review_existing_package('rundows', artifact, trusted_public)
+
 
 
 def test_signed_package_expected_target_version_mismatch_is_rejected(tmp_path):

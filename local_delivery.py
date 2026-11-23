@@ -72,6 +72,11 @@ def execute_local_tests(path, *, tester=None, emit=print):
 
 def prepare(jobs, app, version, source, entrypoint, *, runner=None, tester=None,
             emit=print, cancelled=None, expected_source_sha256=None):
+    # The legacy candidate workflow is retained only for historic catalogued
+    # jobs.  Reject user-managed applications *before* creating a job, copying
+    # sources or writing evidence; the shared generic engine owns those jobs.
+    from workflow import _reject_registered_legacy_route
+    _reject_registered_legacy_route(app)
     from catalog import VERIFIED_BUILD
     from workflow import commands, eligible_test_artifact
     from common_artifact_receipt import create as receipt

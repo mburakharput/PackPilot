@@ -1,4 +1,5 @@
 """Reviewed app-specific packaging contracts; metadata never grants publish approval."""
+from project_registry import registry_path
 import json
 import os
 import re
@@ -104,7 +105,7 @@ def inspect_profile(app, source):
             recipe_entry = (RECIPES.get(app, (None,))[0])
             try:
                 from project_registry import load
-                custom = next((item for item in load(Path(__file__).parent / 'local-state' / 'projects.json')
+                custom = next((item for item in load(registry_path())
                                if item['id'] == app and item['enabled']), None)
             except (OSError, ValueError, TypeError):
                 custom = None

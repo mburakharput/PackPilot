@@ -169,7 +169,10 @@ def test_source_template_accepts_single_language_and_untasked_start_shortcut(tmp
 
 def test_global_defaults_are_registered_without_duplicating_expert_stage():
     root=Path(__file__).resolve().parents[1]
-    main=(root/'main.py').read_text(encoding='utf-8')
+    main=("\n".join((
+    (root/'main.py').read_text(encoding='utf-8'),
+    (root/'main_page_builders.py').read_text(encoding='utf-8'),
+)))
     assert "install_package_defaults(self, tabs)" in main
     assert "package_global_defaults_refresh()" in main
     assert "'package_defaults'" in (root/'package_global_defaults_panel.py').read_text(encoding='utf-8')

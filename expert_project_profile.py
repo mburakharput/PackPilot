@@ -12,7 +12,7 @@ def context_key(app_id, mode, source):
     return (str(app_id or ''), str(mode or ''), str(source or '').strip())
 
 
-def inspect_profile(source, *, mode='computer', include_icon=False):
+def inspect_profile(source, *, mode='computer', include_icon=False, component=None):
     """Return read-only, source-derived hints; absent facts stay unknown.
 
     GitHub repositories must be inspected with the GitHub metadata reader,
@@ -20,12 +20,21 @@ def inspect_profile(source, *, mode='computer', include_icon=False):
     by the caller's background worker, never in the Qt event loop.
     """
     raw = str(source or '').strip()
+    if component is not None:
+        from component_profile_preview import inspect_selected_profile
+        return inspect_selected_profile(raw, mode=mode, include_icon=include_icon, component=component)
     data = {key: '' for key in FIELD_NAMES}
     if not raw:
         return data
     if mode == 'github':
         from github_repository_preview import preview_repository
         preview = preview_repository(raw, include_icon=True) if include_icon else preview_repository(raw)
+        if '_source_components' in preview:
+            data['_source_components'] = preview['_source_components']
+        if preview.get('_auto_component'):
+            data['_auto_component'] = preview['_auto_component']
+        if isinstance(preview.get('_source_intelligence'), dict):
+            data['_source_intelligence'] = preview['_source_intelligence']
         if include_icon:
             data['_commit'] = preview.get('commit_sha', '')
             data['_release_version'] = preview.get('_release_version', '')
@@ -41,7 +50,8 @@ def inspect_profile(source, *, mode='computer', include_icon=False):
             data['_discovered_build_plan'] = preview['_discovered_build_plan']
             if data['_discovered_build_plan'].startswith('PackPilot Setup · '):
                 data['recipe'] = data['_discovered_build_plan'].removeprefix('PackPilot Setup · ')
-                data['technology'] = 'Windows · PowerShell'
+                # Build recipe is a toolchain hint, not the project's technology.
+                # Keep the source-derived technology consistent across local/GitHub.
         if type(preview.get('version_editable')) is bool:
             data['_version_editable'] = preview['version_editable']
             data['version'] = preview.get('source_version') or data['version']
@@ -53,8 +63,7 @@ def inspect_profile(source, *, mode='computer', include_icon=False):
         raise ValueError('Kaynak bulunamadı veya bağlantı içeriyor')
     from archive_source import is_source_archive
     from zipfile import is_zipfile
-    if path.is_file() and (path.suffix.lower() == '.zip' or
-                           (is_source_archive(path) and is_zipfile(path))):
+    if path.is_file() and is_source_archive(path):
         from archive_metadata import preview_archive
         known = preview_archive(path, include_icon=include_icon)
     else:
@@ -76,6 +85,10 @@ def inspect_profile(source, *, mode='computer', include_icon=False):
         value = known.get(key)
         if isinstance(value, str):
             data[key] = value.strip()
+    for key in ('_native_name', '_source_intelligence', '_source_components', '_auto_component', '_component_root', '_profile_conflicts', '_metadata_partial', '_recipe_warning', '_version_editable',
+                '_discovered_build_plan', '_discovered_test_plan'):
+        if key in known:
+            data[key] = known[key]
     display = known.get('display_name')
     if isinstance(display, str) and display and data['name']:
         if include_icon:
@@ -99,7 +112,7 @@ def inspect_profile(source, *, mode='computer', include_icon=False):
         data['_discovered_build_plan'] = recipe['build']
         if recipe['build'].startswith('PackPilot Setup · '):
             data['recipe'] = recipe['build'].removeprefix('PackPilot Setup · ')
-            data['technology'] = 'Windows · PowerShell'
+            # A PowerShell setup recipe does not change the detected app technology.
         data['_discovered_test_plan'] = recipe['tests']
         if recipe['tests'] and not data['test_recipe']:
             data['test_recipe'] = recipe['tests']
@@ -108,7 +121,7 @@ def inspect_profile(source, *, mode='computer', include_icon=False):
             data['_build_recipe_label'] = recipe['build']
     except (OSError, ValueError, TypeError, KeyError, UnicodeError) as exc:
         data['_recipe_warning'] = str(exc)[:180]
-    if path.exists() and not known.get('composite'):
+    if path.exists() and not known.get('composite') and '_source_intelligence' not in known:
         try:
             from source_candidates import discover_candidates
             options = discover_candidates(raw)

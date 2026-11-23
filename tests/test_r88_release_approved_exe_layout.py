@@ -27,8 +27,11 @@ def test_publishing_home_category_and_application_share_canonical_catalog():
 
 def test_approved_exe_screen_preserves_existing_handlers_and_safety_gates():
     code = method('_make_new_tab')
-    assert "('EXE seç', 'Ön inceleme', 'Kanıtları doğrula'," in code
-    assert "'Taslak yayına hazırla'" in code
+    steps = next(node.value for node in ast.parse(SRC).body if isinstance(node, ast.Assign)
+                 and any(isinstance(target, ast.Name) and target.id == 'PACKAGE_RELEASE_STEPS'
+                         for target in node.targets))
+    assert len(ast.literal_eval(steps)) == 8
+    assert 'enumerate(PACKAGE_RELEASE_STEPS, 1)' in code
     for name in ('artifact_path', 'inspection', 'review_artifact_button',
                  'verify_artifact_button', 'artifact_step_label'):
         assert f'self.{name} =' in code

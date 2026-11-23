@@ -1,10 +1,14 @@
 import unittest
+from unittest.mock import patch
 from runner_artifact_auto import inspect_latest
 from github_sync import REPOSITORIES
 
 
 class AutoTests(unittest.TestCase):
     def setUp(self):
+        registry = patch.dict(REPOSITORIES, {'rundows': 'test-owner/rundows'})
+        registry.start()
+        self.addCleanup(registry.stop)
         self.sel = {'app': 'rundows', 'repository': REPOSITORIES['rundows'], 'run_id': 10,
                     'artifact_id': 20, 'commit': 'a'*40, 'artifact_name': 'setup',
                     'selected_automatically': True}

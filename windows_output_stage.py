@@ -1,13 +1,26 @@
 """Stage a verified candidate without overwriting prior installers or receipts."""
 import shutil
 from pathlib import Path
-from build_receipt import receipt, sha256
+from build_receipt import receipt, sha256, verify_receipt
 from receipt_store import store
 
 
-def stage(source, output, app, version):
+def stage(source, output, app, version, *, evidence=None):
+    """Stage a verified installer using its exact evidence, never a guessed filename.
+
+    Historical callers without explicit evidence retain the legacy receipt
+    contract. New schema=2 packages use their own technology-independent
+    delivery identity and installer naming rules.
+    """
     source, output = Path(source), Path(output)
-    data = receipt(source, app, version, kind='windows')
+    if evidence is None:
+        data = receipt(source, app, version, kind='windows')
+    else:
+        if not isinstance(evidence, dict) or evidence.get('schema') != 2:
+            raise ValueError('Genel teslim için schema=2 paket kanıtı gerekli')
+        data = verify_receipt(source, evidence)
+        if data['app'] != app or data['version'] != version or data['kind'] != 'windows':
+            raise ValueError('Seçili uygulama veya hedef sürüm paket kanıtıyla uyuşmuyor')
     output.mkdir(parents=True, exist_ok=True)
     if output.is_symlink():
         raise ValueError('Çıktı klasörü bağlantı olamaz')

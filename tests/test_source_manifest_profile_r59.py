@@ -5,7 +5,7 @@ from source_manifest_profile import declared_profile
 from source_manifest_readers import decode_manifest
 from expert_project_profile import inspect_profile
 from archive_metadata import preview_archive
-from github_repository_preview import _identity_from_files
+from legacy_card_expectations import legacy_card
 
 
 def inspect(files):
@@ -69,7 +69,7 @@ def test_local_zip_github_parity_for_dotnet(tmp_path):
     with ZipFile(archive, 'w') as zipped:
         zipped.writestr('wrapped/Demo.csproj', project)
     zipped = inspect_profile(str(archive))
-    remote = _identity_from_files('owner/demo', {'Demo.csproj'}, lambda name: project)
+    remote = legacy_card('owner/demo', {'Demo.csproj'}, lambda name: project)
     for value in (local, zipped, remote):
         assert value['version'] == '4.5.6'
         assert value['entry'] == 'Demo.csproj'

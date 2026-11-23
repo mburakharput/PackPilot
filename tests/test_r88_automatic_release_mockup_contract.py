@@ -11,7 +11,11 @@ def source(name):
 
 def test_automatic_form_aligns_source_controls_without_changing_handlers():
     text = source('main.py')
-    home = text.split('    def _build_automatic_home(self):', 1)[1].split('    def _refresh_automatic_home(self):', 1)[0]
+    layout = source('main_page_builders.py')
+    tree = ast.parse(layout)
+    method = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
+                  and node.name == '_build_automatic_home')
+    home = ast.get_source_segment(layout, method)
     assert "source_heading = QLabel('Kaynak seçimi')" in home
     for control in ('automatic_github_source_button', 'automatic_local_source_button',
                     'automatic_source_browse', 'automatic_source_path'):
@@ -25,7 +29,7 @@ def test_automatic_form_aligns_source_controls_without_changing_handlers():
     assert 'button.setVisible(title == \'Yeni sürüm hazırla\')' in home
 
 
-def test_release_quick_tabs_use_original_four_destinations():
+def test_release_home_has_direct_actions():
     text = source('release_center_panel.py')
     tree = ast.parse(text)
     panel = next(node for node in tree.body if isinstance(node, ast.ClassDef)
@@ -33,14 +37,13 @@ def test_release_quick_tabs_use_original_four_destinations():
     build = next(node for node in panel.body if isinstance(node, ast.FunctionDef)
                  and node.name == '_make_home_tab')
     body = ast.get_source_segment(text, build)
-    assert "('Paket Yayını', 0), ('Kaynak Gönderimi', 7)" in body
-    assert "('Sürümler / Taslaklar', 10), ('Uygulamalarım', 11)" in body
-    assert 'self._open_release_task(target)' in body
+    assert "self.host._navigation_activate_route('publish-projects')" in body
+    for target in ('0', '6', 'self.source_pr_management_index', '3'):
+        assert f'self._open_release_task({target})' in body
     assert 'self.home_grid = grid' in body
     assert 'self.home_application.currentIndexChanged.connect(self._home_application_changed)' in body
     assert 'self.home_selection_summary' in body
-    assert 'def _reflow_release_quick_tabs(self):' in text
-    assert 'columns = 2 if self.width() < 750 else 4' in text
+    assert 'release_quick_buttons' not in text
     assert 'self.release_center_panel.tabs.tabBar().hide()' in source('main.py')
 
 

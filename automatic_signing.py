@@ -22,7 +22,12 @@ def verify_signing_readiness(app, source, signing_config, *, expected_version=No
                              trusted_keys=None):
     """Verify app config, existing enrollment and the pinned updater public key."""
     keys = PINNED_UPDATE_PUBLIC_KEYS if trusted_keys is None else trusted_keys
-    if app not in keys or app not in ASSET_PREFIX:
+    from common_updater_compatibility import _contract
+    try:
+        contract = _contract(app)
+    except ValueError as exc:
+        raise SigningError('Bu uygulamanın güncelleme imza sözleşmesi doğrulanmadı; imza oluşturulmadı') from exc
+    if contract not in keys:
         raise SigningError('Bu uygulamanın güncelleme imza sözleşmesi doğrulanmadı; imza oluşturulmadı')
     root = resolve_existing(source)
     config_path = root / 'release-config.json'
@@ -36,12 +41,26 @@ def verify_signing_readiness(app, source, signing_config, *, expected_version=No
         raise SigningError('Updater imza yapılandırması geçersiz')
     public_hex = config.get('signing_public_key')
     if (not isinstance(public_hex, str) or not re.fullmatch(r'[0-9a-fA-F]{64}', public_hex)
-            or public_hex.casefold() != keys[app].casefold()):
+            or public_hex.casefold() != keys[contract].casefold()):
         raise SigningError('Uygulamanın güncelleyici açık anahtarı sabit güven profiliyle uyuşmuyor')
-    if config.get('asset_prefix') != ASSET_PREFIX[app]:
+    if config.get('asset_prefix') != ASSET_PREFIX[contract]:
         raise SigningError('Updater uygulama kimliği imza profiliyle uyuşmuyor')
-    if config.get('repository') != 'mburakharput/uygulama-guncellemeleri':
-        raise SigningError('Updater release deposu doğrulanmadı')
+    # Dynamic repository selection must match the source updater contract.
+    # A newly selected target never silently rewrites an installed updater.
+    from common_release_layout import layout
+    version_for_target = config.get('version')
+    try:
+        chosen_repository = layout(app, version_for_target).release_repository
+    except ValueError as exc:
+        # Existing pinned-contract CLI signing can run without a GUI registry.
+        # This is NOT authorization to create a GitHub release: publication
+        # still requires a uniquely registered identity and selected target.
+        if app == contract and config.get('repository') == 'mburakharput/uygulama-guncellemeleri':
+            chosen_repository = config['repository']
+        else:
+            raise SigningError('Kayıtlı uygulamanın yayın hedefi doğrulanamadı') from exc
+    if config.get('repository', '').casefold() != chosen_repository.casefold():
+        raise SigningError('Updater release deposu kayıtlı yayın hedefiyle uyuşmuyor')
     version = config.get('version')
     if (not isinstance(version, str) or not re.fullmatch(r'\d+\.\d+\.\d+(?:\.\d+)?', version)
             or expected_version and version != expected_version):
@@ -59,6 +78,10 @@ def verify_signing_readiness(app, source, signing_config, *, expected_version=No
         raise SigningError('Güvenilir updater Ed25519 anahtar uzunluğu geçersiz')
     trusted_fingerprint = hashlib.sha256(trusted_raw).hexdigest()
     record = key_status(signing_config, app)
+    # Legacy signing enrollment may be filed under the independently pinned
+    # updater-contract identity; fingerprint comparison remains mandatory.
+    if record is None and contract != app:
+        record = key_status(signing_config, contract)
     if record is None:
         raise SigningError('Bu uygulamanın mevcut imza anahtarı kayıtlı değil; yeni anahtar oluşturulmadı')
     try:
@@ -72,7 +95,7 @@ def verify_signing_readiness(app, source, signing_config, *, expected_version=No
             or record['fingerprint'] != trusted_fingerprint):
         raise SigningError('Kayıtlı özel anahtar uygulamanın güvenilir updater anahtarıyla uyuşmuyor')
     return {'app': app, 'version': version, 'trusted_key_fingerprint': trusted_fingerprint,
-            'source_repository': REPOSITORIES[app], 'release_repository': config['repository'],
+            'source_repository': __import__('github_sync').repositories().get(app, ''), 'release_repository': config['repository'],
             'manifest_assets': list(required_assets(app, version)),
             'trusted_public_pem': public_pem(private)}
 
@@ -95,17 +118,24 @@ def sign_candidate(app, source, output, signing_config, *, started_at, source_co
             data = json.loads(receipt_path.read_text(encoding='utf-8'))
         except (OSError, UnicodeError, json.JSONDecodeError):
             continue
-        if (not isinstance(data, dict) or data.get('app') != app or data.get('version') != ready['version']
-                or data.get('file') != expected_artifact or data.get('kind') != 'windows'):
+        if not isinstance(data, dict):
             continue
+        # Schema=2 keeps identity in the delivery record. Never trust fields
+        # copied from an unchecked JSON document; normalize the verified receipt.
         artifact = receipt_path.with_name(expected_artifact)
-        if not artifact.is_file() or artifact.is_symlink() or artifact.stat().st_mtime < started_at - 1:
+        if (receipt_path.name != expected_artifact + '.receipt.json'
+                or not artifact.is_file() or artifact.is_symlink()
+                or artifact.stat().st_mtime < started_at - 1):
             continue
         try:
-            verify_receipt(artifact, data)
+            verified = verify_receipt(artifact, data)
         except (OSError, ValueError):
             continue
-        candidates.append((artifact, data))
+        if (verified.get('app') != app or verified.get('version') != ready['version']
+                or verified.get('file') != expected_artifact
+                or verified.get('kind') != 'windows'):
+            continue
+        candidates.append((artifact, verified))
     if len(candidates) != 1:
         raise SigningError('Tek ve yeni doğrulanmış kurulum adayı bulunamadı; imza oluşturulmadı')
     artifact, base_receipt = candidates[0]

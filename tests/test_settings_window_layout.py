@@ -1,6 +1,9 @@
 from pathlib import Path
 
-SOURCE = Path(__file__).resolve().parents[1].joinpath('main.py').read_text(encoding='utf-8')
+SOURCE = ("\n".join((
+    Path(__file__).resolve().parents[1].joinpath('main.py').read_text(encoding='utf-8'),
+    Path(__file__).resolve().parents[1].joinpath('main_page_builders.py').read_text(encoding='utf-8'),
+)))
 
 
 def test_window_size_preference_is_persisted():

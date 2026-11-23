@@ -2,6 +2,8 @@ import json
 from pathlib import Path
 import pytest
 
+pytestmark = pytest.mark.usefixtures("registered_test_apps")
+
 from test_transfer_inbox import kwargs
 from transfer_quarantine import quarantine_transfer, TransferQuarantineError
 

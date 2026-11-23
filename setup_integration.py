@@ -7,10 +7,12 @@ import argparse
 import json
 import re
 from pathlib import Path
-from catalog import CATEGORIES, APPLICATIONS
+from project_registry import registry_path
+from project_registry import load
 from common_setup_template import generate_setup, SetupTemplateError
 
-WINDOWS = CATEGORIES['Windows Uygulamaları']
+# Inspect a supplied source independently of any preinstalled app catalog.
+# The actual selected application is validated by the invoking workflow.
 _SETTING = re.compile(r'^\s*(AppId|AppName|AppVersion|DefaultDirName|SetupIconFile|ShowLanguageDialog)\s*=\s*(.*?)\s*$', re.I | re.M)
 
 
@@ -40,8 +42,8 @@ def _files_include_exe(content):
 
 def inspect(source, app):
     """Read-only inspection; never follow directory symlinks outside source."""
-    if app not in WINDOWS.values():
-        raise ValueError('Yalnızca kayıtlı Windows uygulamaları incelenebilir')
+    if not isinstance(app, str) or not re.fullmatch(r'[a-z][a-z0-9]*(?:-[a-z0-9]+)*', app):
+        raise ValueError('Uygulama kimliği geçersiz')
     root = resolve_existing(Path(source))
     if not root.is_dir():
         raise ValueError('Kaynak klasörü gerekli')
@@ -74,7 +76,7 @@ def inspect(source, app):
         for field in ('standard_directory', 'language_choice', 'turkish', 'english', 'desktop_optional', 'setup_icon', 'has_exe_file_rule'):
             if not script[field]:
                 issues.append(script['path'] + ': eksik veya doğrulanamayan ' + field)
-    return {'application': next(name for name, slug in WINDOWS.items() if slug == app),
+    return {'application': next((p['name'] for p in load(registry_path()) if p['id'] == app), app),
             'slug': app, 'source': str(root), 'scripts': scripts, 'ready_for_automatic_replacement': False,
             'issues': issues, 'migration_requires_review': True}
 
@@ -110,7 +112,7 @@ def propose_new(source, target, app, version, exe_name, *, icon_path='app.ico', 
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Windows Setup kaynak denetimi ve güvenli taslak')
     parser.add_argument('--source', type=Path, required=True)
-    parser.add_argument('--app', choices=sorted(WINDOWS.values()), required=True)
+    parser.add_argument('--app', required=True)
     parser.add_argument('--draft', type=Path)
     parser.add_argument('--version')
     parser.add_argument('--exe')

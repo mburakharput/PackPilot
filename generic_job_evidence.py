@@ -281,15 +281,6 @@ def reused_test_passed(receipt, *, baseline_files=None, authorized_installers=()
     context['checks'].append(check)
 
 
-def reviewed_suite_tests_passed():
-    context = ACTIVE.get()
-    if context is not None:
-        from kapcatch_windows_build import RECIPE, VERIFY
-        profile_passed({'command_count': 1, 'fingerprints': {
-            name: context['files'][name]['sha256'] for name in (RECIPE, VERIFY)},
-            'mode': 'reviewed-windows-source-verification'})
-
-
 def compiled_passed(result):
     context = ACTIVE.get()
     if context is None:

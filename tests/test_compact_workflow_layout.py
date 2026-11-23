@@ -1,6 +1,9 @@
 from pathlib import Path
 
-SOURCE = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+SOURCE = "\n".join(
+    (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
+    for filename in ('main.py', 'precheck_panel_actions.py', 'source_tool_controls.py')
+)
 
 def test_precheck_cards_are_compact():
     assert 'card_layout.setSpacing(5)' in SOURCE

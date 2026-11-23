@@ -18,10 +18,12 @@ def test_source_facts_have_three_vector_icons_and_preserve_existing_metadata():
 def test_source_section_headings_are_plain_text_not_fake_action_cards():
     content = (ROOT / 'release_center_panel.py').read_text(encoding='utf-8')
     assert "def _source_instruction(self, title, description=''):" in content
-    assert "layout.addWidget(self._source_instruction('Yerel kaynak'," in content
+    assert "source_card_layout.addWidget(QLabel('Kaynak Seçimi'))" in content
+    assert "self.source_folder.setReadOnly(True)" in content
+    assert "self.source_folder.sourceDropped.connect(self._accept_source_upload_path)" in content
     assert "layout.addWidget(self._source_instruction('Değişiklikleri incele ve onayla'," in content
     assert "wrapper.setObjectName('releaseSourceInstruction')" in content
-    assert "self.source_folder_choose_button.clicked.connect(self._choose_source_folder)" in content
+    assert "self.source_folder_choose_button.clicked.connect(self._choose_source_upload_path)" in content
     assert "inspect.clicked.connect(lambda: self._source_action(False))" in content
     assert "upload.clicked.connect(lambda: self._source_action(True))" in content
     ast.parse(content)

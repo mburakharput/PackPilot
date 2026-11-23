@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 import pytest
+pytestmark = pytest.mark.usefixtures("registered_test_apps")
 from project_registry import save_project, load, remove_project
 from workflow_progress import Progress
 from operation_feedback import Feedback

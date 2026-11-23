@@ -14,7 +14,8 @@ def prepare_full_draft(jobs, app, version, signing_config, trusted_key, *, autho
         raise ValueError('Derleme, imzalama ve GitHub taslağı için açık onay gerekli')
     if not app or not version or not str(version).strip():
         raise ValueError('Uygulama ve sürüm gerekli')
-    if candidate_builder is None:
+    built_in_candidate = candidate_builder is None
+    if built_in_candidate:
         from managed_candidate_pipeline import prepare_candidate
         candidate_builder = prepare_candidate
     if draft_builder is None:
@@ -22,7 +23,11 @@ def prepare_full_draft(jobs, app, version, signing_config, trusted_key, *, autho
         draft_builder = prepare_draft
     # Never let an existing PR working tree or older job become the source.
     print('[1/2] GitHub main kaynağı → test → yeni Setup', flush=True)
-    candidate = candidate_builder(Path(jobs), app, version)
+    if built_in_candidate:
+        candidate = candidate_builder(Path(jobs), app, version,
+                                      signing_config=signing_config)
+    else:
+        candidate = candidate_builder(Path(jobs), app, version)
     job = candidate['job']
     print('JOB_CREATED=' + str(job), flush=True)
     # A failed build must never upload a draft. A failed draft leaves a fully

@@ -19,7 +19,8 @@ def qt_app():
 
 
 def _window(monkeypatch, qt_app, **config):
-    settings = {'usage_mode': 'automatic', 'window_layout': 'compact', 'theme': 'light'}
+    settings = {'usage_mode': 'automatic', 'window_layout': 'compact', 'theme': 'light',
+                'github_registry_migrated': True}
     from catalog import APPLICATIONS
     settings['saved_project_profiles'] = list(APPLICATIONS.values())
     settings.update(config)
@@ -39,6 +40,10 @@ def _window(monkeypatch, qt_app, **config):
     window._set_usage_mode('automatic', persist=False)
     window.resize(980, 720)
     window.show()
+    qt_app.processEvents()
+    # Startup now opens the shared dashboard. These cases exercise the
+    # explicit Automatic Mode page, after the startup navigation has settled.
+    window._set_usage_mode('automatic', persist=False)
     qt_app.processEvents()
     return window
 
@@ -139,7 +144,7 @@ def test_github_and_computer_source_toggle_on_home(window):
     assert window.source_mode == 'computer'
     assert window.automatic_local_source_button.isChecked()
     assert window.automatic_source_browse.isVisible()
-    assert window.automatic_action_cards['Yeni sürüm hazırla'].isEnabled()
+    assert not window.automatic_action_cards['Yeni sürüm hazırla'].isEnabled()
     window.automatic_github_source_button.click()
     assert window.source_mode == 'github'
     assert window.automatic_github_source_button.isChecked()
@@ -170,6 +175,8 @@ def test_four_full_action_cards_are_clickable_without_secondary_open_buttons(mon
 
 
 def test_local_source_shows_registered_target_without_catalog(window, monkeypatch, tmp_path):
+    from github_sync import repositories
+    repository = repositories()['packpilot']
     source = tmp_path / 'PackPilot.zip'
     context = (None, 'computer', str(source))
     monkeypatch.setattr(window, '_expert_profile_context', lambda: context)
@@ -179,13 +186,13 @@ def test_local_source_shows_registered_target_without_catalog(window, monkeypatc
     window._expert_source_pending = False
     window._expert_source_error = False
     window._expert_source_detected_profile = {
-        'name': 'PackPilot', 'url': 'https://github.com/mburakharput/PackPilot',
+        'name': 'PackPilot', 'url': 'https://github.com/' + repository,
     }
     window._refresh_automatic_home()
     assert window.automatic_github_details.isHidden()
     assert window.automatic_source_path.text() == 'PackPilot.zip'
-    assert 'mburakharput/PackPilot' in window.automatic_local_release_target.text()
-    assert window.automatic_action_cards['Yeni sürüm hazırla'].text() == 'Hazırla ve yayımla'
+    assert repository in window.automatic_local_release_target.text()
+    assert window.automatic_action_cards['Yeni sürüm hazırla'].property('cardTitle') == 'Hazırla ve yayımla'
 
 
 def test_progress_only_marks_observed_steps_and_skips_unrun_tests(window):
@@ -255,6 +262,20 @@ def test_detail_log_toggle_copy_scroll_and_collapse(window, qt_app):
     assert window.operation_log_lines[-1] == 'Build output line 249'
 
 
+def test_stale_source_inspection_flag_keeps_operation_detail_and_copy(window, qt_app):
+    """Source preview state must not conceal an operation's full diagnostic record."""
+    window.operation_log_lines = ['[1] Kaynak hazırlanıyor', 'PyInstaller: collecting runtime modules']
+    window._source_inspection_journal_active = True
+    window._source_inspection_events = []
+    window._refresh_stage_journal()
+    window.journal_reveal.click()
+    window.log_toggle.click()
+    qt_app.processEvents()
+    assert 'PyInstaller' in window.log.toPlainText()
+    window.log_copy.click()
+    assert QApplication.clipboard().text() == '\n'.join(window.operation_log_lines)
+
+
 def test_detail_log_remains_available_after_operation_finishes(window):
     window.operation_log_lines = ['[1] Kaynakları hazırla', 'tool output', 'WORKSPACE_CLEANUP=completed']
     window._automatic_operation_active = True
@@ -309,9 +330,16 @@ def test_packaging_entries_share_the_generic_engine(window, monkeypatch):
     assert window.selected_application_id() == 'rundows'
     window.package.setChecked(True)
     window._start()
+    # Managed preparation now asks for approval and uses the shared staged
+    # workflow. It must not silently take the older generic dialog shortcut.
+    managed = []
+    monkeypatch.setattr(window, '_expert_profile_context', lambda: ('rundows', 'computer', 'source.zip'))
+    monkeypatch.setattr(main.QMessageBox, 'question', lambda *a, **k: main.QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr(window, '_start_automatic_stages', lambda **options: managed.append(options))
     window.source_mode = 'computer'
     window._prepare_managed_candidate()
-    assert calls == [{'automatic': False}, {}]
+    assert calls == [{'automatic': False}]
+    assert managed == [{'release': False, 'target_version': window.version.text().strip(), 'setup': True}]
 
 
 def test_release_progress_keeps_release_titles_and_detailed_messages(window):
@@ -331,21 +359,12 @@ def test_release_progress_keeps_release_titles_and_detailed_messages(window):
     assert 'açık atlama onayı doğrulandı' in window.log.toPlainText()
 
 
-def test_registered_source_check_launches_only_source_validation(window, monkeypatch, tmp_path):
-    window.app_choice.setCurrentText('RunDows')
-    window.source_mode = 'github'
-    monkeypatch.setattr(main, 'approved_publisher', lambda _repo: '')
-    monkeypatch.setattr(window, '_source_destination', lambda _app: str(tmp_path))
-    monkeypatch.setattr(window, '_output_destination', lambda _app: str(tmp_path))
-    monkeypatch.setattr(main.QMessageBox, 'question', lambda *args: main.QMessageBox.Yes)
-    commands = []
-    monkeypatch.setattr(window, '_launch', lambda command, *_args, **_kwargs: commands.append(command))
+def test_registered_source_check_launches_only_source_validation(window, monkeypatch):
+    reads = []
+    monkeypatch.setattr(window, '_check_expert_source', lambda: reads.append(True))
+    monkeypatch.setattr(window, '_launch', lambda *a, **k: pytest.fail('source check launched a workflow'))
     window.source_check_button.click()
-    assert len(commands) == 1
-    command = commands[0]
-    assert Path(command[1]).name == 'workflow.py'
-    assert '--check-only' in command
-    assert {'--release-review', '--sign-update', '--sign-test', '--approve-draft'}.isdisjoint(command)
+    assert reads == [True]
 
 
 def test_repeated_stage_updates_one_summary_row_only(window):
@@ -537,11 +556,20 @@ sys.exit(0 if release.is_file() else 1)
     # The evidence stays in operation_log_lines; reopen its *detail view* before
     # asserting what is rendered in the QPlainTextEdit.
     assert window.log_detail_visible is False
-    assert window.log.toPlainText() == ''
+    assert 'PyInstaller detail' not in window.log.toPlainText()
     assert window.log_toggle.isEnabled()
     window.log_toggle.click()
     qt_app.processEvents()
     assert window.log_detail_visible is True
+    # The already completed packaging operation owns this view, even if a
+    # read-only GitHub source preview had been opened in the meantime.
+    assert window._source_inspection_journal_active is False
+    # The default diagnostics filter shows only important events. The complete
+    # evidence remains available through the explicit All filter.
+    all_index = window.log_filter.findData('all')
+    assert all_index >= 0
+    window.log_filter.setCurrentIndex(all_index)
+    qt_app.processEvents()
     assert 'PyInstaller detail 499' in window.log.toPlainText()
 
 
@@ -632,9 +660,11 @@ def test_journal_detail_keeps_height_and_activity_clears_stale_warning(window, q
     assert not window.statusBar().isVisible()
     window.log_toggle.click()
     qt_app.processEvents()
-    assert abs(journal.height() - before) <= 2, [
-        (child.objectName(), child.isVisible(), child.height(), child.sizeHint().height())
-        for child in journal.findChildren(main.QWidget)]
+    # Responsive detailed mode deliberately grows rather than clipping logs.
+    # Confirm that expansion remains bounded by the available window height.
+    assert journal.height() >= before
+    assert journal.height() <= window.height()
+    assert window.log.height() > 52
     window.statusBar().showMessage('İşlemden 2 dakikadır çıktı alınamadı; durumu kontrol edin.')
     window._idle_warning_issued = True
     window._worker_line('Derleyici yeni çıktı üretti')

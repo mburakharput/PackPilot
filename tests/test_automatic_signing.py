@@ -8,7 +8,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 import automatic_signing
-from build_receipt import receipt
+from build_receipt import sha256
 from receipt_store import store
 from signing_manager import enroll_key, fingerprint, inspect_key, SigningError
 from update_manifest import verify as verify_manifest
@@ -19,6 +19,44 @@ from workflow import execute
 APP = 'rundows'
 VERSION = '1.2.3'
 REPOSITORY = 'mburakharput/uygulama-guncellemeleri'
+
+
+@pytest.fixture(autouse=True)
+def isolated_test_release_mapping(monkeypatch):
+    """Give signing fixtures a deterministic public release target.
+
+    The production matcher and signing guard still execute normally. Never
+    depend on the developer machine's release-center.json in unit tests.
+    """
+    import release_center_profiles
+    monkeypatch.setattr(release_center_profiles, 'configured_mapping', lambda path: {
+        'schema': 1, 'default_public_repository': REPOSITORY, 'applications': {},
+    })
+
+
+def test_auto_sign_rejects_wrong_selected_release_repository(tmp_path, monkeypatch, registered_test_apps):
+    key = Ed25519PrivateKey.generate()
+    raw = key.public_key().public_bytes(serialization.Encoding.Raw,
+                                        serialization.PublicFormat.Raw).hex()
+    monkeypatch.setattr(automatic_signing, 'PINNED_UPDATE_PUBLIC_KEYS', {APP: raw})
+    source, config, _, _, _ = _setup(tmp_path, trusted_key=key)
+    import release_center_profiles
+    monkeypatch.setattr(release_center_profiles, 'configured_mapping', lambda path: {
+        'schema': 1, 'default_public_repository': 'different-owner/updates', 'applications': {},
+    })
+    with pytest.raises(SigningError, match='Updater release deposu kayıtlı yayın hedefiyle uyuşmuyor'):
+        automatic_signing.verify_signing_readiness(APP, source, config)
+
+
+def _store_verified_setup(artifact, app, version, display_name):
+    """Real schema=2 candidate receipt, not the retired bundled-app schema=1."""
+    data = {
+        'schema': 2, 'artifact': artifact.name, 'sha256': sha256(artifact),
+        'version': version,
+        'delivery': {'format': 'setup', 'app_id': app, 'version': version,
+                     'name': display_name, 'architecture': 'x64'},
+    }
+    return store(artifact, data)
 
 
 def _pem(public_key):
@@ -50,11 +88,11 @@ def _setup(tmp_path, *, enrolled_key=None, trusted_key=None):
     pe[60:64] = (128).to_bytes(4, 'little')
     pe[128:132] = b'PE\x00\x00'
     artifact.write_bytes(pe)
-    store(artifact, receipt(artifact, APP, VERSION, kind='windows'))
+    _store_verified_setup(artifact, APP, VERSION, 'RunDows')
     return source, config, artifact_dir, artifact, trusted_key
 
 
-def test_auto_sign_uses_enrolled_key_matching_pinned_updater_and_verifies_manifest(tmp_path, monkeypatch):
+def test_auto_sign_uses_enrolled_key_matching_pinned_updater_and_verifies_manifest(tmp_path, monkeypatch, registered_test_apps):
     key = Ed25519PrivateKey.generate()
     public_raw = key.public_key().public_bytes(serialization.Encoding.Raw,
                                                serialization.PublicFormat.Raw).hex()
@@ -78,7 +116,7 @@ def test_auto_sign_uses_enrolled_key_matching_pinned_updater_and_verifies_manife
     assert evidence['trusted_key_fingerprint'] == fingerprint(key)
 
 
-def test_auto_sign_rejects_enrolled_key_from_another_app_key(tmp_path, monkeypatch):
+def test_auto_sign_rejects_enrolled_key_from_another_app_key(tmp_path, monkeypatch, registered_test_apps):
     trusted = Ed25519PrivateKey.generate()
     wrong = Ed25519PrivateKey.generate()
     trusted_raw = trusted.public_key().public_bytes(serialization.Encoding.Raw,
@@ -90,7 +128,7 @@ def test_auto_sign_rejects_enrolled_key_from_another_app_key(tmp_path, monkeypat
     assert not artifact.with_name(artifact.name + '.sig').exists()
 
 
-def test_auto_sign_rejects_unenrolled_or_missing_private_key(tmp_path, monkeypatch):
+def test_auto_sign_rejects_unenrolled_or_missing_private_key(tmp_path, monkeypatch, registered_test_apps):
     key = Ed25519PrivateKey.generate()
     raw = key.public_key().public_bytes(serialization.Encoding.Raw,
                                         serialization.PublicFormat.Raw).hex()
@@ -101,7 +139,7 @@ def test_auto_sign_rejects_unenrolled_or_missing_private_key(tmp_path, monkeypat
         automatic_signing.verify_signing_readiness(APP, source, config)
 
 
-def test_auto_sign_rejects_changed_updater_key_and_unsupported_teacher(tmp_path, monkeypatch):
+def test_auto_sign_rejects_changed_updater_key_and_unsupported_teacher(tmp_path, monkeypatch, registered_test_apps):
     trusted = Ed25519PrivateKey.generate()
     wrong = Ed25519PrivateKey.generate()
     trusted_raw = trusted.public_key().public_bytes(serialization.Encoding.Raw,
@@ -126,7 +164,7 @@ def test_mediassist_uses_its_pinned_contract_but_requires_its_existing_enrollmen
         automatic_signing.verify_signing_readiness('mediasist', source, config)
 
 
-def test_mediassist_uses_its_existing_asset_prefix_tag_and_manifest_contract(tmp_path, monkeypatch):
+def test_mediassist_uses_its_existing_asset_prefix_tag_and_manifest_contract(tmp_path, monkeypatch, registered_test_apps):
     app = 'mediasist'
     version = '2026.10.28.1'
     release_repo = 'mburakharput/uygulama-guncellemeleri'
@@ -154,7 +192,7 @@ def test_mediassist_uses_its_existing_asset_prefix_tag_and_manifest_contract(tmp
     pe[60:64] = (128).to_bytes(4, 'little')
     pe[128:132] = b'PE\x00\x00'
     artifact.write_bytes(pe)
-    store(artifact, receipt(artifact, app, version, kind='windows'))
+    _store_verified_setup(artifact, app, version, 'MediAsist')
     evidence = automatic_signing.sign_candidate(app, source, output, config,
                                                 started_at=time.time() - 10)
     manifest = output / f'MediAsist-{version}-manifest.json'
@@ -167,7 +205,7 @@ def test_mediassist_uses_its_existing_asset_prefix_tag_and_manifest_contract(tmp
     assert evidence['manifest_signature_verified'] is True
 
 
-def test_auto_sign_rejects_stale_candidate_and_mismatched_sha(tmp_path, monkeypatch):
+def test_auto_sign_rejects_stale_candidate_and_mismatched_sha(tmp_path, monkeypatch, registered_test_apps):
     key = Ed25519PrivateKey.generate()
     raw = key.public_key().public_bytes(serialization.Encoding.Raw,
                                         serialization.PublicFormat.Raw).hex()
@@ -184,145 +222,31 @@ def test_teacher_signing_is_explicitly_unsupported():
     assert automatic_signing.signing_support('ogretmen-asistani') is False
 
 
-def test_shared_workflow_signs_only_after_fresh_windows_candidate_verification(tmp_path, monkeypatch):
-    key = Ed25519PrivateKey.generate()
-    public_raw = key.public_key().public_bytes(serialization.Encoding.Raw,
-                                               serialization.PublicFormat.Raw).hex()
-    monkeypatch.setattr(automatic_signing, 'PINNED_UPDATE_PUBLIC_KEYS', {APP: public_raw})
-    source = tmp_path / 'rundows-source'
-    (source / 'installer').mkdir(parents=True)
-    (source / 'tests').mkdir()
-    (source / 'main.py').write_text("APP_VERSION = '1.2.3'\n", encoding='utf-8')
-    (source / 'tests' / 'test_example.py').write_text('def test_example(): assert True\n', encoding='utf-8')
-    (source / 'requirements.txt').write_text('pytest\n', encoding='utf-8')
-    (source / 'Windows_Kurulum_Olustur.ps1').write_text('build', encoding='utf-8')
-    (source / 'installer' / 'rundows.iss').write_text(
-        '#define AppVersion "1.2.3"\n[Setup]\nAppName=RunDows', encoding='utf-8')
-    (source / 'release-config.json').write_text(json.dumps({
-        'version': VERSION, 'repository': REPOSITORY, 'asset_prefix': 'RunDows',
-        'tag_prefix': 'RunDows-v', 'signing_public_key': public_raw}), encoding='utf-8')
-    key_path = tmp_path / 'test-private.key'
-    seed = key.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw,
-                             serialization.NoEncryption())
-    key_path.write_text(seed.hex(), encoding='ascii')
-    config = tmp_path / 'test-signing-config.json'
-    enroll_key(config, APP, key_path, inspect_key(key_path)['fingerprint'])
-    output = tmp_path / 'managed-output'
+def test_registered_app_cannot_use_retired_shared_workflow(tmp_path, registered_test_apps):
+    """The obsolete direct builder must not bypass the schema=2 evidence gate."""
     calls = []
-    messages = []
-
-    def runner(command, **kwargs):
-        calls.append(command)
-        script = Path(command[1]).name
-        if script == 'local_source_prepare.py':
-            env = dict(kwargs.get('env') or {})
-            env.update(PYTHONIOENCODING='utf-8', PYTHONUTF8='1')
-            return subprocess.run(command, **{**kwargs, 'env': env})
-        if script in {'paketleyici.py', 'profile_test_cli.py'}:
-            return subprocess.CompletedProcess(command, 0, 'Preflight OK', '')
-        if script == 'playlist_standard_build.py':
-            copied_source = Path(command[command.index('--source') + 1])
-            artifact = copied_source / 'output' / 'RunDows-1.2.3-Setup-x64.exe'
-            artifact.parent.mkdir(parents=True, exist_ok=True)
-            pe = bytearray(256)
-            pe[:2] = b'MZ'
-            pe[60:64] = (128).to_bytes(4, 'little')
-            pe[128:132] = b'PE\x00\x00'
-            artifact.write_bytes(pe)
-            return subprocess.CompletedProcess(command, 0, 'Build OK', '')
-        raise AssertionError('Unexpected workflow step: ' + script)
-
-    result = execute(APP, tmp_path / 'managed-source' / APP, package=True, output=output,
-                     runner=runner, emit=messages.append, local_source=source,
-                     local_entrypoint=source / 'main.py', sign_update=True,
-                     signing_config=config)
-    assert result == 0
-    assert [Path(command[1]).name for command in calls] == [
-        'local_source_prepare.py', 'paketleyici.py', 'profile_test_cli.py', 'playlist_standard_build.py']
-    signing_stage = next(i for i, line in enumerate(messages)
-                         if line.startswith('[5] Kurulum dosyası imzalanıyor'))
-    assert any(line.startswith('AUTO_SIGNING_EVIDENCE=') for line in messages[signing_stage + 1:])
-    evidence = json.loads(next(line.split('=', 1)[1] for line in messages
-                               if line.startswith('AUTO_SIGNING_EVIDENCE=')))
-    assert evidence['status'] == 'verified'
-    assert evidence['manifest_signature_verified']
-    assert evidence['published'] is False
-    signing_events = [line for line in messages if line.startswith('SIGNING_STAGE=')]
-    assert signing_events[0] == 'SIGNING_STAGE=key-check'
-    assert signing_events[1].startswith('SIGNING_STAGE=key-verified:')
-    assert signing_events[2:] == ['SIGNING_STAGE=signing', 'SIGNING_STAGE=integrity-check',
-                                  'SIGNING_STAGE=verified']
-    assert (output / 'RunDows-1.2.3-manifest.json').is_file()
-    assert (output / 'RunDows-1.2.3-manifest.json.sig').is_file()
-    assert not any('publish' in ' '.join(command).casefold() for command in calls)
+    with pytest.raises(ValueError, match='Bilinmeyen uygulama|kayıtlı|genel|doğrulanmış test paketi'):
+        execute(APP, tmp_path / 'source', package=True, output=tmp_path / 'output',
+                local_source=tmp_path, local_entrypoint=tmp_path / 'main.py',
+                runner=lambda *args, **kwargs: calls.append(args), sign_update=False)
+    assert calls == []
+    assert not (tmp_path / 'output').exists()
 
 
-def test_local_run_through_shared_workflow_signs_and_verifies_without_publishing(tmp_path, monkeypatch):
-    key = Ed25519PrivateKey.generate()
-    public_raw = key.public_key().public_bytes(serialization.Encoding.Raw,
-                                               serialization.PublicFormat.Raw).hex()
-    monkeypatch.setattr(automatic_signing, 'PINNED_UPDATE_PUBLIC_KEYS', {APP: public_raw})
-    source = tmp_path / 'rundows-source'
-    (source / 'installer').mkdir(parents=True)
-    (source / 'tests').mkdir()
-    entry = source / 'main.py'
-    entry.write_text("APP_VERSION = '1.2.3'\n", encoding='utf-8')
-    (source / 'tests' / 'test_sample.py').write_text('def test_sample(): assert True\n', encoding='utf-8')
-    (source / 'requirements.txt').write_text('pytest\n', encoding='utf-8')
-    (source / 'release-config.json').write_text(json.dumps({
-        'version': VERSION, 'repository': REPOSITORY, 'asset_prefix': 'RunDows',
-        'tag_prefix': 'RunDows-v', 'signing_public_key': public_raw}), encoding='utf-8')
-    (source / 'Windows_Kurulum_Olustur.ps1').write_text('build', encoding='utf-8')
-    (source / 'installer' / 'rundows.iss').write_text(
-        '#define AppVersion "1.2.3"\n[Setup]\nAppName=RunDows', encoding='utf-8')
-    key_path = tmp_path / 'rundows-test-private.key'
-    key_path.write_text(key.private_bytes(serialization.Encoding.Raw,
-                                          serialization.PrivateFormat.Raw,
-                                          serialization.NoEncryption()).hex(), encoding='ascii')
-    config = tmp_path / 'rundows-signing-test.json'
-    enroll_key(config, APP, key_path, inspect_key(key_path)['fingerprint'])
-    output = tmp_path / 'managed-output'
-    calls = []
-    emitted = []
+def test_registered_signing_never_creates_missing_schema2_receipt(tmp_path, registered_test_apps):
+    from common_artifact_receipt import create as create_receipt
+    source, config, output, artifact, _ = _setup(tmp_path)
+    artifact.with_name(artifact.name + '.receipt.json').unlink()
+    with pytest.raises(ValueError, match='schema=2'):
+        create_receipt(artifact, APP, VERSION)
 
-    def runner(command, **kwargs):
-        calls.append(command)
-        script = Path(command[1]).name
-        if script == 'local_source_prepare.py':
-            env = dict(kwargs.get('env') or {})
-            env.update(PYTHONIOENCODING='utf-8', PYTHONUTF8='1')
-            return subprocess.run(command, **{**kwargs, 'env': env})
-        if script in {'paketleyici.py', 'profile_test_cli.py'}:
-            return subprocess.CompletedProcess(command, 0, 'Preflight OK', '')
-        if script == 'playlist_standard_build.py':
-            args = command
-            copied_source = Path(args[args.index('--source') + 1])
-            package = copied_source / 'output' / 'RunDows-1.2.3-Setup-x64.exe'
-            package.parent.mkdir(parents=True, exist_ok=True)
-            pe = bytearray(256)
-            pe[:2] = b'MZ'
-            pe[60:64] = (128).to_bytes(4, 'little')
-            pe[128:132] = b'PE\x00\x00'
-            package.write_bytes(pe)
-            return subprocess.CompletedProcess(command, 0, 'Build OK', '')
-        raise AssertionError('Unexpected workflow command: ' + script)
 
-    result = execute(APP, tmp_path / 'managed-source' / APP, package=True, output=output,
-                     runner=runner, emit=emitted.append, local_source=source,
-                     local_entrypoint=entry, sign_update=True, signing_config=config)
-    assert result == 0
-    assert [Path(command[1]).name for command in calls] == [
-        'local_source_prepare.py', 'paketleyici.py', 'profile_test_cli.py', 'playlist_standard_build.py']
-    evidence_line = next(line for line in emitted if line.startswith('AUTO_SIGNING_EVIDENCE='))
-    evidence = json.loads(evidence_line.split('=', 1)[1])
-    assert evidence['package_signature_verified'] and evidence['manifest_signature_verified']
-    assert evidence['signed_receipt_signature_verified'] and evidence['published'] is False
-    artifact = output / 'RunDows-1.2.3-Setup-x64.exe'
-    manifest = output / 'RunDows-1.2.3-manifest.json'
-    signature = output / 'RunDows-1.2.3-manifest.json.sig'
-    public_pem = tmp_path / 'trusted-test.pem'
-    public_pem.write_bytes(_pem(key.public_key()))
-    verify_manifest(artifact, manifest, signature, public_pem, APP, VERSION)
-    assert verify_release_artifact(artifact, artifact.with_name(artifact.name + '.sig'),
-                                   public_pem, evidence['artifact_sha256'])['verified']
-    assert not any('publish' in ' '.join(command).casefold() for command in calls)
+def test_registered_signing_rejects_schema2_receipt_with_wrong_identity(tmp_path, registered_test_apps):
+    from common_artifact_receipt import create as create_receipt
+    source, config, output, artifact, _ = _setup(tmp_path)
+    sidecar = artifact.with_name(artifact.name + '.receipt.json')
+    stored = json.loads(sidecar.read_text(encoding='utf-8'))
+    stored['delivery']['app_id'] = 'mediasist'
+    sidecar.write_text(json.dumps(stored), encoding='utf-8')
+    with pytest.raises(ValueError, match='uyuşmuyor'):
+        create_receipt(artifact, APP, VERSION)

@@ -34,7 +34,7 @@ def test_source_has_separate_status_and_closed_advanced_tools():
     assert "advanced_widget.hide()" in LAYOUT
     assert "toggle.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)" in LAYOUT
     assert "app_choice.setVisible(group != 'manual')" not in MAIN  # grouped source selector rule
-    assert "self.category_choice.setVisible(group == 'manual' and route == 'expert-source')" in MAIN
+    assert "self.category_choice.setVisible(group == 'manual' and route == 'expert-source' and self.source_mode == 'github')" in MAIN
 
 
 def test_source_uses_same_real_engine_and_keeps_logs():

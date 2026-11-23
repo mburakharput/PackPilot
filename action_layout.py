@@ -41,10 +41,14 @@ def _standardize_action_button(button):
         width = button.width()
     else:
         width = NAVIGATION_WIDTH if role in ('navigation', 'compact') else ACTION_WIDTH
-    button.setFixedSize(width, ACTION_HEIGHT)
-    button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
-    button.setToolTip(button.toolTip() or button.text())
-    button.setAccessibleName(button.text())
+    if button.width() != width or button.height() != ACTION_HEIGHT or button.minimumWidth() != width or button.maximumWidth() != width:
+        button.setFixedSize(width, ACTION_HEIGHT)
+    if button.sizePolicy().horizontalPolicy() != QSizePolicy.Fixed or button.sizePolicy().verticalPolicy() != QSizePolicy.Fixed:
+        button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+    if not button.toolTip():
+        button.setToolTip(button.text())
+    if button.accessibleName() != button.text():
+        button.setAccessibleName(button.text())
     if not hasattr(button, '_caption_filter'):
         button._caption_filter = _WrappedCaption(button)
         button.installEventFilter(button._caption_filter)
@@ -77,6 +81,7 @@ class ActionGridLayout(QGridLayout):
 
 def standardize_buttons(window):
     excluded = {'themeToggleButton', 'stageHeader', 'primaryNavigationButton',
+                'sidebarUpdateButton', 'sidebarUpdateAction',
                 'sectionTabButton', 'compactNavigationButton', 'logUtilityButton',
                 'logToggleButton', 'logStopButton', 'logPauseButton',
                 'expertStageProgressDot', 'expertStageCard', 'expertAdvancedToggle',
@@ -85,7 +90,9 @@ def standardize_buttons(window):
                 'workflowModeButton', 'journalRevealButton', 'expertGuidanceDisclosure',
                 'dashboardModeCard', 'dashboardQuickAction',
                 'expertPackageChooseOutputFolder', 'dashboardHeaderRefresh', 'dashboardHeaderSettings',
-                'releaseTaskCard', 'releaseReturnButton', 'queueResponsiveAction', 'releaseResponsiveAction'}
+                'releaseTaskCard', 'releaseReturnButton', 'queueResponsiveAction', 'releaseResponsiveAction',
+                'registeredClearSelectionButton', 'registeredProjectActionButton',
+                'registeredApplicationFilter'}
     for button in window.findChildren(QPushButton):
         if button.objectName() in excluded or button.property('skipButtonStandardization'):
             continue
@@ -102,7 +109,22 @@ def standardize_buttons(window):
 
     # Fixed dimensions must also be anchored in their layout; otherwise Qt
     # distributes empty space around fixed buttons in full-width rows.
+    visited = set()
     def align_layout(layout):
+        if id(layout) in visited:
+            return
+        visited.add(id(layout))
+        snapshot = []
+        for index in range(layout.count()):
+            item = layout.itemAt(index)
+            child = item.widget() if item.widget() is not None else item.layout()
+            snapshot.append((child, child.objectName() if child is not None else ''))
+            if item.layout() is not None:
+                align_layout(item.layout())
+        snapshot = tuple(snapshot)
+        if getattr(layout, '_packpilot_aligned_items', None) == snapshot:
+            return
+        layout._packpilot_aligned_items = snapshot
         for index in range(layout.count()):
             item = layout.itemAt(index)
             widget = item.widget()

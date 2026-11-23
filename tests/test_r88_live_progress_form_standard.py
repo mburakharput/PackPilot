@@ -42,5 +42,8 @@ def test_form_uses_single_size_contract_without_clipping_notes():
     assert 'standardize_form_controls(fields)' in source
     assert 'standardize_form_controls(form)' in source
     assert 'QSizePolicy.Expanding, QSizePolicy.Preferred' in source
-    main = (ROOT / 'main.py').read_text(encoding='utf-8')
+    main = "\n".join(
+        (ROOT / filename).read_text(encoding="utf-8-sig")
+        for filename in ('main.py', 'generic_package_page.py', 'main_window_chrome.py')
+    )
     assert 'standardize_form_controls(form)' in main

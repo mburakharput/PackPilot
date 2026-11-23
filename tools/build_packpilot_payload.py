@@ -32,14 +32,18 @@ def main(argv=None):
                               icon=None, window=True, cancel_file=None, use_installed_dependencies=True)
     with tempfile.TemporaryDirectory(prefix='.packpilot-build-', dir=ROOT.parent) as directory:
         try:
-            executable, _ = python_build(options, Path(directory), ROOT, ROOT / 'main.py', payload_only=True)
+            executable, _ = python_build(options, Path(directory), ROOT, ROOT / 'frozen_bootstrap.py', payload_only=True)
         except CalledProcessError as error:
             raise SystemExit(f'PackPilot derlemesi başarısız (kod {error.returncode}). '
                              f'Python: {sys.executable}. İlk hatayı yukarıdaki günlükte kontrol edin.') from None
-        dist.mkdir()
-        with executable.open('rb') as source, (dist / 'PackPilot.exe').open('xb') as target:
-            shutil.copyfileobj(source, target)
-    print(f'PackPilot {args.version}: {dist / "PackPilot.exe"}')
+        if executable.name != 'PackPilot.exe' or not (executable.parent / '_internal').is_dir():
+            raise SystemExit('PackPilot klasör derlemesinin EXE veya _internal içeriği eksik.')
+        # Preserve PyInstaller's one-folder layout. Copying just PackPilot.exe
+        # loses Qt DLLs, Python libraries and bundled resources.
+        shutil.copytree(executable.parent, dist)
+        if not (dist / 'PackPilot.exe').is_file():
+            raise SystemExit('PackPilot.exe derleme çıktısında bulunamadı.')
+    print(f'PackPilot {args.version}: {dist} (tüm çalışma zamanı klasörü)')
 
 
 if __name__ == '__main__':

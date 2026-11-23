@@ -30,9 +30,15 @@ def list_versions(app, *, run=None):
         if tag in seen:
             raise ValueError('Yinelenen GitHub sürüm etiketi')
         seen.add(tag)
+        files = []
+        for asset in release['assets']:
+            if isinstance(asset, dict) and isinstance(asset.get('name'), str):
+                files.append({'name': asset['name'], 'size': asset.get('size'),
+                              'digest': asset.get('digest')})
         results.append({'version': version, 'tag': tag, 'draft': release['draft'],
                         'prerelease': release['prerelease'], 'id': release['id'],
                         'repository': target.release_repository,
                         'assets': len(release['assets']),
+                        'files': files, 'published_at': release.get('published_at'),
                         'integrity_verified': False})
     return sorted(results, key=lambda item: tuple(map(int, item['version'].split('.'))), reverse=True)

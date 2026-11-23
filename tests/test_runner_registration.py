@@ -4,7 +4,7 @@ import pytest
 from runner_registration import registration_readiness
 from github_sync import REPOSITORIES
 
-APP = next(iter(REPOSITORIES))
+APP = 'gh-test-owner-test-app'
 
 
 def test_ready(tmp_path):
@@ -54,8 +54,8 @@ def test_reject_unknown(tmp_path):
 
 
 @pytest.mark.parametrize('info', [
-    {'full_name': REPOSITORIES[APP], 'private': False, 'admin': True},
-    {'full_name': REPOSITORIES[APP], 'private': True, 'admin': False},
+    {'full_name': 'test-owner/test-app', 'private': False, 'admin': True},
+    {'full_name': 'test-owner/test-app', 'private': True, 'admin': False},
     {'full_name': 'somebody/other', 'private': True, 'admin': True},
 ])
 def test_reject_unauthorized_repository(tmp_path, info):
@@ -77,3 +77,8 @@ def test_reject_unreadable_permission_response(tmp_path):
         return SimpleNamespace(returncode=0, stdout='not-json')
     with pytest.raises(RuntimeError, match='yanıtı geçersiz'):
         registration_readiness(APP, tmp_path, system='Windows', machine='AMD64', command=run)
+
+
+@pytest.fixture(autouse=True)
+def example_repository(monkeypatch):
+    monkeypatch.setitem(REPOSITORIES, APP, 'test-owner/test-app')

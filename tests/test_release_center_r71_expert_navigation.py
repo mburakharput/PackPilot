@@ -17,7 +17,7 @@ def test_tasks_and_nested_hubs_share_expert_card_visuals():
     assert 'class ReleaseNavigationCard(ExpertChooserCard)' in card
     assert "super().__init__(route, title" in card
     assert "self._hub_card_grid(layout" in s
-    assert "self._navigation_card(title, detail, routes[i], featured=False)" in s
+    assert "self._navigation_card(title, detail, icon, featured=False)" in s
     assert "card.clicked.connect(callback)" in s
 
 def test_task_screens_have_expert_header_and_explicit_back():
@@ -36,10 +36,7 @@ def test_task_screens_have_expert_header_and_explicit_back():
 
 def test_app_change_cannot_navigate_out_of_release_center():
     main = read_ui_contract(ROOT)
-    tree = ast.parse(main)
-    cls = next(c for c in tree.body if isinstance(c, ast.ClassDef) and c.name == 'MainWindow') if any(
-        isinstance(c, ast.ClassDef) and c.name == 'MainWindow' for c in tree.body) else None
-    assert "self.stage_stack.currentWidget() is self.release_center_panel" in main
+    assert "getattr(self, 'release_center_panel', None), getattr(self, 'recovery_panel', None)" in main
     assert "# Changing the shared application selection must never navigate away" in main
 
 def test_publish_checks_remain_active():

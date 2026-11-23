@@ -1,7 +1,7 @@
 """Read-only project icon discovery for Expert Mode source identity."""
 from pathlib import Path
 
-ALLOWED = frozenset({'.ico', '.png', '.jpg', '.jpeg', '.webp'})
+ALLOWED = frozenset({'.ico', '.png', '.jpg', '.jpeg', '.webp', '.svg'})
 MAX_ICON_BYTES = 5 * 1024 * 1024
 
 
@@ -10,7 +10,8 @@ def read_icon(path):
         return None
     with path.open('rb') as stream:
         data = stream.read(MAX_ICON_BYTES + 1)
-    return data if len(data) <= MAX_ICON_BYTES else None
+    from github_logo_cache import valid_image
+    return data if len(data) <= MAX_ICON_BYTES and valid_image(data, path.suffix) else None
 
 
 def safe_project_icon(source, *, suggested=None):
@@ -62,9 +63,15 @@ def source_icon_pixmap(data, logical_size, device_ratio=1.0):
     reader = QImageReader(buffer)
     reader.setDecideFormatFromContent(True)
     image_format = bytes(reader.format()).lower()
-    if image_format not in (b'ico', b'png', b'jpeg', b'webp'):
+    if image_format not in (b'ico', b'png', b'jpeg', b'webp', b'svg'):
         return QPixmap()
+    if image_format == b'svg':
+        from github_logo_cache import valid_image
+        if not valid_image(data, '.svg'):
+            return QPixmap()
     target = max(1, round(logical_size * device_ratio))
+    if image_format == b'svg':
+        reader.setScaledSize(QSize(target, target))
     if image_format == b'ico':
         count = reader.imageCount()
         if not 0 < count <= 64:

@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 def test_cancel_button_is_initialized_before_use():
-    source = (Path(__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8")
+    source = (Path(__file__).resolve().parents[1] / "main_window_chrome.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
     initialization = []
     references = []

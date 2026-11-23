@@ -1,4 +1,5 @@
 """One place to review a Setup, configure the required inputs and approve the next step."""
+from project_registry import registry_path
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, QEventLoop
@@ -10,6 +11,8 @@ def ask_publication_approval(host, update_approval):
     from PySide6.QtWidgets import QInputDialog, QMessageBox
     from common_release_final import first_release_approval
 
+    from workflow_substep_journal import publication_choice
+    publication_choice(host, 'İşlem bekleniyor', 'İlk yayın veya güncelleme seçimi bekleniyor')
     choice = QMessageBox(host)
     choice.setWindowTitle('Yayın türü')
     choice.setText('Bu uygulamayı ilk kez mi yayımlıyorsun?')
@@ -21,14 +24,21 @@ def ask_publication_approval(host, update_approval):
     choice.exec()
     selected = choice.clickedButton()
     if selected not in (first, update):
+        publication_choice(host, 'Durduruldu', 'Yayın türü seçilmedi')
         return None, False
     first_release = selected is first
+    publication_choice(host, 'Tamamlandı', 'İlk yayın' if first_release else 'Güncelleme')
     expected = first_release_approval(update_approval) if first_release else update_approval
     description = ('GitHub geçmişinde bu uygulamanın yayımlanmış sürümü olmamalı.' if first_release
                    else 'Önceki kararlı sürümün imzası kontrol edilecek.')
+    publication_choice(host, 'İşlem bekleniyor', 'Son yayın onayı bekleniyor', key='approval')
     typed, ok = QInputDialog.getText(host, 'Son yayın onayı',
         description + '\n\nYayımlamak için bu onayı aynen gir:\n' + expected)
-    return (typed, first_release) if ok and typed == expected else (None, False)
+    if not ok or typed != expected:
+        publication_choice(host, 'İşlem bekleniyor', 'Son yayın onayı verilmedi', key='approval')
+        return None, False
+    publication_choice(host, 'Tamamlandı', 'Son yayın onayı açıkça verildi', key='approval')
+    return typed, first_release
 
 
 class ReleasePreparationDialog(QDialog):
@@ -180,12 +190,16 @@ def inspect_in_background(host, task, message='Setup ve paket kaydı doğrulanı
     progress.setCancelButton(None)
     progress.setMinimumDuration(0)
     worker = SetupReviewWorker(task, progress)
+    begin = getattr(host, '_begin_release_read', None)
+    tracked = begin is not None and begin(worker, message)
     loop = QEventLoop()
     worker.finished.connect(loop.quit)
     progress.show()
     worker.start()
     loop.exec()
     progress.close()
+    if tracked:
+        host._end_release_read(worker, str(worker.error) if worker.error else '')
     if worker.error:
         raise worker.error
     return worker.result
@@ -196,19 +210,19 @@ def resolve_release_trust(root, config, app, *, settings=None):
 
     if not app or not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,79}', app):
         return {'profile': '', 'key': ''}
-    folder = root / 'assets' / 'release-trust' / app
-    built_in = {'profile': folder / 'release-profile.json', 'key': folder / 'publisher-public.pem'}
+    # Application trust is user-owned; never privilege keys bundled with PackPilot.
     saved = config.get('release_trust_files', {}).get(app, {})
-    if all(path.is_file() for path in built_in.values()):
-        return {field: str(path) for field, path in built_in.items()}
-    if all(saved.get(field) and Path(saved[field]).is_file() for field in built_in):
-        return {field: saved[field] for field in built_in}
-    if settings is not None and not any(path.exists() for path in built_in.values()):
+    if isinstance(saved, dict):
+        profile, key = saved.get('profile'), saved.get('key')
+        if (isinstance(profile, str) and isinstance(key, str) and profile and key
+                and Path(profile).is_file() and Path(key).is_file()):
+            return {'profile': profile, 'key': key}
+    if settings is not None:
         local = Path(settings).parent / '.package-pilotage' / 'release-trust' / app
         profile, key = local / 'release-profile.json', local / 'publisher-public.pem'
         if profile.is_file() and key.is_file():
             return {'profile': str(profile), 'key': str(key)}
-    return {'profile': '', 'key': str(built_in['key']) if built_in['key'].is_file() else ''}
+    return {'profile': '', 'key': ''}
 
 
 class ReleaseKeySelectionError(ValueError):
@@ -226,7 +240,7 @@ def inspect_release_key(path):
 
 def provision_release_trust(root, settings, package, *, key_directory=None, private_key=None, api=None):
     from automatic_signing import PINNED_UPDATE_PUBLIC_KEYS
-    from common_release_layout import DISPLAY_NAMES, layout
+    from common_release_layout import layout
     from local_source_prepare import _path_has_link_component
     from recovery_storage import write
     from release_version_guard import require_first_release
@@ -238,18 +252,24 @@ def provision_release_trust(root, settings, package, *, key_directory=None, priv
     if any(checked[field] != package[field] for field in ('app', 'version', 'sha256', 'destination')):
         raise ValueError('Onaylanan paket veya yayın hedefi değişti.')
     app, version, target = checked['app'], checked['version'], checked['destination']
-    product = DISPLAY_NAMES.get(app, app)
+    from project_registry import load as load_projects
+    registered = next((item for item in load_projects(registry_path())
+                       if item['id'] == app and item['enabled']), None)
+    product = registered['name'] if registered else app
     embedded_pin = ''
-    if app == 'packpilot':
+    if checked.get('updater_contract') == 'packpilot':
         from secure_update import load_policy
         policy, _ = load_policy(job / 'source' / 'update-policy.json')
-        if policy['repository'].casefold() != target.release_repository.casefold():
-            raise ValueError('Setup güncelleme deposu yayın hedefiyle eşleşmiyor.')
+        from release_policy_compatibility import require_compatible
+        from release_center_profiles import configured_mapping
+        mapping = configured_mapping(Path.home() / '.package-pilotage' / 'release-center.json')
+        require_compatible(policy, target.release_repository,
+                           target_repository_id=mapping.get('default_repository_id'))
         product, embedded_pin = policy['app'], policy['key_sha256']
     import re
     if not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,79}', app):
         raise ValueError('Geçersiz yayın uygulaması kimliği.')
-    existing = resolve_release_trust(root, {}, app)
+    existing = resolve_release_trust(root, {}, app, settings=settings)
     if app in PINNED_UPDATE_PUBLIC_KEYS or any(existing.values()):
         raise ValueError('Bu uygulama için mevcut yayın anahtarı kullanılmalı.')
     folder = Path(settings).parent / '.package-pilotage' / 'release-trust' / app
@@ -279,9 +299,10 @@ def provision_release_trust(root, settings, package, *, key_directory=None, priv
         verified_signing_key(settings, app, embedded_pin)
     else:
         record, _ = provision_missing_key(settings, app, key_directory=key_directory)
+    manifest_stem = product if re.fullmatch(r'[A-Za-z0-9_.-]{1,100}', product) else app
     entry = {'app_id': app_id, 'repository': target.release_repository,
              'release_tag': layout(app, '0.0.0').tag[:-5] + '{version}',
-             'manifest_app': product, 'manifest_name_pattern': product + '-{version}-manifest.json',
+             'manifest_app': product, 'manifest_name_pattern': manifest_stem + '-{version}-manifest.json',
              'trusted_fingerprint': record['fingerprint']}
     folder.mkdir(parents=True, exist_ok=True)
     with public.open('xb') as stream:
@@ -301,7 +322,7 @@ def provision_and_start_draft(host, root, settings, package, context, *, after_b
     from PySide6.QtWidgets import QMessageBox
     from automatic_signing import PINNED_UPDATE_PUBLIC_KEYS
     from signing_key_directory import key_directory
-    from signing_manager import key_status
+    from signing_manager import key_status, SigningError
 
     record = key_status(settings, package['app'])
     target = package['destination']
@@ -315,7 +336,36 @@ def provision_and_start_draft(host, root, settings, package, context, *, after_b
     allow_create = not record and not ready and not context.get('key') and not existing_policy
     default = key_directory(settings)
     start = str(default if default.is_dir() else default.parent)
-    action = choose_signing_action(host, title, message, bool(record), allow_create)
+    # An independently pinned key can be recovered from Developer Profile's
+    # central key directory before prompting the user to browse for it.
+    if ready:
+        try:
+            from recovery_storage import read
+            from universal_release import load_profile
+            from signing_key_directory import find_matching_key
+            from signing_manager import enroll_key
+            profile = load_profile(context['profile'], package['app'], package['version'],
+                destination=target, delivery=read(package['receipt'])['delivery'],
+                setup_name=package['artifact'].name)
+            pin = profile['trusted_fingerprint']
+            from universal_existing_package_review import verified_signing_key
+            try:
+                verified_signing_key(settings, package['app'], pin)
+            except SigningError:
+                private = find_matching_key(settings, package['app'], pin)
+                if private:
+                    enroll_key(settings, package['app'], private, pin)
+                    record = key_status(settings, package['app'])
+            else:
+                record = key_status(settings, package['app'])
+            if record:
+                return start_universal(host, root, settings, package, context,
+                    'universal-draft', after_build=after_build)
+        except (SigningError, ValueError, OSError, KeyError) as exc:
+            host._append_detailed_log('Ed25519 otomatik anahtar kontrolü: ' + str(exc))
+    action = choose_signing_action(host, title, message +
+        '\n\nKayıtlı klasörde uygun anahtar bulunamadıysa mevcut anahtarınızı seçin.',
+        bool(record), allow_create)
     if not action:
         return False
     folder = private = None
@@ -402,6 +452,10 @@ def open_preparation(host, root, settings, categories, *, automatic=False, autom
             package = inspect_in_background(host, lambda: inspect_setup(artifact))
     except (OSError, ValueError, KeyError, TypeError) as exc:
         QMessageBox.warning(host, 'Paket doğrulanamadı', str(exc))
+        return
+    inspected = context.get('inspected_artifact_sha256')
+    if inspected is not None and inspected != package['sha256']:
+        QMessageBox.warning(host, 'Paket değişti', 'Dosya özeti değişti. Dosyayı yeniden inceleyin.')
         return
     if resume and (package['sha256'] != resume.get('sha256') or package['app'] != resume.get('app')):
         QMessageBox.warning(host, 'Yayına devam edilemedi', 'Kayıtlı Setup kimliği veya dosya özeti değişmiş.')
@@ -630,6 +684,47 @@ def publication_windows_test_args(host, context, approval):
     return ['--windows-test-override', windows_test_override_text(approval)]
 
 
+def check_update_available(host, package, context):
+    """Preflight a recoverable update choice before starting the publish worker.
+
+    A missing prior stable release is NOT a failed signature or upload. Leave
+    the verified draft and existing approvals untouched; allow a new choice.
+    """
+    from PySide6.QtWidgets import QMessageBox
+    from universal_release import load_profile, gh
+    from recovery_storage import read
+    from release_signing_continuity import verify_previous
+    profile = load_profile(context['profile'], package['app'], package['version'],
+        destination=package['destination'], delivery=read(package['receipt'])['delivery'],
+        setup_name=package['artifact'].name)
+    data = {'app': package['app'], 'version': package['version'],
+            'repository': package['destination'].release_repository}
+    try:
+        inspect_in_background(host, lambda: verify_previous(
+            data, context['key'], manifest_app=profile['manifest_app'],
+            manifest_pattern=profile['manifest_name_pattern'], api=gh),
+            message='Önceki kararlı yayın ve imzası doğrulanıyor…')
+    except (ValueError, OSError, RuntimeError, __import__('subprocess').SubprocessError) as exc:
+        reason = str(exc)
+        # Only the verified *absence* of a prior stable release is recoverable
+        # as a change of release type. Network/auth errors must not masquerade
+        # as an empty release history.
+        missing = 'önceki kararlı GitHub yayını bulunamadı' in reason
+        prefix = '[YAYIN][UYARI]' if missing else '[YAYIN][HATA]'
+        line = (f'{prefix} Güncelleme ön denetimi: uygulama={package["app"]}, '
+                f'sürüm={package["version"]}, depo={data["repository"]}, '
+                f'etiket={package["destination"].tag}; neden={reason}')
+        host.operation_log_lines.append(line)
+        host._append_detailed_log(line)
+        QMessageBox.warning(host, 'Güncelleme için uygun eski yayın bulunamadı' if missing
+                            else 'Yayın geçmişi doğrulanamadı',
+            reason + ('\n\nMevcut imzalı taslak korunuyor. Yeni yayın seçerek '
+                      'devam edebilir veya yeniden deneyebilirsiniz.' if missing else
+                      '\n\nGitHub erişimini kontrol edin; taslak korunuyor.'))
+        return False
+    return True
+
+
 def start_universal(host, root, settings, package, context, step, *,
                     after_build=False, automatic_first_release=None, draft_approved=False,
                     signing_choice=None):
@@ -673,6 +768,8 @@ def start_universal(host, root, settings, package, context, step, *,
             typed = first_release_approval(approval) if first_release else approval
         if not typed:
             return False
+        if not first_release and not check_update_available(host, package, context):
+            return False
         test_args = publication_windows_test_args(host, context, typed)
         if test_args is None:
             return False
@@ -695,6 +792,28 @@ def launch(host, root, package, step, command, description):
     from universal_release import DRAFT_STAGES, PUBLISH_STAGES
     stages = {'universal-draft': DRAFT_STAGES, 'universal-publish': PUBLISH_STAGES}.get(step)
     host._release_preparation_running = (package['app'], package['version'], step)
+    continuing = bool(context := getattr(host, '_release_preparation_context', None)) and bool(
+        context.get('automatic_publication')) and bool(
+        getattr(host, '_automatic_release_journal_prefix', ()))
+    if continuing:
+        # Approval was actually obtained by start_draft/start_universal; a
+        # rejected dialog never reaches this launcher. This is a display-only
+        # confirmation and cannot satisfy any backend publication gate.
+        host._automatic_release_journal_prefix = getattr(
+            host, '_automatic_release_journal_next_prefix',
+            host._automatic_release_journal_prefix)
+        host.__dict__.pop('_automatic_release_journal_next_prefix', None)
+        if (getattr(host, '_automatic_release_journal_waiting', None)
+                and host._automatic_release_journal_waiting[1] == 'Bekliyor'):
+            # The user passed the explicit confirmation gate. This step is
+            # informational only; the backend still verifies every approval.
+            approved_label = ('GitHub taslak hazırlığı onaylandı'
+                              if step in ('draft', 'universal-draft')
+                              else 'Son yayın onayı alındı')
+            host._automatic_release_journal_prefix = (
+                *host._automatic_release_journal_prefix, approved_label)
+        host._automatic_release_journal_waiting = None
+        host._automatic_release_journal_pending_launch = True
     host._launch([sys.executable, str(root / command[0]), *command[1:]], description,
                  release_app=package['app'], workflow_stages=stages)
     if host.thread is None:

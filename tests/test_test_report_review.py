@@ -5,7 +5,7 @@ import pytest
 from github_sync import REPOSITORIES
 from test_report_review import review_junit_report, TestReportError
 
-APP = next(iter(REPOSITORIES))
+APP = 'gh-test-owner-test-app'
 COMMIT = 'a' * 40
 GOOD = b'<testsuite tests="2" failures="0" errors="0" skipped="0"><testcase name="one"/><testcase name="two"/></testsuite>'
 
@@ -61,3 +61,8 @@ def test_reject_wrong_identity(tmp_path):
 def test_reject_empty_minimum(tmp_path):
     with pytest.raises(TestReportError):
         inspect(tmp_path, min_tests=0)
+
+
+@pytest.fixture(autouse=True)
+def example_repository(monkeypatch):
+    monkeypatch.setitem(REPOSITORIES, APP, 'test-owner/test-app')

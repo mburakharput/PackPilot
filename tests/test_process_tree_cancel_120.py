@@ -8,7 +8,10 @@ from pathlib import Path
 from process_tree import force_stop_owned_tree, popen_group_options
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = (ROOT / 'main.py').read_text('utf-8')
+SOURCE = "\n".join(
+    (ROOT / filename).read_text(encoding="utf-8-sig")
+    for filename in ('main.py', 'operation_journal_setup.py', 'worker_operation_start.py')
+)
 
 
 def test_only_a_live_owned_process_is_killed():

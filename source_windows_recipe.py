@@ -38,6 +38,17 @@ def _literal_defines(text, environment=None):
             conditional.append(('known', matched[1]))
             active.append(active[-1] and definitions.get(matched[1], '') == '')
             continue
+        # Inno Setup's conventional ``#ifndef AppVersion`` fallback is a
+        # declarative literal guard. Evaluate only the presence of an already
+        # known macro; never run arbitrary preprocessor expressions. This is
+        # common for Windows apps whose version lives only in installer/*.iss.
+        guard = re.fullmatch(r'#(ifndef|ifdef)\s+([A-Za-z_][A-Za-z0-9_]*)', line)
+        if guard:
+            kind, name = guard.groups()
+            defined = name in definitions
+            conditional.append((kind, name))
+            active.append(active[-1] and (not defined if kind == 'ifndef' else defined))
+            continue
         if re.match(r'#if(?:def|ndef)?\b', line):
             conditional.append(('unknown', ''))
             active.append(False)
@@ -45,7 +56,14 @@ def _literal_defines(text, environment=None):
         if line == '#else' and conditional:
             kind, name = conditional[-1]
             parent = active[-2]
-            active[-1] = parent and kind == 'known' and definitions.get(name, '') != ''
+            if kind == 'known':
+                active[-1] = parent and definitions.get(name, '') != ''
+            elif kind == 'ifndef':
+                active[-1] = parent and name in definitions
+            elif kind == 'ifdef':
+                active[-1] = parent and name not in definitions
+            else:
+                active[-1] = False
             continue
         if line == '#endif' and conditional:
             conditional.pop()
@@ -79,6 +97,8 @@ def _expand_literal(value, definitions):
 
 
 def installer_identity(text, setup, environment=None):
+    text = text.replace('\r\n', '\n').replace('\r', '\n')
+    setup = setup.replace('\r\n', '\n').replace('\r', '\n')
     definitions, _ = _literal_defines(text, environment)
 
     def setting(key):

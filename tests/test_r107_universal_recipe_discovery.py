@@ -66,5 +66,6 @@ def test_composite_sources_use_generic_route_before_legacy_special_cases():
     code = (Path(__file__).resolve().parents[1] / 'generic_exe.py').read_text(encoding='utf-8')
     assert "if args.package_format in ('setup', 'auto') else None" in code
     assert "if not (reviewed_suite or test_only)" not in code
-    assert "windows_suite = bool(profile.get('composite')) and not (test_only or custom_recipe or payload_recipe)" in code
+    assert "if profile.get('composite') and not (test_only or custom_recipe or payload_recipe):" in code
+    assert "windows_suite = bool(profile.get('composite'))" not in code
     assert 'SOURCE_RECIPE_DISCOVERED=' in code

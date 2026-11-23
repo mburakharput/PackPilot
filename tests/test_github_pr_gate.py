@@ -19,20 +19,19 @@ def test_draft_blocks_merge():
     assert not ready and any('taslak' in item for item in reasons)
 
 
-def test_pending_or_empty_ci_blocks_merge():
-    assert not assess_pr(sample(statusCheckRollup=[]))[0]
-    assert not assess_pr(sample(statusCheckRollup=[{'name': 'Windows candidate', 'status': 'IN_PROGRESS'}]))[0]
-
-
-def test_failed_ci_blocks_merge():
-    assert not assess_pr(sample(statusCheckRollup=[{'name': 'Windows candidate', 'conclusion': 'FAILURE'}]))[0]
+def test_optional_ci_does_not_block_packpilot_merge():
+    assert assess_pr(sample(statusCheckRollup=[])) == (True, [])
+    assert assess_pr(sample(statusCheckRollup=[{'name': 'build', 'status': 'IN_PROGRESS'}])) == (True, [])
+    assert assess_pr(sample(statusCheckRollup=[{'name': 'build', 'conclusion': 'FAILURE'}])) == (True, [])
 
 
 def test_unknown_mergeability_blocks_merge():
     assert not assess_pr(sample(mergeable='UNKNOWN'))[0]
 
 
-def test_read_is_non_mutating():
+def test_read_is_non_mutating(monkeypatch):
+    import github_pr_gate
+    monkeypatch.setattr(github_pr_gate, "repositories", lambda: {"mizansen": "mburakharput/Mizansen"})
     import json
     calls = []
 

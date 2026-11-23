@@ -88,7 +88,7 @@ def file_record(path):
 
 
 def release_setup_name(package, receipt):
-    if package['app'] != 'packpilot':
+    if package.get('updater_contract', package['app']) != 'packpilot':
         return package['artifact'].name
     from common_updater_compatibility import required_assets
     if receipt['delivery'].get('architecture') != 'x64':
@@ -97,15 +97,19 @@ def release_setup_name(package, receipt):
 
 
 def validate_packpilot_update_profile(package, job, profile):
-    if package['app'] != 'packpilot':
+    if package.get('updater_contract', package['app']) != 'packpilot':
         return
     from common_updater_compatibility import required_assets
     from secure_update import load_policy
     policy, _ = load_policy(job / 'source' / 'update-policy.json')
     _, manifest, _ = required_assets('packpilot', package['version'])
-    if (policy['repository'].casefold() != package['destination'].release_repository.casefold()
-            or (profile['manifest_app'], profile['manifest_name'], profile['trusted_fingerprint'])
-            != (policy['app'], manifest, policy['key_sha256'])):
+    from release_policy_compatibility import require_compatible
+    from release_center_profiles import configured_mapping
+    mapping = configured_mapping(Path.home() / '.package-pilotage' / 'release-center.json')
+    require_compatible(policy, package['destination'].release_repository,
+                       target_repository_id=mapping.get('default_repository_id'))
+    if (profile['manifest_app'], profile['manifest_name'], profile['trusted_fingerprint']) != (
+            policy['app'], manifest, policy['key_sha256']):
         raise ValueError('Yayın güveni PackPilot Setup içindeki güncelleme politikasıyla eşleşmiyor.')
 
 

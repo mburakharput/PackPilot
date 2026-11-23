@@ -134,19 +134,39 @@ def review_existing_package(app, artifact, trusted_public_key, receipt_path=None
     if emit:
         emit('PACKAGE_REVIEW_STAGE=integrity')
     receipt = read(receipt_path)
-    if not isinstance(receipt, dict) or receipt.get('app') != app:
-        raise ValueError('Paket makbuzu seçilen uygulamayla uyuşmuyor')
-    receipt_format = 'source-bound'
-    if receipt.get('schema') == 1 and receipt.get('source_repository'):
-        verify_receipt(artifact, receipt)
-    else:
-        # Older Windows build receipts contain app/version/hash but no source repo.
-        # Verify those bytes first, then normalize in memory; do not rewrite the EXE or receipt.
-        from build_receipt import verify_receipt as verify_build_receipt
-        verify_build_receipt(artifact, receipt)
-        from common_artifact_receipt import create as create_common_receipt
-        receipt = create_common_receipt(artifact, app, receipt['version'])
+    if not isinstance(receipt, dict):
+        raise ValueError('Paket makbuzu biçimi geçersiz')
+    from catalog import SELF_APP
+    from build_receipt import verify_receipt as verify_build_receipt
+    if app == SELF_APP:
+        # Preserve PackPilot's historical self-update receipt contract.
+        if receipt.get('app') != app:
+            raise ValueError('Paket makbuzu seçilen uygulamayla uyuşmuyor')
+        verified_receipt = verify_build_receipt(artifact, receipt)
         receipt_format = 'legacy-build-receipt'
+        if receipt.get('source_repository') is not None:
+            verify_receipt(artifact, receipt)
+            verified_receipt = receipt
+            receipt_format = 'source-bound'
+        receipt = verified_receipt
+    else:
+        # Registered apps have only the independently verified schema=2 contract.
+        # normalize() obtains app/version/kind from the signed candidate's delivery
+        # fields; the raw schema=2 record need not contain a top-level app key.
+        if receipt.get('schema') != 2:
+            raise ValueError('Kayıtlı uygulama için doğrulanmış schema=2 paket kaydı gerekli')
+        verified_receipt = verify_build_receipt(artifact, receipt)
+        if verified_receipt['app'] != app:
+            raise ValueError('Paket makbuzu seçilen uygulamayla uyuşmuyor')
+        from github_sync import repositories
+        registered_repository = repositories().get(app)
+        if not registered_repository:
+            raise ValueError('Kayıtlı GitHub kaynak deposu bulunamadı')
+        if verified_receipt.get('source_repository') not in (None, registered_repository):
+            raise ValueError('Paket kaynak deposu uyuşmuyor')
+        receipt = {**verified_receipt, 'source_repository': registered_repository}
+        verify_receipt(artifact, receipt)
+        receipt_format = 'source-bound' if receipt.get('source_commit') else 'verified-schema2'
     if emit:
         emit('PACKAGE_REVIEW_STAGE=integrity-verified')
     if emit:

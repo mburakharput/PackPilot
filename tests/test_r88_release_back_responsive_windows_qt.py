@@ -55,7 +55,7 @@ def test_management_and_projects_have_back_navigation(window):
     window.recovery_panel.projects_back_button.click()
     app.processEvents()
     assert window.stage_stack.currentIndex() == window.release_center_index
-    assert panel.tabs.currentIndex() == panel.management_index
+    assert panel.tabs.currentIndex() == panel.home_tab_index
 
 
 @pytest.mark.parametrize('size', [(1280, 850), (1024, 768), (800, 600)])

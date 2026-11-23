@@ -14,6 +14,7 @@ def test_runner_bundle_ui_is_read_only():
 
 def test_runner_bundle_button_tracks_busy_state():
     code = (Path(__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8")
+    worker = (Path(__file__).resolve().parents[1] / "worker_operation_start.py").read_text(encoding="utf-8")
     assert "'runner_bundle_button'" in code
-    assert "self._set_operation_controls(False)" in code
+    assert "self._set_operation_controls(False)" in worker
     assert "self._set_operation_controls(True)" in code

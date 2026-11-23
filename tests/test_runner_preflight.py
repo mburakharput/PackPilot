@@ -1,9 +1,10 @@
 from types import SimpleNamespace
 import pytest
+pytestmark = pytest.mark.usefixtures("registered_test_apps")
 from runner_preflight import check_runner_prerequisites, main
 
 
-def test_ready_without_registration_side_effects():
+def test_ready_without_registration_side_effects(registered_test_apps):
     calls = []
     def exec_fake(args, **kwargs):
         calls.append(args)
@@ -12,7 +13,7 @@ def test_ready_without_registration_side_effects():
                   execute=exec_fake, system=lambda: 'Windows', machine=lambda: 'AMD64')
     assert result['ready_for_manual_registration']
     assert calls == [['gh', 'auth', 'status']]
-    assert result['repository'] == 'mburakharput/Mizansen'
+    assert result['repository'] == registered_test_apps['mizansen']
 
 
 def test_missing_gh_never_calls_subprocess():

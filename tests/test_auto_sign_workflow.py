@@ -30,15 +30,24 @@ def test_invalid_manifest_version_refused(tmp_path):
         eligible_test_artifact('izrota',tmp_path)
 
 
-def test_no_sign_if_packaging_fails(tmp_path):
+def test_retired_extension_cannot_reach_signing_or_packaging(tmp_path):
+    """A retired catalog ID cannot reach the legacy runner or create a signature.
+
+    Valid registered packages use the managed schema=2 signing tests instead.
+    """
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     from cryptography.hazmat.primitives import serialization
     from signing_manager import enroll_key, inspect_key
-    key = tmp_path/'key.pem'
+    key = tmp_path / 'key.pem'
     private = Ed25519PrivateKey.generate()
-    key.write_bytes(private.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
-    cfg = tmp_path/'keys.json'
-    enroll_key(cfg,'izrota',key,inspect_key(key)['fingerprint'])
-    result = execute('izrota',tmp_path,runner=lambda *a, **k: SimpleNamespace(returncode=1,stdout='',stderr=''),sign_test=True,signing_config=cfg,emit=lambda s:None)
-    assert result == 1
+    key.write_bytes(private.private_bytes(serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    cfg = tmp_path / 'keys.json'
+    enroll_key(cfg, 'izrota', key, inspect_key(key)['fingerprint'])
+    called = []
+    with pytest.raises(ValueError, match='Bilinmeyen uygulama'):
+        execute('izrota', tmp_path,
+                runner=lambda *a, **k: called.append(a) or SimpleNamespace(returncode=1),
+                sign_test=True, signing_config=cfg, emit=lambda _: None)
+    assert called == []
     assert list(tmp_path.glob('*.sig')) == []

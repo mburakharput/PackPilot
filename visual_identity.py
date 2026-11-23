@@ -26,6 +26,11 @@ SHAPES = {
     'settings': '<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
     'folder': '<path d="M3 6h7l2 3h9v11H3Z M3 9h18"/>',
     'computer': '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 22h8m-4-5v5"/>',
+    # Platform and technology marks intentionally follow the existing 24-unit icon grid.
+    'windows-logo': '<path d="M2 4.2 11 3v8.3H2Zm11-1.5L22 1v10.3h-9ZM2 12.8h9V21l-9-1.3Zm11 0h9V23l-9-1.3Z"/>',
+    'extension-puzzle': '<path d="M3 4h6c-.4-2 1-3 3-3s3.4 1 3 3h6v6c2-.4 3 1 3 3s-1 3.4-3 3v5h-6c.4-2-1-3-3-3s-3.4 1-3 3H3v-6c2 .4 3-1 3-3s-1-3.4-3-3Z"/>',
+    'fingerprint': '<path d="M4 12v-1a8 8 0 0 1 16 0v2 M7 11a5 5 0 0 1 10 0v3 M10 11a2 2 0 0 1 4 0v5 M4 16q1 4 4 6 M7 15q0 5 4 8 M17 17q-1 4-3 6 M20 16q0 4-2 6"/>',
+
     'github': '<circle cx="6" cy="4" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="6" cy="20" r="2"/><path d="M6 6v12m0-4c8 0 12-2 12-6"/>',
     'refresh': '<path d="M20 9a8 8 0 0 0-14-4L3 8m0-6v6h6 M4 15a8 8 0 0 0 14 4l3-3m0 6v-6h-6"/>',
     'cancel': '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="m9 9 6 6m0-6-6 6"/>',
@@ -70,20 +75,18 @@ def icon(name, color='#5AAAF2', *, badge=False):
         painter.setBrush(QColor('#ffffff'))
         painter.drawRoundedRect(QRectF(1, 1, 70, 70), 15, 15)
     bounds = QRectF(12, 12, 48, 48) if badge else QRectF(0, 0, 72, 72)
-    if badge and name == 'github':
-        mark = QPixmap(str(ROOT / 'assets' / 'github-dark.png'))
+    if name == 'github':
+        # Bundled GitHub mark, not the generic repository-branch drawing.
+        mark = QPixmap(str(ROOT / 'assets' /
+            ('github-light.png' if QColor(color).lightness() >= 130 else 'github-dark.png')))
         painter.setRenderHint(QPainter.SmoothPixmapTransform)
         painter.drawPixmap(bounds, mark, QRectF(mark.rect()))
     else:
+        if name in ('windows-logo', 'extension-puzzle'):
+            svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="{color}" stroke="none">{body}</g></svg>'
         QSvgRenderer(QByteArray(svg.encode())).render(painter, bounds)
     painter.end()
     return QIcon(pixmap)
-
-
-PROJECT_ICONS = {'rundows': 'computer', 'paranoya': 'verify', 'mediasist': 'medical',
-                 'ogretmen-asistani': 'book', 'video-rip-studio': 'video',
-                 'playlist-studio': 'music', 'kanalizasyon': 'route', 'mizansen': 'theatre',
-                 'izrota': 'map', 'e-okul-yardimcisi': 'cap'}
 
 
 def action_name(label):
@@ -133,6 +136,23 @@ def apply(window):
                'key': '#fbbf24' if dark else '#a16207',
                'sign': '#fbbf24' if dark else '#a16207', 'sun': '#fbbf24' if dark else '#a16207'}
     for button in window.findChildren(QPushButton) + window.findChildren(QToolButton):
+        if button.objectName() == 'sidebarUpdateButton':
+            continue  # The updater owns its icon and status glyph.
+        if button.objectName() == 'registeredClearSelectionButton':
+            # Dismiss selection only; never replace the × with a generic package icon.
+            button.setText('×')
+            button.setIcon(QIcon())
+            button.setIconSize(QSize(0, 0))
+            continue
+        # Registry filter buttons own category-specific marks; the generic
+        # button-icon refresh previously overwrote them with the package mark.
+        if button.objectName() == 'registeredApplicationFilter':
+            category = button.property('categoryIcon')
+            mark = {'all': 'package', 'windows': 'windows-logo',
+                    'extension': 'extension-puzzle'}.get(category, 'package')
+            button.setIcon(icon(mark, '#cbd5e1' if dark else '#334155'))
+            button.setIconSize(QSize(17, 17))
+            continue
         # Stage progress is a pure numeric indicator: never inject the generic
         # package icon, including during theme changes or navigation refresh.
         if button.objectName() in ('dashboardHeaderRefresh', 'dashboardHeaderSettings'):

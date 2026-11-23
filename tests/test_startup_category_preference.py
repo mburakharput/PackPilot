@@ -1,7 +1,11 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = (ROOT / "main.py").read_text(encoding="utf-8")
+SOURCE = ("\n".join((
+    (ROOT / "main.py").read_text(encoding="utf-8"),
+    (ROOT / 'main_page_builders.py').read_text(encoding="utf-8"),
+    (ROOT / 'main_window_chrome.py').read_text(encoding="utf-8"),
+)))
 
 
 def test_default_startup_category_selector_available():
@@ -12,7 +16,8 @@ def test_default_startup_category_selector_available():
 
 def test_startup_category_is_restored_before_initial_app_population():
     assert "self.category_choice.setCurrentIndex(startup_index)" in SOURCE
-    assert SOURCE.index("self.category_choice.setCurrentIndex(startup_index)") < SOURCE.index("self._changed_category(self.category_choice.currentText())")
+    main = (ROOT / "main.py").read_text(encoding="utf-8")
+    assert main.index("initialize_window_selectors_and_result(self, layout, heading_subrow)") < main.index("self._changed_category(self.category_choice.currentText())")
 
 
 def test_startup_category_is_saved_and_settings_ui_refreshed():

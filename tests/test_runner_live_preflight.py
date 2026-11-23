@@ -6,8 +6,8 @@ import pytest
 from github_sync import REPOSITORIES
 from runner_live_preflight import live_preflight
 
-APP = next(iter(REPOSITORIES))
-REPO = REPOSITORIES[APP]
+APP = 'gh-test-owner-test-app'
+REPO = 'test-owner/test-app'
 SHA = 'a' * 40
 WORKFLOW = '''on: workflow_dispatch
 permissions:
@@ -59,3 +59,8 @@ def test_bad_sha_and_filename_never_call():
     with pytest.raises(ValueError): live_preflight(APP, 'wrong', call=call)
     with pytest.raises(ValueError): live_preflight(APP, SHA, '../evil.yml', call=call)
     call.assert_not_called()
+
+
+@pytest.fixture(autouse=True)
+def example_repository(monkeypatch):
+    monkeypatch.setitem(REPOSITORIES, APP, 'test-owner/test-app')

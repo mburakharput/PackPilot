@@ -423,6 +423,7 @@ def _build(args):
             or (args.source and _path_has_link_component(args.source))):
         raise ValueError('Kaynak ve çıktı yolları bağlantı içeremez.')
     test_only = getattr(args, 'test_only', False)
+    inspect_only = getattr(args, 'inspect_only', False)
     from package_customization_rules import DEFAULTS, DEFAULT_SETUP_NAME_PATTERN, parse_preferences, validate_settings
     customization = parse_preferences(getattr(args, 'customization_json', None))
     approved_setup = None
@@ -443,7 +444,7 @@ def _build(args):
     elif (customization or approved_setup) and args.package_format == 'auto':
         args.package_format = 'setup'
     output = resolve_existing(args.output) if args.output else None
-    if not test_only and (output is None or not output.is_dir()):
+    if not (test_only or inspect_only) and (output is None or not output.is_dir()):
         raise ValueError('Paket için bir çıktı klasörü seçin.')
     local = resolve_existing(args.source) if args.source else None
     if local is not None and not (local.is_file() or local.is_dir()):
@@ -492,17 +493,21 @@ def _build(args):
             print('GitHub commit doğrulandı: ' + commit, flush=True)
             source_git = {'commit_verified': True, 'commit_sha': commit}
             from project_roots import resolve_project_root
-            metadata_root = resolve_project_root(checkout)
-            copy_project(metadata_root, source, progress=source_progress)
+            metadata_root = checkout if getattr(args, 'component', None) is not None else resolve_project_root(checkout)
         elif is_zip:
             metadata_root = unpack_project(local, work)
-            copy_project(metadata_root, source, progress=source_progress)
         elif local.is_file():
+            if getattr(args, 'component', None) is not None:
+                raise ValueError('Tek kaynak dosyasında uygulama bileşeni seçilemez.')
             source.mkdir()
             shutil.copy2(local, source / local.name)
         else:
             from project_roots import resolve_project_root
-            metadata_root = resolve_project_root(local)
+            metadata_root = local if getattr(args, 'component', None) is not None else resolve_project_root(local)
+        if metadata_root is not None:
+            if getattr(args, 'component', None) is not None:
+                from source_components import component_directory
+                metadata_root = component_directory(metadata_root, args.component)
             copy_project(metadata_root, source, progress=source_progress)
         if not args.github and metadata_root is not None:
             from local_source_prepare import _git_evidence
@@ -539,27 +544,33 @@ def _build(args):
         from local_source_prepare import _file_manifest
         original_source_files, _ = _file_manifest(source)
         original_source_hash = _source_fingerprint(original_source_files)
+        if inspect_only:
+            from source_manifest_readers import local_profile
+            identity_hints = profile or local_profile(source, set(original_source_files))
+            print('SOURCE_INSPECTED=' + json.dumps({
+                'technology': identity_hints.get('technology') or technology,
+                'source_version': identity_hints.get('version', ''),
+                'recipe': identity_hints.get('recipe', ''),
+                'commit': commit, 'sha256': original_source_hash,
+            }, ensure_ascii=False), flush=True)
+            return 0
         from project_test_receipts import verified_receipt
         preexisting_test_receipt, preexisting_test_reason = (None, '')
         if not test_only:
             preexisting_test_receipt, preexisting_test_reason = verified_receipt(source)
-        windows_suite = bool(profile.get('composite')) and not (test_only or custom_recipe or payload_recipe)
+        # Every composite project must bring its own inspectable Windows recipe.
+        # An application name or historical profile can never select a compiler.
+        if profile.get('composite') and not (test_only or custom_recipe or payload_recipe):
+            raise ValueError(
+                'Çok bileşenli proje için uygulamadan bağımsız, doğrulanabilir '
+                'bir Windows derleme tarifi bulunamadı. '
+                'installer/build-windows.ps1 ve eşleşen Inno Setup tanımını '
+                'kontrol edin. Uygulamaya özel eski derleyiciler kullanılmaz.')
         target_version = None
         original_installer = None
-        if (windows_suite or custom_recipe or payload_recipe) and getattr(args, 'managed_jobs', None) is None:
+        if (custom_recipe or payload_recipe) and getattr(args, 'managed_jobs', None) is None:
             args.managed_jobs = getattr(args, 'source_recipe_jobs', None)
-        if windows_suite:
-            import kapcatch_windows_build
-            if args.version and args.version != profile['version']:
-                raise ValueError('Bu Windows derleme tarifi hedef sürümü desteklemiyor. '
-                                 'Kaynak sürümü: ' + profile['version'])
-            args.app_id = kapcatch_windows_build.validate_recipe(
-                source, profile, args, use_source_identity=getattr(args, 'use_suite_source_identity', False))
-            suite_verifies_source = kapcatch_windows_build.reviewed_recipe(source, profile)
-            args.version = profile['version']
-            args.publisher = profile['publisher']
-            technology = 'windows-suite'
-        elif custom_recipe:
+        if custom_recipe:
             technology = 'source-windows-setup'
             # The package form is authoritative for display identity. Use
             # source metadata only if the user did not supply that field.
@@ -605,9 +616,17 @@ def _build(args):
         source_hash = _source_fingerprint(files)
         print(f'Algılanan teknoloji: {technology}', flush=True)
         from project_technology_label import local_label
-        technology_label = profile.get('technology') or local_label(source, detected['primary'] if custom_recipe else technology)
-        if (custom_recipe or payload_recipe) and technology_label == 'Teknoloji belirlenemedi':
-            technology_label = 'Windows · Inno Setup'
+        # Inno Setup describes *how the source is packaged*, not its framework.
+        # A profile filled from setup.iss must never override real source evidence.
+        primary_label = local_label(source, detected['primary'])
+        profile_label = profile.get('technology') or ''
+        if (primary_label in {'Teknoloji belirlenemedi', 'Birden fazla teknoloji'}
+                and profile_label and profile_label not in {'Windows · Inno Setup', 'Teknoloji belirlenemedi'}):
+            technology_label = profile_label
+        elif primary_label != 'Teknoloji belirlenemedi':
+            technology_label = primary_label
+        else:
+            technology_label = 'Windows · Inno Setup' if (custom_recipe or payload_recipe) else primary_label
         print('PROJECT_TECHNOLOGY='+json.dumps({'label':technology_label},ensure_ascii=False),flush=True)
         # Technology-neutral resource discovery. This never executes project code
         # or silently installs runtimes; unsupported ecosystems remain report-only.
@@ -670,12 +689,16 @@ def _build(args):
             if getattr(args, 'preflight_build', False) and allows_compiled_test_gate(source):
                 print('PROJECT_TESTS_DEFERRED=Tanımlı EXE davranış testleri derleme sonrası zorunlu.', flush=True)
                 return 0
+            from project_test_receipts import describe_inputs
+            test_baseline_inputs = describe_inputs(source)
+            test_baseline_files, _ = _file_manifest(source)
             tested = planned_project_checks(source, env, work=work)
             if tested is not True:
                 raise ValueError('Test tarifi bulunamadı.' if tested is None else 'Proje testleri başarısız.')
             check_cancel(args)
             from project_test_receipts import record_success
-            record_success(source)
+            record_success(source, baseline_inputs=test_baseline_inputs,
+                           baseline_files=test_baseline_files)
             print('PROJECT_TEST_EVIDENCE=Başarılı test kanıtı kaydedildi.', flush=True)
             return 0
         # Expert Mode has a mandatory test gate, but navigation itself remains free.
@@ -699,24 +722,23 @@ def _build(args):
             if not compiled_gate_required:
                 raise ValueError('Test Merkezi başarı kanıtı gerekli. ' + evidence_reason)
         from generic_windows_setup import choose_icon, resolve_version, installer_compiler, create_installer
-        if not windows_suite:
-            args.version = resolve_version(source, args.version,
-                                           git_root=metadata_root if source_git['commit_verified'] else None)
+        args.version = resolve_version(source, args.version,
+                                       git_root=metadata_root if source_git['commit_verified'] else None)
         from packaging_contract import identity, emit_progress
         source_url = 'https://github.com/' + repository(args.github) if args.github and custom_recipe else ''
         app_id = getattr(args, 'app_id', '')
         fallback_app_id = ''
         if payload_recipe and payload_recipe['neutral']:
             app_id = payload_recipe['app_id'] or app_id
-            if not app_id and local is not None and not getattr(args, 'project_url', ''):
-                from uuid import NAMESPACE_URL, uuid5
-                fallback_app_id = str(uuid5(NAMESPACE_URL, 'windows-build:' + os.path.normcase(str(local))))
+        if not app_id and local is not None and not getattr(args, 'project_url', ''):
+            from uuid import NAMESPACE_URL, uuid5
+            fallback_app_id = str(uuid5(NAMESPACE_URL, 'windows-build:' + os.path.normcase(str(local))))
         args.delivery_identity = identity(source, args.name, args.version, args.publisher,
-                                          repository(args.github) if args.github and not (windows_suite or custom_recipe) else None,
+                                          repository(args.github) if args.github and not custom_recipe else None,
                                           project_url=source_url or getattr(args, 'project_url', ''),
                                           app_id=app_id,
                                           license_file=getattr(args, 'license_file', None),
-                                          allow_missing_url=bool(windows_suite or custom_recipe or payload_recipe),
+                                          allow_missing_url=bool(local or custom_recipe or payload_recipe),
                                           prefer_publisher=bool(approved_setup), fallback_app_id=fallback_app_id)
         args.publisher = args.delivery_identity['publisher']
         args.delivery_identity['source_technology']=technology_label
@@ -749,7 +771,7 @@ def _build(args):
                                    authorized_installers=(custom_recipe['installer'],) if custom_recipe else ())
         from operation_control import bind
         bind(source=source, job=managed['job'] if managed else None)
-        if technology not in {'browser-extension', 'web', 'node', 'windows-suite', 'source-windows-setup'}:
+        if technology not in {'browser-extension', 'web', 'node', 'source-windows-setup'}:
             from generic_windows_setup import FALLBACK_ICON
             if choose_icon(source, args.icon) == FALLBACK_ICON:
                 from project_brand_icon import prepare_automatic_icon
@@ -766,15 +788,11 @@ def _build(args):
                                               if read_contract(source) is not None else None)
         if custom_recipe and args.compiled_test_contract_sha256:
             raise ValueError('Bu Windows tarifi derlenmiş uygulama test sözleşmesini çalıştıramıyor.')
-        if windows_suite and any((args.entry, args.recipe, args.window, args.icon,
-                                  getattr(args, 'license_file', None),
-                                  args.compiled_test_contract_sha256)):
-            raise ValueError('Kapcatch Setup uses the reviewed recipe settings; unsupported overrides were provided.')
         if args.entry and technology != 'python' and not (custom_recipe or payload_recipe):
             raise ValueError('Başlangıç dosyası yalnız Python projelerinde seçilebilir.')
         if args.recipe and technology != 'dotnet' and not (custom_recipe or payload_recipe):
             raise ValueError('Bu arayüzde --recipe yalnız .NET proje seçimi için destekleniyor.')
-        is_python = not (windows_suite or custom_recipe or payload_recipe) and bool(args.entry or selected_entry or technology == 'python')
+        is_python = not (custom_recipe or payload_recipe) and bool(args.entry or selected_entry or technology == 'python')
         args.build_tools = []
         compiler = installer_compiler(args.package_format) if is_python else None
         if compiler:
@@ -786,25 +804,7 @@ def _build(args):
         if is_python and not compiler and args.package_format == 'auto':
             print('Inno Setup bulunamadı. Taşınabilir Windows EXE hazırlanıyor.', flush=True)
         print('[3] Proje hazırlığı ve testler', flush=True)
-        if windows_suite:
-            tools = kapcatch_windows_build.find_tools()
-            args.build_tools.extend({'tool': name, 'path': path} for name, path in tools.items())
-            if not suite_verifies_source:
-                tested = (True if getattr(args, '_preverified_source_tests', False)
-                          else planned_project_checks(source, env))
-                if tested is not True:
-                    raise ValueError('Kapcatch kaynak testleri doğrulanamadı; Setup üretimi durduruldu.')
-            print('[4] Kapcatch bileşenleri ve Windows Setup derleniyor', flush=True)
-            emit_progress('technology-build')
-            artifact, args.application_metadata = kapcatch_windows_build.build_setup(
-                source, work, env, args.delivery_identity, run=run, python_cmd=builder_python(), tools=tools)
-            if suite_verifies_source:
-                from generic_job_evidence import reviewed_suite_tests_passed
-                reviewed_suite_tests_passed()
-                tested = True
-                print('PROJECT_TESTS_PASSED=Kapcatch derleme tarifindeki kaynak ve bileşen testleri geçti.', flush=True)
-            verified_build_work('kapcatch-setup-verified', 0., 1., 'Kapcatch bileşenleri ve Setup doğrulandı')
-        elif custom_recipe:
+        if custom_recipe:
             from source_windows_recipe import build as build_windows_recipe, find_tools, installer_application
             tools = find_tools()
             args.build_tools.extend({'tool': name, 'path': path} for name, path in tools.items())
@@ -856,7 +856,7 @@ def _build(args):
             if compiler:
                 check_cancel(args)
                 payload = getattr(args, 'pilotage_installed_payload', None)
-                if payload is not None:
+                if payload is not None and artifact.parent.resolve() != payload.resolve():
                     shutil.copy2(artifact, payload / artifact.name)
                 artifact = create_installer(work, artifact, payload, args.name, args.version,
                                             args.publisher, choose_icon(source, args.icon), compiler,
@@ -881,7 +881,7 @@ def _build(args):
         from packaging_contract import measured_sha256, delivery_evidence
         digest = measured_sha256(artifact)
         print('BUILD_TOOLS=' + json.dumps(args.build_tools, ensure_ascii=False), flush=True)
-        if not is_python and technology not in {'browser-extension', 'windows-suite', 'source-windows-setup'}:
+        if not is_python and technology not in {'browser-extension', 'source-windows-setup'}:
             tested = completed_project_checks(args, source, env)
             check_cancel(args)
         if compiled_gate_required and not (args.compiled_test_evidence or {}).get('passed'):
@@ -892,12 +892,7 @@ def _build(args):
         if artifact.suffix.lower() == '.exe':
             from packaging_contract import verify_pe_metadata
             compiled_identity = args.delivery_identity
-            if windows_suite:
-                core, _, display = kapcatch_windows_build.release_versions(args.version)
-                compiled_identity = {**compiled_identity, 'version': core}
-                compiled_metadata = verify_pe_metadata(artifact, compiled_identity, alternate_version=display)
-            else:
-                compiled_metadata = verify_pe_metadata(artifact, compiled_identity)
+            compiled_metadata = verify_pe_metadata(artifact, compiled_identity)
         else:
             compiled_metadata = None
         from packaging_contract import capabilities
@@ -936,6 +931,7 @@ def _build(args):
                 'note': 'Setup çalıştırıcısının mimarisi ile kurulan uygulamanın hedef mimarisi farklı olabilir.'},
             'application_metadata': getattr(args, 'application_metadata', None),
             'source_sha256': source_hash, 'github_commit': commit,
+            'source_component': getattr(args, 'component', None),
             'tests_passed': tested, 'technology': technology,
             'version': args.version, 'publisher': args.publisher,
             'signed': True if delivery['signature_status'] == 'valid' else False if delivery['signature_status'] in {'unsigned', 'not-applicable'} else None, 'published': False,
@@ -1222,8 +1218,13 @@ def python_build(args, work, source, entry, *, payload_only=False):
         tested = True
     print('[4] Windows EXE oluşturuluyor', flush=True)
     dist = work / 'dist'
+    # PackPilot's frozen CLI invokes child tools; keep the complete runtime
+    # directory beside the launcher instead of rebuilding a self-extracting EXE.
+    is_pilotage = all((source / name).is_file() for name in
+                      ('main.py', 'visual_identity.py', 'frozen_cli.py', 'generic_exe.py'))
     command = [*python_cmd, '-m', 'PyInstaller', '--noconfirm', '--clean',
-               '--onefile', '--name', args.name, '--distpath', str(dist),
+               '--onedir' if is_pilotage else '--onefile',
+               '--name', args.name, '--distpath', str(dist),
                '--workpath', str(work / 'build'), '--specpath', str(work)]
     if requirements.is_file() and not use_installed:
         command += ['--paths', str(dependencies)]
@@ -1243,9 +1244,11 @@ def python_build(args, work, source, entry, *, payload_only=False):
     # Freeze Package Pilotage's own runtime resources and CLI scripts. Its GUI
     # invokes many child .py tools; a onefile executable has no external Python
     # interpreter, so the bundled entrypoint must dispatch these commands.
-    is_pilotage = all((source / name).is_file() for name in
-                      ('main.py', 'visual_identity.py', 'frozen_cli.py', 'generic_exe.py'))
     if is_pilotage:
+        if entry.name == 'frozen_bootstrap.py':
+            # Dynamic import preserves the bundled, fully working baseline main.
+            # The signed external finder is installed before that import.
+            command += ['--hidden-import', 'main']
         # Explicitly keep testing frameworks out of PackPilot's frozen runtime.
         # Do not apply this policy to third-party Python projects, which may
         # intentionally import a similarly named module.
@@ -1317,8 +1320,12 @@ def python_build(args, work, source, entry, *, payload_only=False):
     run_owned_command_streaming([*command, str(entry)], cwd=source, env={
         **build_env, 'PYTHONUTF8': '1', 'PYTHONIOENCODING': 'utf-8'},
         timeout=3600, cancelled=_CANCELLED.get(), on_line=milestones.accept)
-    result = dist / (args.name + '.exe')
+    result = (dist / args.name / (args.name + '.exe') if is_pilotage
+              else dist / (args.name + '.exe'))
     verify_windows_pe(result)
+    if is_pilotage:
+        # The common Inno builder copies this directory as a verified tree.
+        args.pilotage_installed_payload = result.parent
     # The EXE share is earned only after checking the actual PE artifact.
     verified_build_work('python-exe-created', .57, .13, 'PyInstaller EXE oluşturuldu ve PE doğrulandı')
     if getattr(args,'delivery_identity',None):
@@ -1525,7 +1532,10 @@ def python_project_checks(python_cmd, source, entry, env, work, args, *, include
     pilotage_suite = all((source / filename).is_file() for filename in
                          ('main.py', 'frozen_cli.py', 'generic_exe.py', 'tools/run_audit_tests.py'))
     if include_pytest and tests.is_dir() and any(tests.rglob('test_*.py')):
-        pytest_args = ['-v', '--tb=short', '--show-capture=no', 'tests', '-p', 'packaging_test_progress']
+        # Build-gating project tests stop at first failing case; the independent
+        # Test Center may continue to collect every failure by operator choice.
+        pytest_args = ['-v', '--tb=short', '--show-capture=no', '--maxfail=1', 'tests',
+                       '-p', 'packaging_test_progress']
         shutil.copy2(Path(__file__).with_name('packaging_test_progress.py'), work / 'packaging_test_progress.py')
         env = {**env, 'PYTHONPATH': str(work) + os.pathsep + env.get('PYTHONPATH', '')}
         if pilotage_suite:
@@ -1598,7 +1608,7 @@ def python_project_checks(python_cmd, source, entry, env, work, args, *, include
         emit(f'Proje davranış testi çalıştırılıyor: {name} · {path}')
         try:
             run(command, source, env={**env, 'PYTHONUNBUFFERED': '1'},
-                timeout=900 if name == 'pytest' and pilotage_suite else 300)
+                timeout=None if name == 'pytest' and pilotage_suite else 300)
             from generic_job_evidence import command_passed
             command_passed(name, command)
         except (OSError, subprocess.SubprocessError) as exc:
@@ -1610,10 +1620,10 @@ def python_project_checks(python_cmd, source, entry, env, work, args, *, include
 
 
 def extension_build(args, work, source, files):
-    from paketleyici import VERSION
+    version_pattern = re.compile(r'\d+\.\d+\.\d+(?:\.\d+)?\Z')
     manifest = json.loads((source / 'manifest.json').read_text(encoding='utf-8-sig'))
     version = manifest.get('version')
-    if manifest.get('manifest_version') != 3 or not isinstance(version, str) or not VERSION.fullmatch(version):
+    if manifest.get('manifest_version') != 3 or not isinstance(version, str) or not version_pattern.fullmatch(version):
         raise ValueError('Chrome/Edge için geçerli Manifest V3 ve sürüm gerekli.')
     if args.window or args.icon:
         raise ValueError('Pencere ve simge seçenekleri yalnız Python projelerinde geçerli.')
@@ -1943,17 +1953,21 @@ def _managed_prebuild_tests(args, source, env, resolved_commands):
     except NoTestRecipe:
         return
     def runner(command, **options):
-        command = [resolved_commands.get(command[0], command[0]), *command[1:]]
-        child_env = options.pop('env', None)
-        # profile_test_cli passes an isolated child environment.  Do not pass
-        # env twice or restore the parent operation-control variables.
-        execution_env = {**env, **(child_env if child_env is not None else {})}
-        execution_env.pop('PILOTAGE_CONTROL_FILE', None)
-        execution_env.pop('PILOTAGE_CONTROL_TOKEN', None)
-        return run_owned_command(command, env=execution_env, timeout=900,
-                                 cancelled=_CANCELLED.get(), **options)
+        from shared_test_execution import run_project_test
+        resolved = [resolved_commands.get(command[0], command[0]), *command[1:]]
+        return run_project_test(
+            resolved, source=options['cwd'], base_env=env,
+            child_env=options.get('env'), timeout=None,
+            cancelled=_CANCELLED.get(), selected_python=env.get('PILOTAGE_BUILD_PYTHON'),
+            on_line=options.get('on_line'))
+    runner._packpilot_real_runner = True
+    print('PROJECT_TESTS_STARTED=managed-prebuild', flush=True)
     result = execute('generic-project', source, '', source_analysis=False, runner=runner)
     profile_passed(result)
+    if result.get('non_exact_dependencies'):
+        raise RuntimeError('Deneysel test bağımlılıklarıyla alınan sonuç normal derleme/yayın izni vermez; '
+                           'orijinal bağımlılık doğrulaması veya ayrı açık kabul gerekli.')
+    print('PROJECT_TESTS_PASSED=Yönetilen ön derleme testleri doğrulandı.', flush=True)
     args.preverified_project_recipe = recipe
     args.project_test_plan = [{'mode': result['mode'], 'command_count': result['command_count'],
                                'fingerprints': result['fingerprints']}]
@@ -1963,6 +1977,10 @@ def planned_project_checks(source, env, *, work=None):
     from profile_test_cli import execute
     from process_tree import run_owned_command
     from test_recipes import NoTestRecipe
+    from project_test_timeout import test_timeout_seconds
+    deadline = test_timeout_seconds(env)
+    print(f'PROJECT_TEST_TIMEOUT_LIMIT={deadline} saniye' if deadline is not None
+          else 'PROJECT_TEST_TIMEOUT_LIMIT=Yok (iptal ve hata denetimi etkin)', flush=True)
 
     def runner(command, **options):
         audit = source / 'tools/run_audit_tests.py'
@@ -1976,7 +1994,9 @@ def planned_project_checks(source, env, *, work=None):
                 command = [*builder_python(), *command[1:]]
         if self_suite and command[1:3] == ['-m', 'pytest']:
             pytest_args = [arg for arg in command[3:] if arg != '-q']
-            command = [command[0], str(audit), *pytest_args, '-v', '--tb=short', '--maxfail=1',
+            if '--maxfail=1' not in pytest_args:
+                pytest_args.append('--maxfail=1')
+            command = [command[0], str(audit), *pytest_args, '-v', '--tb=short',
                        '-p', 'packaging_test_progress',
                        '--basetemp', str(work / 'project-test-temp'),
                        '-p', 'no:cacheprovider', '--pilotage-disposable-tests']
@@ -1988,21 +2008,39 @@ def planned_project_checks(source, env, *, work=None):
             execution_env.pop('PILOTAGE_CONTROL_TOKEN', None)
             return run_owned_command_streaming(
                 command, cwd=options['cwd'], check=options['check'],
-                env=execution_env, timeout=900,
+                env=execution_env, timeout=deadline,
                 cancelled=_CANCELLED.get(), on_line=lambda line: None)
-        child_env = options.pop('env', None)
-        execution_env = {**env, **(child_env if child_env is not None else {})}
-        execution_env.pop('PILOTAGE_CONTROL_FILE', None)
-        execution_env.pop('PILOTAGE_CONTROL_TOKEN', None)
-        return run_owned_command(command, env=execution_env, timeout=300,
-                                 cancelled=_CANCELLED.get(), **options)
+        from shared_test_execution import run_project_test
+        child_env = options.get('env')
+        # Preserve the existing build/test failure policy, without inventing
+        # another default deadline or swallowing the real child exit status.
+        is_pytest = len(command) >= 3 and command[1:3] == ['-m', 'pytest']
+        if is_pytest and '--maxfail=1' not in command:
+            command = [*command, '--maxfail=1']
+        return run_project_test(
+            command, source=options['cwd'], base_env=env,
+            child_env=child_env, timeout=deadline,
+            cancelled=_CANCELLED.get(), selected_python=env.get('PILOTAGE_BUILD_PYTHON'),
+            on_line=options.get('on_line'))
 
+    runner._packpilot_real_runner = True
     try:
+        print('PROJECT_TESTS_STARTED=project-recipe', flush=True)
         result = execute('generic-project', source, '', source_analysis=False, runner=runner)
         from generic_job_evidence import profile_passed
         profile_passed(result)
+        if result.get('non_exact_dependencies'):
+            print('PROJECT_TESTS_EXPERIMENTAL=Testler deneysel bağımlılıklarla tamamlandı; otomatik yayın engellendi.', flush=True)
+            return False
     except NoTestRecipe:
         return None
+    except subprocess.TimeoutExpired as exc:
+        seconds = exc.timeout
+        print(f'PROJECT_TESTS_TIMEOUT=Proje testleri {seconds} saniyede tamamlanamadı; '
+              'testlerin başarısız olduğu kanıtlanmadı. Süre sınırını ayarlayın '
+              'veya ayrıntılı test çıktısını inceleyin.', flush=True)
+        print('PROJECT_TESTS_FAILED=Proje testleri zaman aşımına uğradı.', flush=True)
+        return False
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         print(f'PROJECT_TESTS_FAILED=Test tarifi: {exc}', flush=True)
         return False
@@ -2038,7 +2076,10 @@ def main():
     parser.add_argument('--entry')
     parser.add_argument('--recipe', help='Kaynak içindeki açıkça seçilmiş derleme tarifi')
     parser.add_argument('--expected-commit')
-    parser.add_argument('--test-only', action='store_true')
+    parser.add_argument('--component', help='Kaynak köküne göre seçilen uygulama bileşeni')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--test-only', action='store_true')
+    mode.add_argument('--inspect-only', action='store_true')
     parser.add_argument('--preflight-build', action='store_true')
     parser.add_argument('--reuse-test-evidence', action='store_true')
     parser.add_argument('--require-test-evidence', action='store_true',
@@ -2059,6 +2100,8 @@ def main():
     parser.add_argument('--signing-app', help='Katalogdan bağımsız, kayıtlı imza anahtarı kimliği')
     parser.add_argument('--license-file', type=Path)
     parser.add_argument('--package-format', choices=('auto', 'setup', 'portable'), default='auto')
+    parser.add_argument('--delivery-mode', choices=('auto', 'delta', 'patch_exe', 'full', 'full_patch'), default='auto',
+                        help='İstenen çıktı stratejisi; doğrulanmayan yamalar yerine sessizce Setup üretilemez')
     parser.add_argument('--customization-json', default=None, help='Doğrulanan JSON kurulum özelleştirmeleri')
     parser.add_argument('--approved-setup')
     parser.add_argument('--approved-setup-sha256')
@@ -2073,10 +2116,13 @@ def main():
     parser.add_argument('--input-response-file', type=Path)
     try:
         args = parser.parse_args()
-        if not args.test_only and (not args.output or not args.name):
+        if not (args.test_only or args.inspect_only) and (not args.output or not args.name):
             parser.error('Paketleme için --output ve --name gerekli')
         if args.expected_commit and (not args.github or not re.fullmatch(r'[0-9a-fA-F]{40}', args.expected_commit)):
             parser.error('--expected-commit, GitHub kaynağı ve 40 haneli SHA gerektirir')
+        if not (args.test_only or args.inspect_only or args.preflight_build):
+            from contract_job_runtime import generic_setup_gate
+            generic_setup_gate(args.delivery_mode)
         return build(args) or 0
     except InterruptedError as exc:
         print(exc, file=sys.stderr)

@@ -2,6 +2,21 @@
 import hashlib, json, zipfile
 from pathlib import Path
 import pytest
+
+@pytest.fixture(autouse=True)
+def registered_review_fixtures(registered_test_apps, monkeypatch):
+    import project_registry, github_sync, actions_setup_review
+    registry = project_registry.registry_path()
+    # Use the source name carried by the provenance; not a global catalogue.
+    monkeypatch.setitem(github_sync.REPOSITORIES, "rundows", "test-owner/RunDows")
+    project_registry.save_project(registry, {"id": "rundows", "name": "rundows",
+        "repository": "test-owner/RunDows", "kind": "windows",
+        "source_type": "github", "enabled": True}, replace=True)
+    project_registry.save_project(registry, {"id": "izrota", "name": "izrota",
+        "repository": "test-owner/izrota", "kind": "extension",
+        "source_type": "github", "enabled": True}, replace=True)
+    monkeypatch.setattr(actions_setup_review, "registry_path", lambda *args, **kwargs: registry)
+
 from unittest.mock import patch
 from actions_setup_review import stage_setup
 

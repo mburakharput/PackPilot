@@ -8,6 +8,7 @@ def evidence(host):
     """Return completion state for the current selection; never infer from a visit."""
     context = host._expert_profile_context()
     source = bool(context[2] and not getattr(host, '_expert_source_pending', False)
+                  and not getattr(host, '_source_component_required', False)
                   and not getattr(host, '_expert_source_error', False))
     checked = source and getattr(host, '_expert_source_checked_context', None) == context
     commit = getattr(host, '_expert_source_commit', '')
@@ -36,7 +37,23 @@ def evidence(host):
     # The generic workflow verifies the output package with its own receipt.
     packaged = built
     # Do not infer signing or publishing from merely having a local key.
-    signed = bool(packaged and getattr(host, '_expert_sign_verified_context', None) == context)
+    recovered_sign = getattr(host, '_expert_recovered_signed', None)
+    recovered_signed = bool(
+        isinstance(recovered_sign, tuple) and len(recovered_sign) == 4
+        and recovered_sign[0] == context
+        and recovered_sign[1] == host.version.text().strip()
+        and recovered_sign[2] and recovered_sign[3]
+    )
+    # A recovered detached signature can open the NEXT review page, but it
+    # never backfills missing source/test/build proof or authorizes publishing.
+    external_signed = getattr(host, '_expert_external_signed', None)
+    # A verified external Ed25519 signature completes the LOCAL signing action,
+    # not test/build/package gates and never authorizes a GitHub publication.
+    local_signed = bool(isinstance(external_signed, tuple)
+                        and len(external_signed) == 3
+                        and all(isinstance(value, str) and value for value in external_signed))
+    signed = bool((packaged and getattr(host, '_expert_sign_verified_context', None) == context)
+                  or recovered_signed or local_signed)
     return dict(zip(ORDER, (checked, config, customization, tested, built, packaged, signed, False)))
 
 

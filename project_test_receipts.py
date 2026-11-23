@@ -94,8 +94,28 @@ def _path(inputs, directory=None):
     return directory / (_digest(inputs) + '.json')
 
 
-def record_success(source, *, directory=None, now=None):
+def record_success(source, *, directory=None, now=None, baseline_inputs=None,
+                   baseline_files=None):
+    # A test run may create coverage reports or other non-source outputs inside
+    # its private workspace. Bind the proof to the exact source BEFORE testing,
+    # not the modified workspace. Never allow edits/deletions of original files
+    # or a changed test recipe to inherit a successful proof.
     inputs = describe_inputs(source)
+    if baseline_inputs is not None:
+        if baseline_files is None or not isinstance(baseline_files, dict):
+            raise ValueError('Test öncesi kaynak dosya kanıtı eksik.')
+        manifest, _ = _file_manifest(source)
+        changed = [name for name, value in baseline_files.items()
+                   if manifest.get(name) != value]
+        if changed:
+            raise ValueError('Test sırasında özgün kaynak değişti; yeniden test gerekli: '
+                             + ', '.join(changed[:5]))
+        if inputs is None or any(inputs[key] != baseline_inputs[key]
+                                 for key in ('schema', 'recipe_sha256', 'runtime_sha256')):
+            raise ValueError('Test sırasında test tarifi veya test ortamı değişti.')
+        if baseline_inputs.get('source_sha256') != _source_fingerprint(baseline_files):
+            raise ValueError('Test başlangıcı kaynak özeti uyuşmuyor.')
+        inputs = baseline_inputs
     if inputs is None:
         raise ValueError('Test tarifi bulunamadı; başarı kanıtı oluşturulmadı.')
     directory = Path(directory) if directory is not None else storage()

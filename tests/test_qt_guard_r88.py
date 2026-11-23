@@ -35,5 +35,9 @@ def test_combined_has_time_limit_and_stack_traces():
 def test_thread_diagnostics_mirror_close_event_roots():
     content = (ROOT / 'tests/qt_shutdown_r88.py').read_text(encoding='utf-8')
     assert 'active_window_threads(window)' in content
-    assert '_logo_workers' in content
-    assert '_repository_worker' in content
+    inventory = (ROOT / 'qt_close_state.py').read_text(encoding='utf-8')
+    assert 'active_close_blockers(window)' in content
+    assert '_logo_workers' in inventory
+    assert '_repository_worker' in inventory
+    assert '_source_pr_list_worker' in inventory
+    assert '_inspection_threads' in inventory

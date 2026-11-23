@@ -6,11 +6,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_project_row_renders_one_icon_and_retains_all_three_columns():
     code = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
-    assert 'item = QListWidgetItem(f"{p[\'name\']}' in code
+    assert "item = QListWidgetItem()" in code
+    assert "item.setData(Qt.UserRole, p['id'])" in code
+    assert "item.setToolTip('\\n'.join(summary))" in code
     assert 'QListWidgetItem(icon,' not in code
-    assert "app_icon.setPixmap(icon.pixmap(26, 26))" in code
+    assert "app_icon.setPixmap(icon.pixmap(19, 19))" in code
     assert "self.projects.setItemWidget(item, self._project_row(p, icon))" in code
-    assert "('Uygulama Adı', 4), ('Türü', 2), ('Yayın Deposu', 5)" in code
+    assert "('Uygulama Adı', 4), ('Türü', 2), ('Teknoloji', 3), ('Kaynak', 3)" in code
 
 
 def test_expert_fact_column_is_visible_and_wraps_without_clipping():

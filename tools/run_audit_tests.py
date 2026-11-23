@@ -26,6 +26,19 @@ if disposable_tests:
     os.environ.pop('PILOTAGE_CONTROL_TOKEN', None)
 
 class IsolatedUIState:
+    def pytest_runtest_setup(self, item):
+        # A running pytest test is never killed/restarted to simulate pause.
+        # A pause request takes effect before the next test begins.
+        file = os.environ.get('PILOTAGE_TEST_CONTROL_FILE')
+        token = os.environ.get('PILOTAGE_TEST_CONTROL_TOKEN')
+        if file and token:
+            from operation_control import Control
+            control = Control(file, token)
+            if not getattr(self, '_bound_test_source', False):
+                control.bind(source=root)
+                self._bound_test_source = True
+            control.checkpoint('Pytest testi öncesi: ' + item.nodeid[:160])
+
     def pytest_sessionstart(self, session):
         self.test_owner = None
         if disposable_tests:
@@ -70,6 +83,9 @@ class IsolatedUIState:
         try:
             import operation_queue_dialog
         except ImportError:
+            # A generator fixture MUST yield once, even if optional Qt is
+            # unavailable; otherwise unrelated pure-Python tests error.
+            yield
             return
         monkeypatch.setattr(operation_queue_dialog, 'QUEUE_FILE', tmp_path / 'ui-queue.json')
         # A real bundled trust policy must not start live network checks in UI tests.
@@ -113,4 +129,33 @@ class IsolatedUIState:
                     and not _path_has_link_component(link.parent)):
                 link.unlink()
 
-raise SystemExit(pytest.main(sys.argv[1:], plugins=[IsolatedUIState()]))
+# A curated profile shortens routine runs, while "full" remains the complete
+# pytest collection.  Unknown profiles and missing files abort before testing.
+profile_args = [x for x in sys.argv[1:] if x.startswith('--packpilot-suite=')]
+if len(profile_args) > 1:
+    raise SystemExit('A single --packpilot-suite is allowed')
+if profile_args:
+    profile = profile_args[0].split('=', 1)[1]
+    sys.argv.remove(profile_args[0])
+    from test_suites import targets
+    try:
+        selected = targets(profile)
+    except (ValueError, FileNotFoundError) as error:
+        raise SystemExit(str(error)) from error
+    if any(a.endswith('.py') or a.startswith('tests/') for a in sys.argv[1:]):
+        raise SystemExit('Cannot combine a PackPilot suite with test file targets')
+    sys.argv.extend(selected)
+    print(f'PACKPILOT_SUITE={profile.lower()}; modules={len(selected) if selected != ["."] else "all"}', flush=True)
+# A failed test must stop the run immediately; no more 30-minute sweeps.
+# Retain a real nonzero exit code and never produce a successful test receipt.
+arguments = list(sys.argv[1:])
+if not any(arg in ('-x', '--exitfirst') or arg.startswith('--maxfail=') for arg in arguments):
+    arguments.append('--maxfail=1')
+# Keep live counters independent from unit tests that deliberately reset the
+# public packaging_test_progress module's test fixtures.
+import importlib.util
+live_path = root / 'packaging_test_progress.py'
+live_spec = importlib.util.spec_from_file_location('packaging_test_progress_live', live_path)
+live_progress = importlib.util.module_from_spec(live_spec)
+live_spec.loader.exec_module(live_progress)
+raise SystemExit(pytest.main(arguments, plugins=[IsolatedUIState(), live_progress]))

@@ -7,12 +7,15 @@ PANEL = (ROOT / 'package_customization_panel.py').read_text(encoding='utf-8')
 
 
 def test_customization_is_stage_three_and_test_center_is_stage_four():
-    assert 'if step_no == 3:' in STAGES
-    assert "verified = getattr(host, '_expert_package_customization_verified', None)" in STAGES
-    assert 'verified[0] == context' in STAGES
-    assert 'verified[1] == current_values' in STAGES
-    assert 'if step_no == 4 and tested is not None:' in STAGES
-    assert 'if step_no == 3 and tested is not None:' not in STAGES
+    # The eight-stage bar now derives completion from source-bound evidence,
+    # not from legacy numbered conditions hardcoded in the widget.
+    gate = (ROOT / 'expert_stage_gate.py').read_text(encoding='utf-8')
+    assert "ORDER = ('expert-source', 'expert-config', 'expert-customize', 'expert-test'," in gate
+    assert "verified = getattr(host, '_expert_package_customization_verified', None)" in gate
+    assert 'verified[0] == context' in gate
+    assert 'verified[1] == host.package_customization_read()' in gate
+    assert 'tested = bool(customization and last_test' in gate
+    assert 'stage_evidence = expert_evidence(host)' in STAGES
 
 
 def test_only_successful_validation_sets_completion_evidence():

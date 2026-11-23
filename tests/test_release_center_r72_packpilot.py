@@ -13,7 +13,10 @@ def test_release_source_stays_within_center():
     assert "target == 'automatic'" not in text
     assert "self.host._set_usage_mode('automatic')" not in text
     assert 'self.host._start_automatic_stages(release=True,' in text
-    assert "self.host._publish_release_job()" not in text
+    # A verified GitHub draft may now be resumed explicitly. The source
+    # upload flow must still never trigger final publication by itself.
+    source_flow = text.split('    def _make_source_tab(', 1)[1]
+    assert "self.host._publish_release_job()" not in source_flow
     assert 'self.source_release_app' in text
     assert 'self.source_release_github' in text
     assert 'self.source_release_local' in text
@@ -33,7 +36,7 @@ def test_brand_only_visible_identity_changes():
     dashboard = source('home_dashboard.py')
     assert "QLabel('Çalışma özeti')" in dashboard
     assert "QLabel('PackPilot')" not in dashboard
-    assert "APP_NAME + ' r88 — Çalışma Alanı'" in source('main.py')
+    assert "self.setWindowTitle(f'{APP_NAME} {self._installed_version()} — Çalışma Alanı')" in source('main.py')
     assert "Path.home() / '.paketleme-merkezi.json'" in source('main.py')
 
 def test_no_bypass_of_publish_security():

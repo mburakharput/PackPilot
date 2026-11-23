@@ -1,6 +1,6 @@
 import pytest
 from common_windows_test_center import CHECKS, LABELS, plan, verify
-from build_receipt import receipt as make_receipt
+from build_receipt import sha256
 
 
 def receipt_for(tmp_path):
@@ -10,7 +10,8 @@ def receipt_for(tmp_path):
     data[0x3c:0x40] = (64).to_bytes(4, 'little')
     data[64:68] = b'PE\x00\x00'
     artifact.write_bytes(data)
-    return artifact, make_receipt(artifact, 'rundows', '1.0.0', kind='windows')
+    return artifact, {'schema':2,'artifact':artifact.name,'version':'1.0.0','sha256':sha256(artifact),
+        'delivery':{'format':'setup','name':'RunDows','app_id':'rundows','version':'1.0.0','architecture':'x64'}}
 
 
 def test_plan_has_six_unexecuted_checks(tmp_path):

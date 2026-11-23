@@ -4,6 +4,7 @@ import xml.etree.ElementTree as ET
 from types import SimpleNamespace
 
 import pytest
+pytestmark = pytest.mark.usefixtures("registered_test_apps")
 from common_job_workspace import create, record
 from build_receipt import sha256
 from managed_job_evidence import inspect_job, require_candidate
@@ -54,10 +55,11 @@ def test_rechecks_source_report_recipe_and_artifact(tested_job):
     pe[128:132] = b'PE\x00\x00'
     artifact.write_bytes(pe)
     from common_artifact_receipt import create as receipt
+    from tests.schema2_fixture import store_windows_candidate
     from common_job_workspace import state
     commit = state(job)['steps']['source']['commit']
     record(job, 'build', {'artifact': artifact.name,
-                         'receipt': receipt(artifact, 'rundows', '1.2.3', commit=commit)})
+                         'receipt': (store_windows_candidate(artifact, 'rundows', '1.2.3', commit=commit) and receipt(artifact, 'rundows', '1.2.3', commit=commit))})
     assert require_candidate(job, app='rundows')['verified_steps'] == ['source', 'test', 'build']
     artifact.write_bytes(pe + b'changed')
     assert inspect_job(job)['verified_steps'] == ['source', 'test']
@@ -100,7 +102,7 @@ def test_automatic_pipeline_requires_approval_before_any_work():
 
 def test_conflicting_source_and_resume_rejected():
     from automatic_draft_pipeline import prepare
-    with pytest.raises(ValueError, match='birlikte'):
+    with pytest.raises(ValueError, match='eski iş akışında'):
         prepare('Jobs', 'rundows', '1.2.3', 'config', 'key',
                 job='job', source='source', authorized=True)
 
@@ -110,6 +112,7 @@ def test_real_signatures_resume_without_resigning_or_duplicate_draft(tested_job,
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     from signing_manager import enroll_key, fingerprint
     from common_artifact_receipt import create as receipt
+    from tests.schema2_fixture import store_windows_candidate
     from common_job_workspace import state
     import common_release_job
     from automatic_draft_pipeline import continue_draft
@@ -122,7 +125,7 @@ def test_real_signatures_resume_without_resigning_or_duplicate_draft(tested_job,
     artifact.write_bytes(pe)
     commit = state(job)['steps']['source']['commit']
     record(job, 'build', {'artifact': artifact.name,
-                         'receipt': receipt(artifact, 'rundows', '1.2.3', commit=commit)})
+                         'receipt': (store_windows_candidate(artifact, 'rundows', '1.2.3', commit=commit) and receipt(artifact, 'rundows', '1.2.3', commit=commit))})
     key = Ed25519PrivateKey.generate()
     private, public = tmp_path / 'private.pem', tmp_path / 'public.pem'
     private.write_bytes(key.private_bytes(serialization.Encoding.PEM,

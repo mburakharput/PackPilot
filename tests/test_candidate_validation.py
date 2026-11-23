@@ -95,7 +95,8 @@ def test_build_routes_share_candidate_validator():
 
 def test_compact_progress_and_journal_actions_follow_current_layout():
     """Protect the current layout rather than an obsolete status-bar location."""
-    code = (Path(__file__).resolve().parents[1] / 'main.py').read_text('utf-8')
+    code = '\n'.join((Path(__file__).resolve().parents[1] / name).read_text('utf-8')
+                     for name in ('operation_journal_setup.py', 'main.py'))
     assert 'progress_title_row.addWidget(self.progress_stage_count, 0, Qt.AlignRight)' in code
     assert 'self.statusBar().hide()' in code
     assert "self.log_toggle = QPushButton('Ayrıntılı günlük')" in code

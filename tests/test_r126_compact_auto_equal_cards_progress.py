@@ -8,10 +8,15 @@ STAGES = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
 
 
 def _method(name):
-    tree = ast.parse(MAIN)
-    cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'MainWindow')
-    node = next(node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == name)
-    return '\n'.join(MAIN.splitlines()[node.lineno - 1:node.end_lineno])
+    for filename, owner in [('main.py', 'MainWindow'), ('main_page_builders.py', 'MainPageBuildersMixin'),
+                            ('generic_package_page.py', 'GenericPackagePageMixin')]:
+        source = (ROOT / filename).read_text(encoding='utf-8')
+        tree = ast.parse(source)
+        cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == owner)
+        node = next((node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == name), None)
+        if node is not None:
+            return ast.get_source_segment(source, node)
+    raise AssertionError(f'Method not found: {name}')
 
 
 def test_auto_local_profile_is_two_column_with_collapsed_details():

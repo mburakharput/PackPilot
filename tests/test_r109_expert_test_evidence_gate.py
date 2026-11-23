@@ -77,7 +77,7 @@ def test_managed_reuse_validates_embedded_proof(tmp_path):
 
 
 def test_expert_cli_requires_receipt_but_automatic_preserves_inline_tests():
-    main = Path(__file__).resolve().parents[1] / 'main.py'
+    main = Path(__file__).resolve().parents[1] / 'main_workflow_actions.py'
     generic = Path(__file__).resolve().parents[1] / 'generic_exe.py'
     assert 'require_test_evidence=True)' in main.read_text(encoding='utf-8')
     assert "command.append('--require-test-evidence')" in main.read_text(encoding='utf-8')

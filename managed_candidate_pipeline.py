@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 
-def prepare_candidate(jobs, app, version):
+def prepare_candidate(jobs, app, version, *, signing_config=None):
     from common_job_source import prepare
     from common_recipe_audit import inspect_job
     from common_job_test import execute as test
@@ -26,6 +26,15 @@ def prepare_candidate(jobs, app, version):
     if not audit.get('ready_for_build'):
         raise ValueError('Derleme tarifi hazır değil; iş korundu: ' + str(path))
     print('AŞAMA: Kaynak ve tarif denetimi geçti', flush=True)
+    if signing_config is not None:
+        # Expensive project tests/builds must not run if the installed updater
+        # contract, selected release target or enrolled signing key disagrees.
+        # This never modifies release-config.json or enrolls a new key.
+        from automatic_signing import verify_signing_readiness
+        checkpoint('İmza sözleşmesi ön kontrolü')
+        verify_signing_readiness(app, path / 'source', signing_config,
+                                 expected_version=version)
+        print('SIGNING_PREFLIGHT=verified', flush=True)
     checkpoint('Test öncesi')
     test(path, authorized=True)
     print('AŞAMA: Test kanıtı oluşturuldu', flush=True)

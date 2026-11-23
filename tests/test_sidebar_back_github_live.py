@@ -1,5 +1,8 @@
 from pathlib import Path
-S = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+S = "\n".join(
+    (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
+    for filename in ('main.py', 'main_navigation_workspace.py', 'precheck_panel_actions.py')
+)
 
 def test_source_selection_has_both_icons():
     assert 'self.github_source_button.setIcon(QIcon(str(github_mark)))' in S

@@ -5,7 +5,7 @@ from pathlib import Path
 def test_regression_launcher_records_current_case_and_exposes_timeout():
     root = Path(__file__).resolve().parents[1]
     launcher = (root / 'Test-Tam-Regresyon.ps1').read_text(encoding='utf-8-sig')
-    assert "'tools/run_audit_tests.py','-vv'" in launcher
+    assert "'tools/run_audit_tests.py'" in launcher and "'-vv'" in launcher and '--packpilot-suite=' in launcher
     assert 'faulthandler_timeout=120' in launcher
     assert '$IdleLimit = 300' in launcher
     assert 'TEST_WATCHDOG=NO_PROGRESS_300_SECONDS' in launcher

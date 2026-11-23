@@ -23,7 +23,7 @@ def test_automatic_source_choices_use_same_two_columns_without_offset():
 
 
 def test_primary_auto_action_is_larger_but_retains_same_handler():
-    main = source('main.py')
+    main = source('main.py') + source('main_page_builders.py')
     assert "button.setObjectName('automaticPrimaryAction')" in main
     assert 'button.setFixedHeight(44)' in main
     assert 'self._automatic_prepare_publish' in main
@@ -31,13 +31,17 @@ def test_primary_auto_action_is_larger_but_retains_same_handler():
     assert 'self._automatic_action_columns' in main
 
 
-def test_registered_application_buttons_three_columns_when_roomy():
+def test_registered_application_buttons_use_balanced_responsive_grid():
     code = source('recovery_panel.py')
     tree = ast.parse(code)
     cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'RecoveryPanel')
     reflow = next(node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == '_reflow_project_actions')
     fragment = ast.get_source_segment(code, reflow)
-    assert 'columns = 3 if width >= 920 else 2 if width >= 664 else 1' in fragment
+    from registered_card_breakpoints import card_layout_for_width
+    assert card_layout_for_width(380) == (False, 1)
+    assert card_layout_for_width(550) == (False, 2)
+    assert card_layout_for_width(1050) == (True, 2)
+    assert 'card_layout_for_width(width)' in fragment
     assert 'self.project_actions.setColumnStretch(column, 1 if column < columns else 0)' in fragment
     assert 'self.remove_project_button.clicked.connect(self.remove)' in code
     assert 'self.repository_button.clicked.connect(self.open_repository_settings)' in code

@@ -16,5 +16,11 @@ def test_expert_uses_wrench_and_release_uses_outgoing_package():
 def test_no_security_or_route_changes():
     from navigation_structure import NAVIGATION_GROUPS
     assert [key for key, _, _ in NAVIGATION_GROUPS] == [
-        'home', 'automatic', 'manual', 'release-center', 'history', 'settings'
+        'home', 'automatic', 'manual', 'test-center', 'release-center', 'history', 'settings'
     ]
+
+
+def test_test_center_is_independent_but_not_publish_permission():
+    from navigation_structure import group_for
+    assert group_for('tests-source') == 'test-center'
+    assert group_for('publish-home') == 'release-center'

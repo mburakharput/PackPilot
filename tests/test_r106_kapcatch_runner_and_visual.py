@@ -18,6 +18,7 @@ def test_planned_recipe_uses_exactly_one_isolated_env(tmp_path, monkeypatch):
         observed.append(kwargs)
         return subprocess.CompletedProcess(command, 0, '', '')
     monkeypatch.setattr(profile_test_cli, 'execute', execute)
+    monkeypatch.setattr('process_tree.run_owned_command_streaming', owned)
     monkeypatch.setattr('process_tree.run_owned_command', owned)
     assert generic_exe.planned_project_checks(tmp_path, {
         'PILOTAGE_CONTROL_FILE': 'parent', 'PILOTAGE_CONTROL_TOKEN': 'secret',
@@ -41,6 +42,7 @@ def test_managed_recipe_uses_exactly_one_isolated_env(tmp_path, monkeypatch):
         return subprocess.CompletedProcess(command, 0, '', '')
     monkeypatch.setattr(test_recipes, 'describe', lambda *a: {'commands': [['python']], 'fingerprints': {}})
     monkeypatch.setattr(profile_test_cli, 'execute', execute)
+    monkeypatch.setattr('process_tree.run_owned_command_streaming', owned)
     monkeypatch.setattr('process_tree.run_owned_command', owned)
     args = SimpleNamespace()
     generic_exe._managed_prebuild_tests(args, tmp_path, {'PILOTAGE_CONTROL_TOKEN': 'secret'}, {})
@@ -59,4 +61,5 @@ def test_crisp_stage_check_and_footer_hover_contract():
     assert 'glyph_pen.setCapStyle(Qt.RoundCap)' in stage
     assert 'title_font.setPixelSize(13)' in stage
     assert 'QRectF(icon_x - 8, center_y - 8, 16, 16)' in stage
-    assert 'QPushButton#sidebarUpdateButton:hover:enabled {{ background: transparent; border-color: transparent; }}' in theme
+    assert 'QPushButton#sidebarUpdateButton:hover:enabled {{ background: {hover}; border-color: {accent}; }}' in theme
+    assert 'QPushButton#sidebarUpdateButton:pressed:enabled {{ background: {button_press}; }}' in theme

@@ -8,9 +8,19 @@ TREE = ast.parse(SOURCE)
 
 
 def method_body(name):
-    cls = next(n for n in TREE.body if isinstance(n, ast.ClassDef) and n.name == 'MainWindow')
-    method = next(n for n in cls.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == name)
-    return '\n'.join(SOURCE.splitlines()[method.lineno-1: method.end_lineno])
+    locations = [('main.py', 'MainWindow'), ('main_page_builders.py', 'MainPageBuildersMixin'),
+                 ('generic_package_page.py', 'GenericPackagePageMixin'),
+                 ('worker_event_handlers.py', 'WorkerEventHandlersMixin'),
+                 ('expert_profile_actions.py', 'ExpertProfileActionsMixin'),
+                 ('release_workflow_actions.py', 'ReleaseWorkflowActionsMixin')]
+    for filename, owner in locations:
+        source = (ROOT / filename).read_text(encoding='utf-8')
+        tree = ast.parse(source)
+        cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == owner)
+        method = next((n for n in cls.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == name), None)
+        if method is not None:
+            return ast.get_source_segment(source, method)
+    raise AssertionError(f'Method not found: {name}')
 
 
 def test_source_precedes_catalog_and_catalog_only_shows_for_github():

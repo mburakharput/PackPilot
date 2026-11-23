@@ -47,4 +47,7 @@ def test_repeated_setting(tmp_path):
 def test_integration_guards_before_build():
     text = Path(__file__).resolve().parents[1].joinpath('paketleyici.py').read_text(encoding='utf-8')
     assert "validate_inno_setup(source / 'installer' / 'rundows.iss'" in text
-    assert "validate_inno_setup(source / 'installer' / 'ParaNoya.iss'" in text
+    # No app-specific ParaNoya packaging command is needed in the generic engine.
+    generic = Path(__file__).resolve().parents[1].joinpath('generic_windows_setup.py').read_text(encoding='utf-8')
+    assert 'rewrite_generated_template' in generic
+    assert 'safe_setup_basename' in generic

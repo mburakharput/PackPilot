@@ -3,6 +3,8 @@ import io
 import json
 import subprocess
 import unittest
+from unittest.mock import patch
+from github_sync import REPOSITORIES
 import zipfile
 from runner_artifact_download import download_candidate
 
@@ -25,6 +27,9 @@ class FakeProc:
 
 class DownloadTests(unittest.TestCase):
     def setUp(self):
+        registry = patch.dict(REPOSITORIES, {'rundows': 'test-owner/rundows'})
+        registry.start()
+        self.addCleanup(registry.stop)
         self.data = make_zip()
         self.digest = hashlib.sha256(self.data).hexdigest()
         self.run = {'id': RUN, 'event': 'workflow_dispatch', 'status': 'completed', 'conclusion': 'success', 'head_sha': COMMIT}

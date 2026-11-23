@@ -3,16 +3,19 @@ from pathlib import Path
 import ast
 
 ROOT = Path(__file__).resolve().parents[1]
-MAIN = (ROOT / 'main.py').read_text('utf-8')
+MAIN = "\n".join(
+    (ROOT / filename).read_text(encoding="utf-8-sig")
+    for filename in ('main.py', 'main_page_builders.py')
+)
 STAGES = (ROOT / 'expert_stage_layout.py').read_text('utf-8')
 
 
 def test_stage_two_reference_is_exact():
-    assert 'caption.setFixedWidth(240)' in MAIN
-    assert 'field.setFixedSize(520, 44)' in MAIN
+    assert 'group_layout.addWidget(caption)' in MAIN
+    assert 'field.setFixedHeight(44)' in MAIN
     assert 'profile_form.setHorizontalSpacing(12)' in MAIN
-    assert 'profile_form.setVerticalSpacing(12)' in MAIN
-    assert 'profile_form.setFieldGrowthPolicy(QFormLayout.FieldsStayAtSizeHint)' in MAIN
+    assert 'profile_form.setVerticalSpacing(9)' in MAIN
+    assert 'profile_form.setColumnStretch(1, 1)' in MAIN
 
 
 def test_downstream_form_uses_same_fixed_metrics():
@@ -30,5 +33,6 @@ def test_downstream_form_uses_same_fixed_metrics():
 
 def test_all_stage_actions_share_same_scroll_flow_as_config():
     assert 'content.addWidget(primary_widget)' in STAGES
-    assert 'outer.addWidget(primary_widget)' not in STAGES
+    # Primary actions remain fixed outside the long scrolling tool list.
+    assert 'outer.addWidget(primary_widget)' in STAGES
     assert 'content.addWidget(context_form_widget, 0, Qt.AlignLeft)' in STAGES

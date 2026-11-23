@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from common_updater_compatibility import ASSET_PREFIX, required_assets
+from common_updater_compatibility import ASSET_PREFIX, TAG_PREFIX, required_assets
 from common_release_layout import layout
 from build_receipt import sha256
 
@@ -13,7 +13,11 @@ def manifest_bytes(artifact, app, version):
     expected = required_assets(app, version)[0]
     if artifact.name != expected:
         raise ValueError('Güncelleyici kurulum dosyası adı uyuşmuyor')
-    data = {'schema': 1, 'app': ASSET_PREFIX[app], 'version': version, 'tag': layout(app, version).tag,
+    from common_updater_compatibility import _contract
+    contract = _contract(app)
+    if contract != 'packpilot':
+        layout(app, version)  # Registered third-party identity must still be valid.
+    data = {'schema': 1, 'app': ASSET_PREFIX[contract], 'version': version, 'tag': TAG_PREFIX[contract] + version,
             'name': expected, 'size': artifact.stat().st_size, 'sha256': sha256(artifact)}
     return json.dumps(data, indent=2, sort_keys=True).encode('ascii') + b'\n'
 

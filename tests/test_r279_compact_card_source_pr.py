@@ -1,0 +1,38 @@
+"""r279: the compact 2x2 card and test-independent secure source PR."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+def read(name):
+    return (ROOT / name).read_text(encoding='utf-8')
+
+def test_card_is_two_by_two_in_horizontal_and_stacked_modes():
+    from registered_card_breakpoints import card_layout_for_width
+    assert card_layout_for_width(1450) == (True, 2)
+    assert card_layout_for_width(950) == (True, 2)
+    assert card_layout_for_width(750) == (False, 2)
+    assert card_layout_for_width(440) == (False, 2)
+    assert card_layout_for_width(400) == (False, 1)
+    panel = read('recovery_panel.py')
+    assert 'project_actions.addWidget(cell, index // 2, index % 2)' in panel
+    assert 'button.setFixedHeight(38)' not in panel or 'edit_button.setFixedHeight(38)' in panel
+    for text in ('edit_button', 'self.repository_button', 'refresh_button', 'self.remove_project_button'):
+        assert text + '.setFixedHeight(38)' in panel
+    assert 'selected_layout.addWidget(self.clear_project_selection_button, 0, Qt.AlignTop | Qt.AlignRight)' in panel
+    assert 'self.clear_project_selection_button.clicked.connect(self.clear_project_selection)' in panel
+    assert "self.selected_project_title.setToolTip(project['display_name'])" in panel
+
+def test_source_pr_is_independent_but_security_and_final_gates_remain():
+    page = read('release_center_panel.py')
+    main = read('main.py')
+    pr = read('local_github_pr.py')
+    assert "self.host._local_to_github_pr(upload, source=source" in page
+    assert 'Test Merkezi sonucu bu gönderimde doğrulanmaz' in page
+    assert 'Test Merkezi sonucu bu gönderimde doğrulanmadı' in main
+    assert "'--require-private'" in main
+    assert "'--expected-preview'" in main
+    assert "'--expected-repository'" in main
+    assert 'check_upload_safety(files)' in pr
+    assert 'verify_private_source_repository' in pr
+    assert 'def require_windows_test' in read('common_release_final.py')
+    assert 'def review(' in read('windows_install_test_gate.py')

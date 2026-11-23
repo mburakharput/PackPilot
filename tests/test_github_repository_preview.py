@@ -1,7 +1,8 @@
 import base64
 import json
 import pytest
-from github_repository_preview import _identity_from_files, preview_repository
+from legacy_card_expectations import legacy_card
+from github_repository_preview import preview_repository
 import github_repository_preview as module
 
 
@@ -14,7 +15,7 @@ def test_next_electron_identity_from_declarative_files():
                                   'app_id': 'tr.ogretmenasistani.desktop',
                                   'icon': 'desktop/assets/app.ico'},
     }
-    result = _identity_from_files('mburakharput/teacher', files, data.__getitem__)
+    result = legacy_card('mburakharput/teacher', files, data.__getitem__)
     assert result['name'] == 'Öğretmen Asistanı'
     assert result['version'] == '1.0.3'
     assert result['technology'] == 'Next.js + Electron'
@@ -23,14 +24,14 @@ def test_next_electron_identity_from_declarative_files():
 
 
 def test_unknown_repository_never_invents_version_or_technology():
-    result = _identity_from_files('myuser/Empty', set(), lambda name: {})
+    result = legacy_card('myuser/Empty', set(), lambda name: {})
     assert result['name'] == 'Empty'
     assert result['version'] == ''
     assert result['technology'] == 'Belirlenemedi'
 
 
 def test_icon_outside_tree_is_not_trusted():
-    result = _identity_from_files('me/example', {'pilotage-package.json'},
+    result = legacy_card('me/example', {'pilotage-package.json'},
                                   lambda _: {'icon': '../private.key'})
     assert result['icon'] == ''
 
@@ -75,7 +76,7 @@ def test_no_silent_cross_repo_metadata(monkeypatch):
 
 
 def test_python_pyproject_version():
-    result = _identity_from_files('me/PythonApp', {'pyproject.toml'},
+    result = legacy_card('me/PythonApp', {'pyproject.toml'},
                                   lambda name: {'project': {'name':'python-app','version':'0.7.2'}})
     assert result['name'] == 'python-app'
     assert result['version'] == '0.7.2'

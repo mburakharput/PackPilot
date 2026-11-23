@@ -47,6 +47,9 @@ class OperationHistoryDialog(QDialog):
         refresh = QPushButton('Yenile')
         refresh.clicked.connect(self.refresh)
         buttons.addWidget(refresh)
+        copy_log = QPushButton('İşlem günlüğünü kopyala')
+        copy_log.clicked.connect(self.copy_selected_log)
+        buttons.addWidget(copy_log)
         record = QPushButton('Seçili işleme dosya SHA-256 kanıtı ekle')
         record.clicked.connect(self.add_evidence)
         buttons.addWidget(record)
@@ -83,6 +86,8 @@ class OperationHistoryDialog(QDialog):
                 self.table.setItem(i, col, QTableWidgetItem(str(value)))
             if job['id'] == selected_id:
                 self.table.selectRow(i)
+        if selected_id is None and self._jobs:
+            self.table.selectRow(0)
         self.show_details()
 
     def selected_job(self):
@@ -116,7 +121,32 @@ class OperationHistoryDialog(QDialog):
                 lines.append(f"GitHub: {entry['repository']} · {entry['tag']} · yayın kimliği {entry['release_id']}")
                 lines.append('Taslak yayın' if entry['draft'] else 'Yayımlanmış sürüm')
             lines.append('')
+        try:
+            log = self.history.read_log(job['id'])
+        except (OSError, ValueError, UnicodeError) as exc:
+            log = 'Günlük okunamadı: ' + str(exc)
+        # Keep the Qt text widget responsive even for multi-megabyte pip/build logs.
+        preview = ('[Görüntüleme sınırı: günlüğün son 120.000 karakteri gösteriliyor; '
+                   'tamamını kopyalamak için İşlem günlüğünü kopyala düğmesini kullanın.]\n'
+                   + log[-120_000:]) if log is not None and len(log) > 120_000 else log
+        lines.extend(['', 'İşlem günlüğü:', preview if preview is not None else
+                      'Bu işlem için ayrıntılı günlük kaydedilmemiş (eski kayıt).'])
         self.details.setPlainText('\n'.join(lines))
+
+    def copy_selected_log(self):
+        from PySide6.QtWidgets import QApplication
+        job = self.selected_job()
+        if job is None:
+            return
+        try:
+            log = self.history.read_log(job['id'])
+        except (OSError, ValueError, UnicodeError) as exc:
+            QMessageBox.warning(self, 'İşlem günlüğü', str(exc))
+            return
+        if log is None:
+            QMessageBox.information(self, 'İşlem günlüğü', 'Bu işlem için kayıtlı günlük bulunmuyor.')
+            return
+        QApplication.clipboard().setText(log)
 
     def add_evidence(self):
         job = self.selected_job()

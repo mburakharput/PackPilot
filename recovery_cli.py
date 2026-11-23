@@ -83,8 +83,13 @@ def _run(args, p):
                     from common_job_workspace import create
                     receipt_path = args.receipt or Path(str(args.artifact) + '.receipt.json')
                     receipt = read(receipt_path)
-                    if receipt.get('app') != args.app or not isinstance(receipt.get('version'), str):
+                    # Schema=2 records bind identity inside delivery. Validate the
+                    # candidate and digest before using those fields to create a job.
+                    from build_receipt import verify_receipt as verify_build_receipt
+                    normalized = verify_build_receipt(args.artifact, receipt)
+                    if normalized.get('app') != args.app or not isinstance(normalized.get('version'), str):
                         raise ValueError('Paket makbuzu seçilen uygulama/sürümle eşleşmiyor')
+                    receipt = normalized
                     if args.expected_version and receipt['version'] != args.expected_version:
                         raise ValueError('Paket sürümü seçili güncelleme hedefiyle uyuşmuyor')
                     # Review before creating a job so invalid packages leave no stale job record.

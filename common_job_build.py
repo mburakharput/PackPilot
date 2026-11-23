@@ -11,7 +11,33 @@ from receipt_store import store
 from release_flow import kind_for
 
 
+def stage_generic_candidate(source, output, app, version, evidence, *, authorized=False):
+    """Deliver a technology-derived Windows candidate using exact schema=2 evidence.
+
+    This intentionally cannot infer an installer from application names or
+    release catalogs. Build and test authorization are separate prerequisites;
+    staging creates no signature, draft or publication approval.
+    """
+    if not authorized:
+        raise ValueError('Genel çıktı teslimi için açık yetki gerekli')
+    if not isinstance(evidence, dict) or evidence.get('schema') != 2:
+        raise ValueError('Genel çıktı teslimi için schema=2 paket kanıtı gerekli')
+    if evidence.get('signed') is True or evidence.get('published') is True:
+        raise ValueError('Genel çıktı adayı önceden imzalı/yayımlanmış olamaz')
+    return stage(source, output, app, version, evidence=evidence)
+
+
 def execute(path, *, authorized=False, runner=None):
+    # Guard the deprecated job runner before it touches test/build state.
+    # Registered projects must use the technology-derived generic route.
+    from workflow import _reject_registered_legacy_route
+    path = Path(path)
+    from recovery_storage import read
+    owner_file = path / '.job-owner.json'
+    if owner_file.is_file() and not owner_file.is_symlink():
+        saved_owner = read(owner_file)
+        if isinstance(saved_owner, dict) and isinstance(saved_owner.get('app'), str):
+            _reject_registered_legacy_route(saved_owner['app'])
     if not authorized:
         raise ValueError('Yerel derleme yetkisi gerekli')
     path, owner = recheck(path)

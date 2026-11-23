@@ -1,11 +1,12 @@
 import json
 import zipfile
 import pytest
+pytestmark = pytest.mark.usefixtures("registered_test_apps")
 from common_release_layout import layout
 from common_updater_compatibility import required_assets,check_updater
 from common_release_metadata import create_candidate
 from common_release_metadata_preflight import review
-from build_receipt import receipt,verify_receipt,ReceiptError
+from build_receipt import receipt,verify_receipt,ReceiptError,sha256
 
 @pytest.mark.parametrize('app', ['rundows','playlist-studio','kanalizasyon'])
 def test_updater_requirements(app):
@@ -35,26 +36,52 @@ def test_metadata_requires_contract(tmp_path):
  data=create_candidate('rundows','0.9.32','a'*64,p)
  assert not review('rundows','0.9.32',data).approved
 
-def test_extension_receipt(tmp_path):
+def _valid_pe(path):
+ blob=bytearray(256)
+ blob[:2]=b'MZ'
+ blob[0x3c:0x40]=(128).to_bytes(4, 'little')
+ blob[128:132]=b'PE\x00\x00'
+ path.write_bytes(blob)
+ return path
+
+
+def test_extension_receipt(tmp_path, monkeypatch):
+ from build_receipt import verify_extension_zip
+ import build_receipt
  path=tmp_path/'test.zip'
  with zipfile.ZipFile(path,'w') as z:
-  z.writestr('manifest.json',json.dumps({'manifest_version':3,'version':'1.0.0'}))
-  z.writestr('app.js','console.log(1)')
- data=receipt(path,'izrota','1.0.0',kind='extension')
- assert not data['signed'] and not data['published']
- assert verify_receipt(path,data)['sha256']==data['sha256']
- with pytest.raises(ReceiptError): receipt(path,'izrota','1.0.0',kind='extension',before_sha256=data['sha256'])
+  z.writestr('manifest.json', json.dumps({'manifest_version':3,'version':'1.0.0'}))
+  z.writestr('app.js', 'console.log(1)')
+ monkeypatch.setattr(build_receipt, 'kind_for_registered_extension', lambda app: app == 'izrota')
+ verify_extension_zip(path, 'izrota', '1.0.0')
+ # Registered projects may not mint a legacy schema=1 receipt.
+ with pytest.raises(ReceiptError, match='schema=2'):
+  receipt(path,'izrota','1.0.0',kind='extension')
+
 
 def test_receipt_tamper(tmp_path):
- path=tmp_path/'test.zip'
- with zipfile.ZipFile(path,'w') as z:z.writestr('manifest.json',json.dumps({'manifest_version':3,'version':'1.0.0'}))
- data=receipt(path,'izrota','1.0.0',kind='extension')
- with path.open('ab') as f:f.write(b'altered')
- with pytest.raises(ReceiptError):verify_receipt(path,data)
+ from tests.schema2_fixture import store_windows_candidate
+ path=_valid_pe(tmp_path/'Sample-1.0.0-Setup-x64.exe')
+ data=store_windows_candidate(path,'org.example.sample','1.0.0')
+ assert verify_receipt(path,data)['sha256']==data['sha256']
+ with path.open('ab') as f:
+  f.write(b'altered')
+ with pytest.raises(ReceiptError, match='SHA-256'):
+  verify_receipt(path,data)
+
 
 def test_windows_pe_header(tmp_path):
- path=tmp_path/'RunDows-1.0.0-Setup-x64.exe'
- blob=bytearray(256);blob[0:2]=b'MZ';blob[60:64]=(128).to_bytes(4,'little');blob[128:132]=b'PE\x00\x00';path.write_bytes(blob)
- assert receipt(path,'rundows','1.0.0',kind='windows')['status']=='candidate'
- blob[128:132]=b'NOPE';path.write_bytes(blob)
- with pytest.raises(ReceiptError):receipt(path,'rundows','1.0.0',kind='windows')
+ from build_receipt import verify_windows_pe
+ from tests.schema2_fixture import store_windows_candidate
+ path=_valid_pe(tmp_path/'RunDows-1.0.0-Setup-x64.exe')
+ verify_windows_pe(path)
+ data=store_windows_candidate(path, 'rundows', '1.0.0')
+ assert verify_receipt(path,data)['status']=='candidate'
+ # Refuse legacy certificate production even if PE is otherwise valid.
+ with pytest.raises(ReceiptError, match='schema=2'):
+  receipt(path,'rundows','1.0.0',kind='windows')
+ data_bytes=bytearray(path.read_bytes())
+ data_bytes[128:132]=b'NOPE'
+ path.write_bytes(data_bytes)
+ with pytest.raises(ReceiptError, match='PE'):
+  verify_receipt(path,{**data,'sha256':sha256(path)})

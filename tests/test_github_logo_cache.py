@@ -10,7 +10,9 @@ def test_selects_actual_asset_instead_of_docs():
 
 
 def test_blocks_path_escape_and_unsupported_formats():
-    assert choose_icon(['../logo.ico', '/secret.png', 'assets/mark.svg', 'README.md']) is None
+    assert choose_icon(['../logo.ico', '/secret.png', 'assets/mark.svg', 'README.md']) == 'assets/mark.svg'
+    assert choose_icon(['../logo.ico', '/secret.png', 'README.md']) is None
+    assert not valid_image(b'<svg onload="alert(1)"></svg>', '.svg')
     with pytest.raises(ValueError):
         cache_path('../escape', '.ico')
 
@@ -46,3 +48,17 @@ def test_ui_fetches_logo_after_registration():
     assert 'self._fetch_logo(data)' in source
     assert 'class LogoFetchWorker(QThread)' in source
     assert 'self.refresh()' in source
+
+
+def test_failed_first_icon_falls_back_to_another_verified_image(tmp_path):
+    def fake_run(cmd, **kwargs):
+        if 'trees/HEAD' in cmd[-1]:
+            return SimpleNamespace(stdout=json.dumps({'tree': [
+                {'type': 'blob', 'path': 'assets/app.ico'},
+                {'type': 'blob', 'path': 'assets/icon.png'}]}).encode())
+        if cmd[-1].endswith('app.ico'):
+            return SimpleNamespace(stdout=b'not an icon')
+        return SimpleNamespace(stdout=b'\x89PNG\r\n\x1a\n12345')
+    path = github_logo('owner/repo', 'my-app', runner=fake_run, cache_root=tmp_path)
+    assert path.endswith('.png')
+    assert Path(path).read_bytes().startswith(b'\x89PNG')

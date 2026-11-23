@@ -6,13 +6,6 @@ from pathlib import Path
 from release_center_profiles import target_for
 
 RELEASE_REPOSITORY = 'mburakharput/uygulama-guncellemeleri'
-DISPLAY_NAMES = {
- 'rundows':'RunDows','paranoya':'ParaNoya','mediasist':'MediAsist',
- 'ogretmen-asistani':'OgretmenAsistani','video-rip-studio':'VideoRipStudio',
- 'playlist-studio':'PlaylistStudio','kanalizasyon':'Kanalizasyon',
- 'mizansen':'Mizansen','izrota':'Izrota','e-okul-yardimcisi':'E-Okul-Yardimcisi',
- 'packpilot':'Package-Pilotage',
-}
 VERSION = re.compile(r'\d+\.\d+\.\d+(?:\.\d+)?\Z')
 
 @dataclass(frozen=True)
@@ -26,14 +19,29 @@ class ReleaseLayout:
 
 def layout(app: str, version: str, *, legacy_kanalizasyon=True) -> ReleaseLayout:
  from github_sync import repositories
- known={**repositories(), 'packpilot': 'mburakharput/PackPilot'}
- if app not in known:
-  raise ValueError('Bilinmeyen uygulama')
+ from project_registry import load, registry_path
+ from release_center_profiles import configured_mapping
+ known=repositories()
  if not isinstance(version, str) or not VERSION.fullmatch(version):
   raise ValueError('Geçersiz sürüm')
- name = DISPLAY_NAMES.get(app,app)
- # The 0.5.10 transition release must remain discoverable by older installs.
- prefix = 'Kanal-i-zasyon' if app == 'kanalizasyon' and legacy_kanalizasyon else name
- return ReleaseLayout(app, known[app], target_for(
-                      Path.home() / '.package-pilotage' / 'release-center.json', app, known[app]),
-                      f'uygulamalar/{name}', f'{prefix}-v{version}')
+ config = Path.home() / '.package-pilotage' / 'release-center.json'
+ source_repository = known.get(app, '')
+ if not source_repository:
+  local = next((item for item in load(registry_path()) if item['id'] == app
+                and item['enabled'] and item['source_type'] == 'local'), None)
+  if local is None:
+   raise ValueError('Bilinmeyen uygulama')
+  mapping = configured_mapping(config)
+  if app not in mapping['applications'] and mapping.get('default_repository_id') is None:
+   raise ValueError('Bu yerel uygulama için yayın deposunu seçin')
+ # A release name must never be selected from a built-in application catalog.
+ # Registered IDs are already validated as safe slugs by project_registry.
+ name = app
+ # A registered app's verified updater contract (when one exists) defines its
+ # release tag. Never invent a tag from a display name for those applications.
+ from common_updater_compatibility import TAG_PREFIX
+ from common_application_identity import contract_for
+ contract = contract_for(app)
+ tag = (TAG_PREFIX[contract] + version) if contract in TAG_PREFIX else (name + '-v' + version)
+ return ReleaseLayout(app, source_repository, target_for(config, app, source_repository),
+                      f'uygulamalar/{name}', tag)

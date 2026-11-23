@@ -172,11 +172,12 @@ def test_automatic_local_package_requests_missing_metadata_before_launch(window,
     commands = []
     monkeypatch.setattr(window, '_launch', lambda command, *args, **kwargs: commands.append(command))
     window._automatic_build()
-    qtbot.waitUntil(lambda: window._active_nested_route == 'expert-customize', timeout=8000)
+    qtbot.waitUntil(lambda: 'hedef sürümü girip' in window.statusBar().currentMessage(), timeout=8000)
     assert commands == []
+    assert window.stage_stack.currentWidget() is window.home_page
+    assert window._automatic_stages is not None  # Retry remains possible.
+    assert 'Hedef sürüm gerekli' in window.automatic_version_input.placeholderText()
     assert window.expert_profile_inputs['version'].isReadOnly()
-    target = QApplication.focusWidget()
-    assert target is not None and not target.isReadOnly() and not target.text()
 
 
 def test_popups_and_settings_follow_dark_theme(window):
@@ -303,8 +304,11 @@ def test_embedded_tools_preserve_control_geometry_when_journal_takes_space(windo
         QApplication.instance().processEvents()
     projects = window.recovery_panel.projects
     for button in window.recovery_panel.project_action_buttons:
-        position = button.mapTo(projects.parentWidget(), QPoint(0, 0))
-        assert position.y() >= projects.geometry().bottom()
+        # Approved r4 card places two-by-two actions beside the selected
+        # project's facts on wide screens, not below the entire list.
+        details = window.recovery_panel.selected_project_panel
+        position = button.mapTo(details, QPoint(0, 0))
+        assert details.rect().contains(position)
         assert button.height() >= 38
     window._open_nested_navigation('expert-test')
     for _ in range(3):
@@ -325,7 +329,7 @@ def test_remove_project_button_only_removes_registry_entry(window, tmp_path):
                                  'repository': 'owner/temporary-sample', 'kind': 'windows'})
     panel.refresh()
     assert not panel.remove_project_button.isEnabled()
-    panel.projects.setCurrentRow(next(i for i,p in enumerate(panel.items) if p['id'] == 'temporary-sample'))
+    panel.projects.setCurrentRow(panel._displayed_project_ids.index('temporary-sample'))
     assert panel.remove_project_button.isEnabled()
     panel.remove_project_button.click()
     assert load(panel.registry) == []

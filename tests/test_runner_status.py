@@ -1,6 +1,7 @@
 import json
 from types import SimpleNamespace
 import pytest
+pytestmark = pytest.mark.usefixtures("registered_test_apps")
 from runner_status import parse_runners, runner_status
 
 
@@ -12,13 +13,13 @@ def test_only_correct_runner_labels():
     assert len(result) == 1 and result[0]['name'] == 'safe'
 
 
-def test_runner_read_only_call():
+def test_runner_read_only_call(registered_test_apps):
     commands = []
     def fake(argv, **kwargs):
         commands.append(argv)
         return SimpleNamespace(returncode=0, stdout=json.dumps({'runners':[]}), stderr='')
     assert 'bulunamadı' in runner_status('mizansen', fake)
-    assert commands == [['gh','api','--method','GET','repos/mburakharput/Mizansen/actions/runners','--paginate']]
+    assert commands == [['gh','api','--method','GET',f"repos/{registered_test_apps['mizansen']}/actions/runners",'--paginate']]
 
 
 def test_unknown_project_rejected():

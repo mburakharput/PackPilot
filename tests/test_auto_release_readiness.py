@@ -13,6 +13,12 @@ from github_sync import REPOSITORIES
 from receipt_store import store
 
 
+@pytest.fixture(autouse=True)
+def _registered_readiness_projects(registered_sample_projects):
+    """Only test-owned registry entries; never depend on a built-in app catalog."""
+    return registered_sample_projects
+
+
 def _git(source, *args):
     return subprocess.run(['git', *args], cwd=source, check=True, capture_output=True,
                           text=True, encoding='utf-8').stdout.strip()
@@ -45,7 +51,13 @@ def _candidate(tmp_path, monkeypatch, *, app='rundows'):
     payload[0x3c:0x40] = (64).to_bytes(4, 'little')
     payload[64:68] = b'PE\0\0'
     artifact.write_bytes(payload)
-    store(artifact, receipt(artifact, app, '1.2.3', kind='windows'))
+    store(artifact, {
+        'schema': 2, 'artifact': artifact.name, 'version': '1.2.3',
+        'sha256': sha256(artifact), 'app': app, 'kind': 'windows',
+        'delivery': {'app_id': app,
+                     'name': 'OgretmenAsistani' if app == 'ogretmen-asistani' else 'RunDows',
+                     'version': '1.2.3', 'format': 'setup', 'architecture': 'x64'},
+    })
     signed = app != 'ogretmen-asistani'
     output_evidence = {'app': app, 'version': '1.2.3', 'signed': signed,
                        'artifact': str(artifact), 'sha256': sha256(artifact),
@@ -323,7 +335,7 @@ def test_manual_mode_does_not_request_auto_release_review():
         '    def _runner_status(self):', 1)[0]
     manual = source.split('    def _start(self):', 1)[1].split(
         '    def _set_github_connection_ui(self, status, *, checked=True):', 1)[0]
-    assert "command.append('--check-only')" in automatic
+    assert 'self._check_expert_source()' in automatic
     assert '--release-review' not in automatic
     assert '--release-review' not in manual
 

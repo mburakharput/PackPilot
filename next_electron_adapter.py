@@ -180,6 +180,7 @@ def build(args, work, source, env, *, runner, cancelled=None):
         print('PROJECT_TESTS_REUSED=Next.js/Electron kaynak testleri önceki Test Merkezi kanıtından kullanıldı.',flush=True)
         args.project_test_plan = [{'mode': 'reused-test-center', 'source_verified': True}]
     else:
+        print('PROJECT_TESTS_STARTED=next-electron-recipe', flush=True)
         test_evidence = execute('generic-project', source, '', runner=test_runner,
                                 source_analysis=False, on_command_passed=test_progress)
         profile_passed(test_evidence)

@@ -1,7 +1,10 @@
 """The common stage surface keeps execution-mode tools in the build stage."""
 from pathlib import Path
 
-SOURCE = (Path(__file__).parent / 'main.py').read_text(encoding='utf-8')
+SOURCE = "\n".join(
+    (Path(__file__).parent / filename).read_text(encoding="utf-8-sig")
+    for filename in ('main.py', 'expert_stage_controls.py', 'main_workflow_actions.py')
+)
 STAGE = (Path(__file__).parent / 'expert_stage_layout.py').read_text(encoding='utf-8')
 
 

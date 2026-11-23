@@ -1,7 +1,10 @@
 """Regression checks for in-session release job/key selection and approval gates."""
 from pathlib import Path
 
-SOURCE = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+SOURCE = "\n".join(
+    (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
+    for filename in ('main.py', 'release_workflow_actions.py')
+)
 
 
 def test_release_session_starts_empty_and_not_persisted_in_config():
@@ -38,6 +41,7 @@ def test_release_center_validates_selected_job_version_before_adoption():
 
 
 def test_invalid_selected_job_clears_cached_release_trust(tmp_path, monkeypatch):
+    monkeypatch.setattr("common_job_workspace.layout", lambda app, version: object())
     from types import SimpleNamespace
     from common_job_workspace import create
     import expert_stage_layout
@@ -49,14 +53,14 @@ def test_invalid_selected_job_clears_cached_release_trust(tmp_path, monkeypatch)
         def text(self):
             return self.value
 
-    valid_job = create(tmp_path / 'Jobs', 'mizansen', '1.2.3')
+    valid_job = create(tmp_path / 'Jobs', 'generic-project', '1.2.3')
     host = SimpleNamespace(
-        current_app=lambda: 'mizansen',
+        current_app=lambda: 'generic-project',
         app_choice=Field('Mizansen'),
         version=Field('1.2.3'),
         config={},
         recovery_panel=SimpleNamespace(job=Field(str(valid_job)), job_status=Field()),
-        _release_session={'app': 'mizansen', 'job': str(valid_job), 'trusted_key': 'old.pem'},
+        _release_session={'app': 'generic-project', 'job': str(valid_job), 'trusted_key': 'old.pem'},
         _save_config=lambda: None,
     )
     monkeypatch.setattr(expert_stage_layout, 'refresh_context', lambda _: None)
@@ -68,6 +72,7 @@ def test_invalid_selected_job_clears_cached_release_trust(tmp_path, monkeypatch)
 
 
 def test_version_change_does_not_restore_mismatched_recent_job(tmp_path, monkeypatch):
+    monkeypatch.setattr("common_job_workspace.layout", lambda app, version: object())
     from types import SimpleNamespace
     from common_job_workspace import create
     import expert_stage_layout
@@ -85,14 +90,14 @@ def test_version_change_does_not_restore_mismatched_recent_job(tmp_path, monkeyp
         def clear(self):
             self.value = ''
 
-    job = create(tmp_path / 'Jobs', 'mizansen', '1.2.3')
+    job = create(tmp_path / 'Jobs', 'generic-project', '1.2.3')
     host = SimpleNamespace(
-        current_app=lambda: 'mizansen',
+        current_app=lambda: 'generic-project',
         app_choice=Field('Mizansen'),
         version=Field('1.2.4'),
-        config={'recent_managed_jobs': {'mizansen': str(job)}},
+        config={'recent_managed_jobs': {'generic-project': str(job)}},
         recovery_panel=SimpleNamespace(job=Field(str(job)), job_status=Field()),
-        _release_session={'app': 'mizansen', 'job': str(job), 'trusted_key': 'old.pem'},
+        _release_session={'app': 'generic-project', 'job': str(job), 'trusted_key': 'old.pem'},
         _save_config=lambda: None,
     )
     monkeypatch.setattr(expert_stage_layout, 'refresh_context', lambda _: None)

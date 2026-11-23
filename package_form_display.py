@@ -1,22 +1,10 @@
 """Human-facing packaging captions; never change application IDs or source identity."""
-import re
-
-# Explicitly confirmed public display names for otherwise ASCII-only project IDs.
-_DISPLAY_OVERRIDES = {'ogretmenasistani': 'Öğretmen Asistanı'}
+from project_display_names import readable_name
 
 
 def display_name(value):
-    """Preserve authored Turkish names, and humanize machine-style identifiers."""
-    text = str(value or '').strip()
-    if not text:
-        return ''
-    key = re.sub(r'[\s_\-]+', '', text).casefold()
-    if key in _DISPLAY_OVERRIDES:
-        return _DISPLAY_OVERRIDES[key]
-    if ' ' in text:
-        return text
-    text = re.sub(r'(?<=[a-zçğıöşü])(?=[A-ZÇĞİÖŞÜ])', ' ', text)
-    return re.sub(r'[_-]+', ' ', text).strip()
+    """Use the shared, display-only resolver across packaging and catalogs."""
+    return readable_name(value)
 
 
 def technology_description(label):

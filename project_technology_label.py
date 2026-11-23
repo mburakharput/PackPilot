@@ -16,14 +16,23 @@ def label(technology, *, desktop=None, package=None):
             'multiple':'Birden fazla teknoloji'}.get(technology,'Teknoloji belirlenemedi')
 
 
+def _bounded_package(source):
+    """Read declarative Node metadata only; malformed manifests are not UI failures."""
+    path = Path(source) / 'package.json'
+    try:
+        if not path.is_file() or path.stat().st_size > 128 * 1024:
+            return {}
+        parsed = json.loads(path.read_text(encoding='utf-8-sig'))
+        return parsed if isinstance(parsed, dict) else {}
+    except (OSError, UnicodeError, ValueError, TypeError):
+        return {}
+
+
 def local_label(source, technology):
     if technology=='unknown' and any(Path(source).glob('*.py')):
         technology='python'
     from electron_project import inspect_project
-    path=Path(source)/'package.json'
-    package={}
-    if path.is_file() and path.stat().st_size<=128*1024:
-        package=json.loads(path.read_text(encoding='utf-8-sig'))
+    package = _bounded_package(source)
     if technology=='python':
         from local_source_prepare import _project_dependencies
         deps={name.lower() for name in _project_dependencies(source,scan_dotnet=False)}
@@ -37,9 +46,7 @@ def electron_packager(source):
     desktop=inspect_project(source)
     config=desktop['config_data'] if desktop else {}
     if not config:
-        path=Path(source)/'package.json'
-        if path.is_file() and path.stat().st_size<=128*1024:
-            config=json.loads(path.read_text(encoding='utf-8-sig')).get('build',{})
+        config = _bounded_package(source).get('build', {})
     win=config.get('win',{}) if isinstance(config,dict) else {}
     targets=win.get('target',[]) if isinstance(win,dict) else []
     if isinstance(targets,str):targets=[targets]

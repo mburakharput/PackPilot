@@ -3,6 +3,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+pytestmark = pytest.mark.usefixtures("registered_test_apps")
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
@@ -38,8 +39,9 @@ def signed_job(tmp_path):
     pe[128:132] = b'PE\x00\x00'
     artifact.write_bytes(pe)
     from common_artifact_receipt import create as receipt
+    from tests.schema2_fixture import store_windows_candidate
     record(job, 'build', {'artifact': artifact.name,
-        'receipt': receipt(artifact, 'rundows', '1.2.3', commit=commit)})
+        'receipt': (store_windows_candidate(artifact, 'rundows', '1.2.3', commit=commit) and receipt(artifact, 'rundows', '1.2.3', commit=commit))})
     private = Ed25519PrivateKey.generate()
     secret, public = tmp_path / 'private.pem', tmp_path / 'trusted.pem'
     secret.write_bytes(private.private_bytes(serialization.Encoding.PEM,
@@ -101,7 +103,7 @@ def test_history_flags_and_forged_success_are_not_proof(tmp_path):
         record(job, step, {'verified': True})
     with pytest.raises(ValueError):
         candidate_for_package(artifact, job.parent, app='rundows', trusted_key='fake.pem')
-    assert list(job.parent.glob('job-*')) == [job, job.parent / (job.name + '.owner.json')]
+    assert set(job.parent.glob('job-*')) == {job, job.parent / (job.name + '.owner.json')}
 
 
 def test_ambiguous_jobs_require_explicit_choice(signed_job):

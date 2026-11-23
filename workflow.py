@@ -1,4 +1,5 @@
 """Non-publishing sequential UI workflow. No shell=True, no Actions, no upload."""
+from project_registry import registry_path
 import argparse
 import json
 import os
@@ -23,6 +24,53 @@ ROOT = Path(__file__).resolve().parent
 
 STANDARD_INNO_APPS = frozenset({'playlist-studio', 'kanalizasyon', 'mizansen', 'mediasist', 'rundows'})
 WORKSPACE_OWNER_FILE = '.paketleme-workspace-owner.json'
+
+
+def _reject_registered_legacy_route(app, *, registry=None):
+    """Never run a user-managed project through name-based legacy routes.
+
+    The old workflow remains for historical, explicitly catalogued jobs until
+    their evidence/signing contracts are migrated. Registered projects must
+    use the same technology-based pipeline regardless of their display name.
+    """
+    from project_registry import load
+    path = Path(registry) if registry is not None else registry_path()
+    if any(project['id'] == app for project in load(path)):
+        raise ValueError(
+            'Kayıtlı uygulama eski iş akışında çalıştırılamaz; '
+            'genel teknoloji tabanlı paketleme hattını kullanın.')
+
+
+def registered_candidate_command(source, app, version, output):
+    """Read-only resolution of a registered candidate build command.
+
+    Does not execute anything, sign artifacts, or approve publication.
+    Existing generic candidate authorization remains mandatory at execution.
+    """
+    from common_local_build import _registered_generic_plan
+    command = _registered_generic_plan(source, app, version, output,
+                                       registry=registry_path())
+    if command is None:
+        raise ValueError('Uygulama kaydı bulunamadı; genel derleme için Uygulamalarım üzerinden kaydedin')
+    return command
+
+
+
+def registered_deliver_candidate(artifact, app, version, output, evidence, *, authorized=False):
+    """Stage a registered application's exact schema=2 candidate, not a release.
+
+    The old catalog cannot authorize delivery of a new registered app. This
+    route reuses the same generic output evidence verifier as every project.
+    """
+    from project_registry import load
+    registry = registry_path()
+    project = next((entry for entry in load(registry)
+                    if entry['id'] == app and entry['enabled']), None)
+    if project is None:
+        raise ValueError('Uygulama kaydı bulunamadı; genel çıktı teslimi yapılamaz')
+    from common_job_build import stage_generic_candidate
+    return stage_generic_candidate(artifact, output, app, version, evidence,
+                                   authorized=authorized)
 
 
 def _create_workspace_owner(workspace, app):
@@ -103,11 +151,13 @@ def _verify_delivered_windows_output(app, source, output, started_at, signing_re
             checked_output_file(path)
             checked_output_file(receipt_path)
             receipt = read(receipt_path)
-            verify_receipt(path, receipt)
+            # Schema=2 stores app identity under delivery.app_id. Match only
+            # after the signed-off receipt parser verifies and normalizes it.
+            verified_receipt = verify_receipt(path, receipt)
         except (OSError, ValueError, KeyError, TypeError):
             continue
-        if receipt.get('app') == app and receipt.get('version') == version:
-            candidates.append((path.resolve(), receipt))
+        if verified_receipt.get('app') == app and verified_receipt.get('version') == version:
+            candidates.append((path.resolve(), verified_receipt))
     if len(candidates) != 1:
         raise ValueError('Tek bir yeni ve makbuzla doğrulanmış Windows Setup bulunamadı')
     artifact, receipt = candidates[0]
@@ -152,6 +202,7 @@ def _verify_delivered_windows_output(app, source, output, started_at, signing_re
 
 def commands(app, destination, expected_version='', package=True, output=None, playlist_review=False,
              publisher=None, local_source=None, local_entrypoint=None):
+    _reject_registered_legacy_route(app)
     from catalog import SELF_APP
     if app == SELF_APP:
         if not (local_source and local_entrypoint and package and output):
@@ -169,8 +220,8 @@ def commands(app, destination, expected_version='', package=True, output=None, p
         ]
     if app not in REPOSITORIES:
         raise ValueError('Bilinmeyen uygulama')
-    if playlist_review and (app != 'playlist-studio' or not package):
-        raise ValueError('Geliştirme dalı testi yalnızca Playlist Studio Setup paketi içindir')
+    if playlist_review:
+        raise ValueError('Dal incelemesi için istediğiniz dalın kaynak klasörünü ortak paketleyicide açın.')
     if package and app not in VERIFIED_BUILD:
         raise ValueError('Bu uygulamada doğrulanmış test paketi tarifi yok; yalnızca ön kontrol yapılabilir')
     destination = str(Path(destination).expanduser().resolve())
@@ -186,11 +237,8 @@ def commands(app, destination, expected_version='', package=True, output=None, p
         stages[0] = ('Yerel kaynağı tanı ve güvenli kopyasını doğrula', prepare)
         if app in {'ogretmen-asistani', 'video-rip-studio'}:
             stages[1][1].append('--local-copy')
-    if playlist_review:
-        stages.insert(1, ('Geçici Playlist Studio inceleme dalına geç', [sys.executable, str(ROOT / 'playlist_review_checkout.py'), '--source', destination]))
-    validation_index = 2 if playlist_review else 1
     if expected_version:
-        stages[validation_index][1].extend(['--expected-version', expected_version])
+        stages[1][1].extend(['--expected-version', expected_version])
     if package:
         stages.append(('Uygulama testlerini çalıştır',
                        [sys.executable, str(ROOT / 'profile_test_cli.py'), '--app', app,
@@ -214,6 +262,7 @@ def commands(app, destination, expected_version='', package=True, output=None, p
 
 def eligible_test_artifact(app, destination, output=None):
     """Only deterministic, manifest-derived extension TEST ZIP files are supported."""
+    _reject_registered_legacy_route(app)
     from catalog import SELF_APP
     if app == SELF_APP:
         from packpilot_package import archive_name
@@ -233,9 +282,10 @@ def execute(app, destination, expected_version='', package=True, runner=None, em
             sign_test=False, signing_config=None, output=None, playlist_review=False, publisher=None,
             local_source=None, source_verifier=None, local_entrypoint=None, sign_update=False,
             release_review=False, cancelled=None):
+    _reject_registered_legacy_route(app)
     cancelled = cancelled or (lambda: False)
-    if playlist_review and (app != 'playlist-studio' or not package):
-        raise ValueError('İnceleme modu sadece Playlist Studio içindir')
+    if playlist_review:
+        raise ValueError('Dal incelemesi için istediğiniz dalın kaynak klasörünü ortak paketleyicide açın.')
     if sign_test:
         if not package or not signing_config:
             raise SigningError('İmzalama için test paketleme ve kayıtlı ayar yolu gerekli')
@@ -481,8 +531,8 @@ def main(*, workspace_parent=None):
     parser.add_argument('--local-entrypoint', help='Kullanıcının seçtiği proje giriş dosyası')
     parser.add_argument('--cancel-file', type=Path, help='Aşama sınırında güvenli durdurma isteği')
     args = parser.parse_args()
-    if args.playlist_review and (not args.fresh_workspace or args.app != 'playlist-studio' or args.check_only):
-        parser.error('--playlist-review yalnızca Playlist Studio ve --fresh-workspace ile kullanılabilir')
+    if args.playlist_review:
+        parser.error('Dal incelemesi için istediğiniz dalın kaynak klasörünü ortak paketleyicide açın.')
     if args.fresh_workspace:
         temporary = Path(tempfile.mkdtemp(prefix='PaketlemeMerkezi-', dir=workspace_parent))
         try:

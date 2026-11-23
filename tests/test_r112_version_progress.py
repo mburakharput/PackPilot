@@ -21,13 +21,16 @@ def test_windows_metadata_retains_display_version_with_numeric_filever(tmp_path)
     assert '1.2.3-beta.2' in text
     assert 'filevers=(1, 2, 3, 0)' in text
     setup = generate_setup('Demo', '1.2.3-beta.2', 'demo.exe')
-    assert 'AppVersion=\{#AppVersion\}'.replace('\\', '') in setup
+    assert 'AppVersion={#AppVersion}' in setup
     assert 'VersionInfoVersion=1.2.3.0' in setup
 
 
 def test_expert_progress_uses_success_exit_code_and_vectors():
     layout = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
-    assert 'type(tested) is int and tested == 0' in layout
+    # Actual test success comes from the source/commit-bound evidence gate.
+    gate = (ROOT / 'expert_stage_gate.py').read_text(encoding='utf-8')
+    assert 'type(last_test[2]) is int and last_test[2] == 0' in gate
+    assert 'tested == 0' in layout
     assert 'class CrispProgressDot(QPushButton)' in layout
     assert 'painter.drawPath(path)' in layout
     assert "dot.setText('' if evidence else str(step_no))" in layout

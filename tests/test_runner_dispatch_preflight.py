@@ -1,8 +1,15 @@
+import pytest
 import unittest
 from runner_dispatch_preflight import check_dispatch_readiness
 from github_sync import REPOSITORIES
 
-APP = next(iter(REPOSITORIES))
+APP = 'gh-test-owner-test-app'
+
+
+@pytest.fixture(autouse=True)
+def example_repository(monkeypatch):
+    # Test-only GitHub project; never writes to the user registry/catalog.
+    monkeypatch.setitem(REPOSITORIES, APP, 'test-owner/test-app')
 WORKFLOW = '''name: Manual build
 on: workflow_dispatch
 permissions:

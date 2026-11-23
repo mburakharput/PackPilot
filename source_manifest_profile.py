@@ -67,6 +67,11 @@ def _text(read, name):
     return value if isinstance(value, str) and len(value) <= 128 * 1024 else ''
 
 
+def _spec_entry(files, read, spec, product=''):
+    from source_spec_paths import spec_entry
+    return spec_entry(files, _text(read, spec), spec, product)
+
+
 def _composite_profile(files, read):
     release = _object(read, 'RELEASE-INFO.json', files)
     product = _s(release.get('product'))
@@ -79,19 +84,7 @@ def _composite_profile(files, read):
     setup = _unique_file(files, lambda p: p.lower().endswith('.iss'))
     if not spec or not recipe or not setup or len(components) < 2:
         return {}
-    entry = ''
-    try:
-        tree = ast.parse(_text(read, spec))
-        calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
-                 and isinstance(n.func, ast.Name) and n.func.id == 'Analysis' and n.args]
-        if len(calls) == 1:
-            scripts = calls[0].args[0]
-            if isinstance(scripts, ast.List) and len(scripts.elts) == 1:
-                value = scripts.elts[0]
-                if isinstance(value, ast.Constant) and isinstance(value.value, str):
-                    entry = _path((PurePosixPath(spec).parent / value.value).as_posix(), files)
-    except (SyntaxError, ValueError, RecursionError):
-        pass
+    entry = _spec_entry(files, read, spec)
     settings = _text(read, setup)
     publisher = re.search(r'(?im)^AppPublisher[ \t]*=[ \t]*([^;\r\n]+)', settings)
     app_id = re.search(r'(?im)^AppId[ \t]*=[ \t]*(\{\{[A-F0-9-]{36}\})', settings)
@@ -119,9 +112,16 @@ def declared_profile(paths, read):
     if data:
         return {key: value for key, value in data.items() if value}
     config = (_object(read, 'packpilot-package.json', files) or _object(read, 'pilotage-package.json', files))
+    package_info = _object(read, 'PACKAGE_INFO.json', files)
     package = _object(read, 'package.json', files)
     py = _object(read, 'pyproject.toml', files)
     builder = _object(read, 'electron-builder.json', files)
+    if not builder and package:
+        from source_intelligence_electron import config_object
+        yaml_configs = files.intersection(('electron-builder.yml', 'electron-builder.yaml'))
+        if len(yaml_configs) == 1:
+            name = next(iter(yaml_configs))
+            builder = config_object(name, _text(read, name))
     extension = _object(read, 'manifest.json', files)
     project = py.get('project') if isinstance(py.get('project'), dict) else {}
     tool = py.get('tool') if isinstance(py.get('tool'), dict) else {}
@@ -136,13 +136,17 @@ def declared_profile(paths, read):
         data['technology'] = ('Next.js + Electron' if electron and 'next' in deps else
                               'Electron' if electron else 'Next.js' if 'next' in deps else
                               'Node.js')
-        data['name'] = _s(builder.get('productName') or package.get('productName') or package.get('name'))
+        build_config = package.get('build') if isinstance(package.get('build'), dict) else {}
+        data['name'] = _s(builder.get('productName') or build_config.get('productName')
+                          or package.get('productName') or package.get('name'))
         data['version'] = _s(package.get('version'))
         author = package.get('author')
         data['publisher'] = _s(author.get('name') if isinstance(author, dict) else author)
-        build_config = package.get('build') if isinstance(package.get('build'), dict) else {}
         data['app_id'] = _s(builder.get('appId') or build_config.get('appId'))
-        data['icon'] = _path(builder.get('icon') or build_config.get('icon'), files)
+        data['icon'] = _path(
+            (builder.get('win') or {}).get('icon') if isinstance(builder.get('win'), dict) and (builder.get('win') or {}).get('icon')
+            else (build_config.get('win') or {}).get('icon') if isinstance(build_config.get('win'), dict) and (build_config.get('win') or {}).get('icon')
+            else builder.get('icon') or build_config.get('icon'), files)
         data['entry'] = _path(package.get('main'), files)
         if not data['entry']:
             entries = {'desktop/main.js', 'main.js', 'src/main.js', 'index.js', 'src/index.js'}
@@ -230,6 +234,16 @@ def declared_profile(paths, read):
         if props:
             data['version'] = data.get('version') or _s(props.get('version'))
             data['name'] = data.get('name') or _s(props.get('name'))
+        # Gradle's root project display name is commonly declared in settings
+        # rather than gradle.properties. Read only a direct quoted literal;
+        # never evaluate Groovy/Kotlin expressions.
+        if not data.get('name'):
+            settings = 'settings.gradle.kts' if 'settings.gradle.kts' in files else 'settings.gradle'
+            if settings in files:
+                match = re.search(r'(?m)^\s*rootProject\.name\s*=\s*([\'"])([^\'"\r\n$`{}<>]+)\1\s*$',
+                                  _text(read, settings))
+                if match:
+                    data['name'] = _s(match[2])
         data['entry'] = _unique_file(files, lambda p: p.endswith('Application.java') and p.startswith('src/main/'))
         if any(p.startswith('src/test/') and p.endswith('.java') for p in files):
             data['test_recipe'] = 'mvn test' if 'pom.xml' in files else 'gradle test'
@@ -302,6 +316,13 @@ def declared_profile(paths, read):
             data['test_recipe'] = 'flutter test'
     if data.get('version') and ('$' in data['version'] or '{' in data['version']):
         data.pop('version', None)
+    # A source package may carry a generated, declarative PACKAGE_INFO.json;
+    # local ZIP already reads this file. Do not let it override an authored
+    # project/installer version, but do not discard it remotely either.
+    if not data.get('version'):
+        data['version'] = _s(package_info.get('version'))
+    if not data.get('name'):
+        data['name'] = _s(package_info.get('name'))
     if not data.get('version'):
         for name in ('VERSION.txt', 'VERSION'):
             version = _s(_text(read, name)) if name in files else ''
@@ -310,18 +331,70 @@ def declared_profile(paths, read):
                 break
     from source_windows_recipe import SCRIPT_PATHS, inno_settings, installer_identity
     script = _unique_file(files, SCRIPT_PATHS.__contains__)
+    windows = _object(read, 'windows-build.json', files)
+    release = _object(read, 'release-config.json', files)
+    application = _s(windows.get('application'))
+    if application and not data.get('name'):
+        data['name'] = application
+    if application and not data.get('entry'):
+        spec = _unique_file(files, lambda name:
+                            PurePosixPath(name).name.casefold() == (application + '.spec').casefold())
+        if spec:
+            data['entry'] = _spec_entry(files, read, spec)
+    release_version = _s(release.get('version'))
+    if not data.get('version') and re.fullmatch(r'\d+(?:\.\d+){1,3}', release_version):
+        data['version'] = release_version
     if script:
         folder = PurePosixPath(script).parent
         installer = _unique_file(files, lambda name:
             PurePosixPath(name).parent == folder and name.lower().endswith('.iss'))
         if installer:
             text = _text(read, installer)
-            identity = installer_identity(text, inno_settings(text))
+            identity = installer_identity(text, inno_settings(text), environment={})
             for key, value in identity.items():
                 if value:
                     data[key] = value
             data.setdefault('technology', 'Windows · Inno Setup')
             data['recipe'] = script
+        elif application:
+            # A matching installer can supply display metadata independently
+            # of whether its location meets the executable build contract.
+            setup = _unique_file(files, lambda name: PurePosixPath(name).name.casefold() == 'setup.iss')
+            text = _text(read, setup) if setup else ''
+            identity = installer_identity(text, inno_settings(text), environment={})
+            if identity['name'].casefold() == application.casefold():
+                for key in ('publisher', 'app_id'):
+                    if identity[key] and not data.get(key):
+                        data[key] = identity[key]
+    # A source-owned Inno Setup descriptor may live in installer/ while the
+    # build script is at the project root (or vice versa).  Identity discovery
+    # is read-only and independent of permission to execute a build recipe.
+    # Never select an arbitrary installer when several are present.
+    installers = sorted(name for name in files if name.lower().endswith('.iss'))
+    installer_facts = []
+    for installer in installers[:100]:
+        installer_text = _text(read, installer)
+        installer_setup = inno_settings(installer_text)
+        if installer_setup:
+            installer_facts.append(installer_identity(installer_text, installer_setup, environment={}))
+    # Multiple descriptors can be wrappers or stale alternatives. Fill only
+    # unanimous literal fields, and never borrow a publisher across products.
+    product_names = {fact['name'] for fact in installer_facts if fact.get('name')}
+    if len(product_names) == 1:
+        for key in ('name', 'version', 'publisher', 'app_id'):
+            choices = {fact[key] for fact in installer_facts if fact.get(key)}
+            if len(choices) == 1 and not data.get(key):
+                data[key] = next(iter(choices))
+    # A unique PyInstaller spec can declare its Python entry independently of
+    # the script filename.  Parsing the AST never executes the spec.
+    specs = sorted(name for name in files if name.lower().endswith('.spec'))
+    if len(specs) == 1 and data.get('technology') == 'Python' and not data.get('entry'):
+        entry = _spec_entry(files, read, specs[0], data.get('name', ''))
+        if entry:
+            data['entry'] = entry
+    if not data.get('icon'):
+        from github_logo_cache import choose_icon
+        data['icon'] = choose_icon(files) or ''
     if not data.get('icon'):
         icons = ('desktop/assets/app.ico', 'assets/app.ico', 'icon.ico', 'app.ico',
                  'assets/app.png', 'icon.png', 'app.png')

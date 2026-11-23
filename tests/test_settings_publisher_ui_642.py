@@ -1,8 +1,11 @@
 from pathlib import Path
-SRC = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+SRC = "\n".join(
+    (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
+    for filename in ('main.py', 'main_page_builders.py', 'source_tool_controls.py')
+)
 
 def test_publisher_in_settings_not_source_form():
-    assert "publisher_layout.addWidget(QLabel('Windows yayıncısı · Seçili depo'))" in SRC
+    assert "profile_heading('Windows Yayıncısı')" in SRC
     assert 'source_form.addWidget(self.source_advanced_toggle)' not in SRC
     assert 'source_form.addWidget(self.source_advanced_panel)' not in SRC
     assert 'self._save_owner_publisher_profile()' in SRC

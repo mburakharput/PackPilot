@@ -88,20 +88,25 @@ def test_other_apps_require_git(tmp_path, app):
     with pytest.raises(ValueError, match='Git çalışma'):
         source_check(tmp_path, app)
 
-def test_all_ten_are_in_ui():
-    from pathlib import Path
-    main_text = (Path(__file__).resolve().parents[1] / 'catalog.py').read_text(encoding='utf-8')
-    for item in ['RunDows', 'ParaNoya', 'MediAsist', 'Öğretmen Asistanı', 'Video Rip Studio', 'İzrota', 'Playlist Studio', 'Kanalizasyon', 'Mizansen', 'E-Okul Yardımcısı']:
-        assert repr(item) in main_text
+def test_built_in_application_ui_catalog_is_retired():
+    from catalog import CATEGORIES, APPLICATIONS, VERIFIED_BUILD
+    assert APPLICATIONS == {} and VERIFIED_BUILD == set()
+    assert all(not applications for applications in CATEGORIES.values())
+    # Historical project-specific inspection metadata does not grant
+    # registration, build, signing or publishing permission.
+    from build_recipes import RECIPES
+    assert {'rundows', 'izrota', 'ogretmen-asistani'} <= set(RECIPES)
 
 
-def test_category_registry():
-    from catalog import CATEGORIES, APPLICATIONS
-    assert len(APPLICATIONS) == 11
-    assert len(CATEGORIES['Chrome / Edge Eklentileri']) == 2
-    assert len(CATEGORIES['Windows Uygulamaları']) == 9
-    assert CATEGORIES['Chrome / Edge Eklentileri']['E-Okul Yardımcısı'] == 'e-okul-yardimcisi'
-    assert CATEGORIES['Windows Uygulamaları']['Mizansen'] == 'mizansen'
+def test_category_registry_comes_from_saved_user_projects():
+    from project_registry import save_project, load
+    from tempfile import TemporaryDirectory
+    with TemporaryDirectory() as temporary:
+        db = Path(temporary) / 'registry.json'
+        save_project(db, {'id':'example-extension', 'name':'Example Extension',
+                          'repository':'owner/example-extension', 'kind':'extension'})
+        rows = load(db)
+        assert [(p['name'], p['kind']) for p in rows] == [('Example Extension','extension')]
 
 
 def test_cli_accepts_all_apps(tmp_path):

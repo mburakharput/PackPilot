@@ -4,7 +4,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 def test_topbar_replaces_duplicate_settings_with_status():
-    main = (ROOT / 'main.py').read_text(encoding='utf-8')
+    main = ((ROOT / 'main.py').read_text(encoding='utf-8') + '\n'
+            + (ROOT / 'main_window_chrome.py').read_text(encoding='utf-8'))
     assert "self.system_status_button = QPushButton('Sistem Durumu')" in main
     assert 'heading_row.addWidget(self.system_status_button)' in main
     assert "self.settings_button.hide()" in main
@@ -13,8 +14,10 @@ def test_topbar_replaces_duplicate_settings_with_status():
     assert 'self.theme_toggle.clicked.connect(self._toggle_theme)' in main
 
 def test_sidebar_update_checks_existing_signed_update_panel():
-    main = (ROOT / 'main.py').read_text(encoding='utf-8')
-    assert "self.sidebar_version_label = QLabel('PackPilot · v' + self._installed_version())" in main
+    main = ((ROOT / 'main.py').read_text(encoding='utf-8') + '\n'
+            + (ROOT / 'main_page_builders.py').read_text(encoding='utf-8') + '\n'
+            + (ROOT / 'main_navigation_workspace.py').read_text(encoding='utf-8'))
+    assert "self.sidebar_version_label = QLabel('Sürüm ' + self._installed_version())" in main
     assert "self.sidebar_update_button = QPushButton('')" in main
     assert 'self.sidebar_update_button.setFixedSize(30, 30)' in main
     assert "self.sidebar_update_button.setAccessibleName('Güncellemeleri denetle')" in main

@@ -1,7 +1,7 @@
 """Source-level regression checks for the existing bottom journal layout."""
 from pathlib import Path
 
-SRC = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+SRC = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8') + '\n' + (Path(__file__).resolve().parents[1] / 'operation_journal_setup.py').read_text(encoding='utf-8') + '\n' + (Path(__file__).resolve().parents[1] / 'main_page_builders.py').read_text(encoding='utf-8')
 
 
 def test_progress_and_stage_list_share_one_embedded_journal():
@@ -35,7 +35,7 @@ def test_default_auto_mode_keeps_raw_log_collapsed_but_exposes_details():
 
 
 def test_small_window_uses_one_fixed_height_stage_panel_without_duplicate_log():
-    assert 'self.journal_stage_scroll.setFixedHeight(118)' in SRC
+    assert 'stage_viewport_height(len(stages))' in SRC
     assert "self.journal_stage_panel.setVisible(compact and not report_open)" in SRC
     assert 'self.log.setVisible(not compact and not report_open)' in SRC
     assert 'self.journal_stage_scroll.ensureWidgetVisible(self.journal_stage_rows[current], 0, 4)' in SRC

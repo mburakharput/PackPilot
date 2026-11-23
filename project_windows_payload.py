@@ -9,19 +9,60 @@ from local_source_prepare import _path_has_link_component
 from source_windows_recipe import SCRIPT_PATHS, declared_version_parameter, literal_script_version
 
 
+def _json_object_without_duplicate_keys(pairs):
+    """Reject ambiguous JSON keys rather than allowing last-value-wins bypasses."""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('Windows derleme tanımında yinelenen JSON alanı var: ' + key)
+        result[key] = value
+    return result
+
+
 def parse_contract(raw, *, neutral=False):
-    config = json.loads(raw)
+    """Validate the declarative payload contract, never execute metadata as code.
+
+    The legacy nested ``packpilot-package.json`` contract is unchanged.  For
+    source-owned ``windows-build.json`` we also recognize descriptive metadata
+    used by other projects.  It does not grant build/publish privileges.
+    """
+    try:
+        config = json.loads(raw, object_pairs_hook=_json_object_without_duplicate_keys)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise ValueError('Windows derleme tanımı geçerli JSON olmalı.') from exc
     if not neutral and (not isinstance(config, dict) or 'windows_build' not in config):
         return None
     build = config if neutral else config['windows_build']
-    keys = {'executable', 'uninstall_data_files', 'app_id'} if neutral else {'executable', 'uninstall_data_files'}
+    keys = ({'executable', 'uninstall_data_files', 'app_id', 'schema',
+             'application', 'default_mode', 'setup_generated'} if neutral
+            else {'executable', 'uninstall_data_files'})
     if not isinstance(build, dict) or set(build) - keys:
-        raise ValueError('windows_build yapılandırması geçersiz.')
+        raise ValueError('windows_build yapılandırması geçersiz: tanınmayan alan veya biçim.')
+
+    schema = build.get('schema') if neutral else None
+    # The source-owned schema v1 is known; newer versions need an explicit adapter.
+    if schema is not None and (type(schema) is not int or schema != 1):
+        raise ValueError('windows-build.json desteklenmeyen schema sürümü (desteklenen: 1).')
+    application = build.get('application') if neutral else None
+    if application is not None and (not isinstance(application, str)
+                                    or not application.strip() or len(application) > 160
+                                    or any(ord(char) < 32 for char in application)):
+        raise ValueError('application geçerli bir uygulama adı olmalı.')
+    default_mode = build.get('default_mode') if neutral else None
+    if default_mode is not None and (not isinstance(default_mode, str)
+                                     or not re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{0,39}', default_mode)):
+        raise ValueError('default_mode güvenli bir mod etiketi olmalı.')
+    setup_generated = build.get('setup_generated') if neutral else None
+    if setup_generated is not None and type(setup_generated) is not bool:
+        raise ValueError('setup_generated boolean (true/false) olmalı.')
+
     executable = build.get('executable', '')
     if (not isinstance(executable, str)
             or (not executable and not neutral)
-            or (executable and not re.fullmatch(r'[\w .()+-]+\.exe', executable, re.I))):
-        raise ValueError('executable, dist içindeki ana EXE adı olmalı.')
+            or (executable and (not re.fullmatch(r'[\w .()+-]+\.exe', executable, re.I)
+                                or executable != executable.strip(' .')
+                                or re.fullmatch(r'(?i)(con|prn|nul|aux|com[1-9]|lpt[1-9])\..*', executable)))):
+        raise ValueError('executable, dist içindeki tek güvenli ana EXE adı olmalı.')
     files = build.get('uninstall_data_files', [])
     if (not isinstance(files, list) or any(not isinstance(name, str)
             or not re.fullmatch(r'[\w-][\w .-]*', name)
@@ -38,7 +79,9 @@ def parse_contract(raw, *, neutral=False):
         except (ValueError, TypeError, AttributeError) as exc:
             raise ValueError('windows-build.json içindeki app_id kalıcı bir GUID olmalı.') from exc
     return {'executable': executable, 'uninstall_data_files': files,
-            'app_id': app_id, 'neutral': neutral}
+            'app_id': app_id, 'neutral': neutral,
+            'schema': schema, 'application': application,
+            'default_mode': default_mode, 'setup_generated': setup_generated}
 
 
 def discover(source):

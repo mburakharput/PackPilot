@@ -77,7 +77,9 @@ def test_zip_archive_cannot_hide_a_private_key_in_compressed_member(tmp_path):
 
 def test_ui_has_local_draft_pr_controls():
     src = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
-    assert 'GitHub’da değişiklik taslağı aç' in src
+    expert_controls = (Path(__file__).resolve().parents[1] / 'expert_stage_controls.py').read_text(encoding='utf-8')
+    assert 'GitHub’da değişiklik taslağı aç' in expert_controls
+    assert 'self.local_pr_upload_button.clicked.connect(lambda: self._local_to_github_pr(True))' in expert_controls
     assert "if self.source_mode != 'computer':" in src
     assert "command.append('--upload')" in src
 
@@ -104,6 +106,14 @@ def test_security_fixtures_do_not_block_source_upload():
     root = Path(__file__).parent
     check_upload_safety([root / 'test_local_github_pr_automation.py',
                          root / 'test_support_report_1322.py'])
+
+
+def test_source_diagnostics_redaction_fixture_can_be_uploaded():
+    # The source-inspection test uses a placeholder, not a GitHub credential.
+    # Keep the production scanner strict for genuine-looking token signatures.
+    from local_github_pr import check_upload_safety
+    root = Path(__file__).parent
+    check_upload_safety([root / 'test_r265_github_source_diagnostics.py'])
 
 
 @pytest.mark.parametrize('payload', [

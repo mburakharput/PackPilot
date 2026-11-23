@@ -11,18 +11,16 @@ def source(filename):
     return (ROOT / filename).read_text('utf-8')
 
 
-def test_four_primary_release_tasks_not_eight():
+def test_five_primary_release_tasks_have_distinct_labels_and_icons():
     tree = ast.parse(source('release_center_panel.py'))
     cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'ReleaseCenterPanel')
     method = next(node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == '_make_home_tab')
     assignments = [node for node in ast.walk(method) if isinstance(node, ast.Assign)
                    and any(isinstance(t, ast.Name) and t.id == 'cards' for t in node.targets)]
-    cards = ast.literal_eval(assignments[0].value)
-    assert len(cards) == 4
-    assert [entry[0] for entry in cards] == [
-        'Hazır EXE Yayımla', 'Kaynaktan Yayımla',
-        'Yayınlar ve Taslaklar', 'Uygulama ve Depo Yönetimi']
-    assert [entry[2] for entry in cards] == [0, 7, 10, 11]  # r72: four internal routes
+    cards = assignments[0].value.elts
+    assert [ast.literal_eval(entry.elts[0]) for entry in cards] == [
+        'Uygulamalarım', 'Paket Yayını', 'Kaynak Gönderimi', 'PR Yönetimi', 'Sürümler']
+    assert len({ast.literal_eval(entry.elts[2]) for entry in cards}) == 5
 
 
 def test_nested_pages_preserve_existing_release_handlers():

@@ -14,8 +14,17 @@ def sha256(path):
    digest.update(chunk)
  return digest.hexdigest()
 
+def kind_for_registered_extension(app):
+    """Extension eligibility comes from the user's registry, not a fixed slug."""
+    from release_flow import kind_for
+    try:
+        return kind_for(app) == 'extension'
+    except ValueError:
+        return False
+
+
 def verify_extension_zip(path, app, version):
- if app not in ('izrota','e-okul-yardimcisi'): raise ReceiptError('Eklenti değil')
+ if kind_for_registered_extension(app) is False: raise ReceiptError('Eklenti değil')
  with zipfile.ZipFile(path) as archive:
   files=archive.namelist()
   if len(files)!=len({n.casefold() for n in files}) or any(n.startswith('/') or '\\' in n or ':' in n or '..' in n.split('/') for n in files):
@@ -35,36 +44,28 @@ def verify_windows_pe(path):
   if stream.read(4)!=b'PE\x00\x00': raise ReceiptError('Windows PE başlığı eksik')
 
 def receipt(path, app, version, *, kind, before_sha256=None):
- from release_flow import kind_for
- self_desktop = app == 'packpilot' and kind == 'windows'
- if kind_for(app)!=kind and not self_desktop: raise ReceiptError('Uygulama ve paket türü uyuşmuyor')
- if Path(path).is_symlink(): raise ReceiptError('Bağlantı paketi reddedildi')
- from path_safety import resolve_existing
- path=resolve_existing(path)
- if not path.is_file() or path.stat().st_size==0: raise ReceiptError('Boş paket')
- if not re.fullmatch(r'\d+\.\d+\.\d+(?:\.\d+)?',version): raise ReceiptError('Sürüm geçersiz')
- if kind=='extension':
-  if path.suffix.lower()!='.zip':raise ReceiptError('ZIP bekleniyor')
-  verify_extension_zip(path,app,version)
- elif kind=='source-zip':
-  from packpilot_package import verify_archive
-  try:
-   verify_archive(path, version)
-  except zipfile.BadZipFile as exc:
-   raise ReceiptError('ZIP bütünlüğü doğrulanamadı') from exc
- elif kind=='windows':
-  if path.suffix.lower()!='.exe':raise ReceiptError('EXE bekleniyor')
-  verify_windows_pe(path)
-  from artifact_guard import WINDOWS_OUTPUTS
-  from common_updater_compatibility import packpilot_setup_name
-  expected=WINDOWS_OUTPUTS.get(app)
-  expected_name = packpilot_setup_name(version) if self_desktop else expected[1].format(version=version) if expected else None
-  if path.name != expected_name: raise ReceiptError('Kurulum dosyası uygulaması veya sürümü uyuşmuyor')
- else: raise ReceiptError('Bilinmeyen paket türü')
- digest=sha256(path)
- if before_sha256==digest: raise ReceiptError('Önceki paketle aynı; yeni derleme doğrulanmadı')
- return {'app':app,'version':version,'kind':kind,'file':path.name,'sha256':digest,
-         'size':path.stat().st_size,'status':'candidate','signed':False,'published':False}
+    from common_updater_compatibility import packpilot_setup_name
+    from path_safety import resolve_existing
+
+    # Schema 1 is a retained verification contract for historical PackPilot releases.
+    if app != 'packpilot' or kind != 'windows':
+        raise ReceiptError('Kayıtlı uygulamalar için doğrulanmış schema=2 paket kaydı gerekli')
+    if Path(path).is_symlink():
+        raise ReceiptError('Bağlantı paketi reddedildi')
+    path = resolve_existing(path)
+    if not path.is_file() or path.stat().st_size == 0:
+        raise ReceiptError('Boş paket')
+    if not re.fullmatch(r'[0-9]+[.][0-9]+[.][0-9]+(?:[.][0-9]+)?', version):
+        raise ReceiptError('Sürüm geçersiz')
+    if path.name != packpilot_setup_name(version):
+        raise ReceiptError('Kurulum dosyası uygulaması veya sürümü uyuşmuyor')
+    verify_windows_pe(path)
+    digest = sha256(path)
+    if before_sha256 == digest:
+        raise ReceiptError('Önceki paketle aynı; yeni derleme doğrulanmadı')
+    return {'app': app, 'version': version, 'kind': kind, 'file': path.name, 'sha256': digest,
+            'size': path.stat().st_size, 'status': 'candidate', 'signed': False, 'published': False}
+
 
 def verify_receipt(path, data):
  if isinstance(data,dict) and data.get('schema') == 2:

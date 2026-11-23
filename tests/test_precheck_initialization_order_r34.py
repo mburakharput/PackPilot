@@ -21,4 +21,4 @@ def test_precheck_installed_after_stage_sections_are_populated():
 def test_precheck_target_is_created_by_stage_layout():
     stage_source = (Path(__file__).resolve().parents[1] / 'expert_stage_layout.py').read_text('utf-8')
     assert "host._expert_stage_sections[index] = dict(" in stage_source
-    assert "self._expert_stage_sections[4]['advanced']" in SOURCE
+    assert "self._expert_stage_sections[4]['advanced']" in (Path(__file__).resolve().parents[1] / 'precheck_panel_actions.py').read_text(encoding='utf-8')

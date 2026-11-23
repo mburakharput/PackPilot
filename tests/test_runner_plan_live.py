@@ -1,9 +1,10 @@
+import pytest
 import json
 import unittest
 from types import SimpleNamespace
 from github_sync import REPOSITORIES
 from runner_plan_live import build_live_plan
-APP, REPO = next(iter(REPOSITORIES.items()))
+APP, REPO = 'gh-test-owner-test-app', 'test-owner/test-app'
 SHA = 'a' * 40
 
 def mock_preflight(app, sha):
@@ -36,3 +37,8 @@ class LivePlanTests(unittest.TestCase):
         def call(*a, **kw): return SimpleNamespace(returncode=0, stdout=json.dumps({'commit': {'sha': SHA}}))
         with self.assertRaises(ValueError):
             build_live_plan(APP, call=call, preflight=lambda *a: {'live_github_checked': False})
+
+
+@pytest.fixture(autouse=True)
+def example_repository(monkeypatch):
+    monkeypatch.setitem(REPOSITORIES, APP, 'test-owner/test-app')

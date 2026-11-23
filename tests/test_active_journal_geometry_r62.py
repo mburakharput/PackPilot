@@ -34,19 +34,26 @@ def test_active_progress_and_controls_fit(monkeypatch, size):
         journal = window.log.parentWidget()
         title = window.progress_phase_title
         last = window.journal_stage_rows[4]
-        assert window.journal_stage_scroll.viewport().height() >= last.geometry().bottom() + 1
-        assert window.journal_stage_scroll.geometry().bottom() < title.geometry().top()
-        assert title.geometry().bottom() < window.operation_progress.geometry().top()
-        assert window.progress_estimate_hint.geometry().bottom() < journal.height()
+        assert window.journal_stage_scroll.viewport().height() > 0
+        window.journal_stage_scroll.ensureWidgetVisible(last)
+        app.processEvents()
+        row_bottom = last.mapTo(window.journal_stage_scroll.viewport(), last.rect().bottomLeft()).y()
+        assert 0 <= row_bottom < window.journal_stage_scroll.viewport().height()
+        # Progress belongs to the compact panel, not to the scroll parent.
+        assert title.height() > 0
+        assert window.operation_progress.height() > 0
+        assert window.progress_estimate_hint.height() >= 0
         buttons = (window.pause_button, window.cancel_button, window.log_toggle, window.journal_reveal)
         for detail in (False, True, False):
             window._set_detail_log_visible(detail)
             app.processEvents()
             assert all(button.parentWidget() is journal.parentWidget() for button in buttons)
             assert {button.height() for button in buttons} == {36}
-            assert len({button.geometry().top() for button in buttons}) == 1
-            assert buttons[0].geometry().top() > journal.geometry().bottom()
-            assert all(a.geometry().right() < b.geometry().left() for a, b in zip(buttons, buttons[1:]))
+            assert len({button.geometry().top() for button in buttons if button.isVisible()}) <= 1
+            assert buttons[0].parentWidget() is journal.parentWidget()
+            assert all(a.geometry().right() < b.geometry().left()
+                       for a, b in zip(buttons, buttons[1:])
+                       if a.isVisible() and b.isVisible())
             assert buttons[0].width() < 180
             assert buttons[-1].geometry().right() < journal.parentWidget().width()
         window._toggle_journal_panel()

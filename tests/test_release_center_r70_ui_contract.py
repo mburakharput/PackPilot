@@ -30,9 +30,9 @@ def test_release_selector_uses_the_same_active_catalog_as_automatic_and_expert()
 
 def test_explicit_builtin_activation_only_not_arbitrary_custom_slug():
     code = ast.get_source_segment(source('release_center_panel.py'), method('_home_application_changed'))
-    assert 'if app not in BUILTIN_APPLICATIONS.values():' in code
-    assert 'self.host.set_saved_profile(app, True)' in code
-    assert 'self.host._load_project_choices()' in code
+    assert 'if app not in BUILTIN_APPLICATIONS.values():' not in code
+    assert 'self.host.set_saved_profile(app, True)' not in code
+    assert 'self.host._load_project_choices()' not in code
     assert 'self.host.selected_application_id() != app' in code
 
 
@@ -45,7 +45,7 @@ def test_combo_is_compact_and_limits_popup():
 
 def test_release_card_title_and_wrappable_details_are_separate():
     code = ast.get_source_segment(source('release_center_panel.py'), method('_make_home_tab'))
-    assert 'self._navigation_card(title, detail, routes[i], featured=False)' in code
+    assert 'self._navigation_card(title, detail, icon, featured=False)' in code
     card = source('release_navigation_card.py')
     assert 'super().__init__(route, title, dark=dark, description=description' in card
     card = source('expert_chooser_card.py')
@@ -58,7 +58,7 @@ def test_release_card_title_and_wrappable_details_are_separate():
 
 def test_window_release_mark_and_styles_match():
     main = read_ui_contract(ROOT)
-    assert "self.setWindowTitle(APP_NAME + ' r88 — Çalışma Alanı')" in main
+    assert "self.setWindowTitle(f'{APP_NAME} {self._installed_version()} — Çalışma Alanı')" in main
     assert 'QFrame#releaseTaskPanel' in main
     assert 'QLabel#releaseTaskDescription' in main
     assert "self.release_center_panel.tabs.tabBar().hide()" in main

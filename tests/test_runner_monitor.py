@@ -1,10 +1,11 @@
+import pytest
 import json
 import unittest
 from types import SimpleNamespace
 from github_sync import REPOSITORIES
 from runner_monitor import inspect_runs
 
-APP, REPO = next(iter(REPOSITORIES.items()))
+APP, REPO = 'gh-test-owner-test-app', 'test-owner/test-app'
 SHA = 'a'*40
 
 class MonitorTests(unittest.TestCase):
@@ -38,3 +39,8 @@ class MonitorTests(unittest.TestCase):
         with self.assertRaises(RuntimeError): inspect_runs(APP,call=call)
 
 if __name__=='__main__': unittest.main()
+
+
+@pytest.fixture(autouse=True)
+def example_repository(monkeypatch):
+    monkeypatch.setitem(REPOSITORIES, APP, 'test-owner/test-app')

@@ -1,4 +1,3 @@
 @echo off
-cd /d "%~dp0"
-py -3 main.py
-if errorlevel 1 pause
+rem Compatibility launcher: keep one canonical launch command in PackPilot.bat.
+call "%~dp0PackPilot.bat" %*

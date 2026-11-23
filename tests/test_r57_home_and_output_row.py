@@ -9,7 +9,7 @@ STAGE = (ROOT / "expert_stage_layout.py").read_text(encoding="utf-8")
 def test_home_has_no_redundant_navigation_or_overview_tab():
     assert "self.section_back_button.setVisible(not is_home)" in MAIN
     assert "self.section_home_button.setVisible(not is_home)" in MAIN
-    assert "if entries and group not in ('home', 'release-center'):" in MAIN
+    assert "if entries and group not in ('home', 'release-center', 'test-center') and group != 'manual':" in MAIN
     assert "self.section_refresh_button.setVisible(is_home)" in MAIN
     assert "self.section_settings_button.hide()" in MAIN
 

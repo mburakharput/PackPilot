@@ -1,6 +1,7 @@
 import hashlib
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from github_sync import REPOSITORIES
 from release_candidate import prepare_release_candidate
@@ -10,7 +11,10 @@ class ReleaseCandidateTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.app = next(iter(REPOSITORIES))
+        self.app = 'test-release-app'
+        registry = patch.dict(REPOSITORIES, {self.app: 'test-owner/test-release-app'})
+        registry.start()
+        self.addCleanup(registry.stop)
         self.file = Path(self.tmp.name) / 'candidate.exe'
         self.file.write_bytes(b'candidate bytes')
         self.sha = hashlib.sha256(self.file.read_bytes()).hexdigest()

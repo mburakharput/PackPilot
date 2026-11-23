@@ -109,3 +109,61 @@ def centralize_keys(config_path, directory):
         except OSError:
             remnants.append(str(old))
     return {'directory': str(destination), 'moved': len(old_paths), 'remnants': remnants}
+
+
+def find_matching_key(config_path, app, trusted_fingerprint):
+    """Find exactly one locally configured private key matching an independent pin.
+
+    No new keys are generated or enrolled here. A missing/ambiguous key requires
+    an interactive selection; paths outside the configured directory are ignored.
+    """
+    from signing_manager import inspect_key
+    if not isinstance(trusted_fingerprint, str) or not re.fullmatch(r'[0-9a-f]{64}', trusted_fingerprint):
+        raise SigningError('Bağımsız Ed25519 güven parmak izi gerekli')
+    directory = _safe_folder(key_directory(config_path))
+    if not directory.is_dir():
+        return None
+    matches = []
+    # Traverse only real directories beneath the configured root. Never follow
+    # symlinks or Windows junctions/reparse points into another location.
+    # Bounds protect the UI from unexpectedly huge/deep directory trees.
+    max_depth = 12
+    max_entries = 10000
+    examined = 0
+    pending = [(directory, 0)]
+    while pending:
+        folder, depth = pending.pop()
+        try:
+            entries = sorted(folder.iterdir(), key=lambda p: p.name.casefold())
+        except OSError as exc:
+            raise SigningError(f'Anahtar alt klasörü okunamadı: {folder}') from exc
+        for path in entries:
+            examined += 1
+            if examined > max_entries:
+                raise SigningError('Anahtar klasöründe çok fazla dosya var; daha dar bir klasör seçin')
+            try:
+                stat = path.lstat()
+                is_link = path.is_symlink() or bool(getattr(stat, 'st_file_attributes', 0) & 0x400)
+                is_junction = getattr(path, 'is_junction', lambda: False)()
+                if is_link or is_junction:
+                    continue
+                if path.is_dir():
+                    if depth >= max_depth:
+                        raise SigningError('Anahtar klasörleri çok derin; daha dar bir klasör seçin')
+                    pending.append((path, depth + 1))
+                    continue
+                if not path.is_file() or path.suffix.lower() not in ('.key', '.pem', '.hex'):
+                    continue
+                if inspect_key(path)['fingerprint'] == trusted_fingerprint:
+                    matches.append(path)
+            except SigningError as exc:
+                # Invalid/private-key-looking files are ignored, but traversal
+                # limits must not silently become a false 'key not found'.
+                if 'çok derin' in str(exc) or 'çok fazla' in str(exc):
+                    raise
+                continue
+            except (OSError, ValueError):
+                continue
+    if len(matches) > 1:
+        raise SigningError('Kayıtlı klasörde birden fazla eşleşen özel anahtar var; elle seçin')
+    return str(matches[0].absolute()) if matches else None
