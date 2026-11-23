@@ -8,7 +8,8 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_pr_preview_steps_preserve_order_and_domain():
     assert [source_pr_step_for_worker(i, uploading=False) for i in range(1, 5)] == [2, 2, 3, 3]
     assert source_pr_step_for_worker(5, uploading=False) is None
-    assert [source_pr_step_for_worker(i, uploading=True) for i in range(1, 7)] == [2, 2, 3, 3, 4, 4]
+    assert [source_pr_step_for_worker(i, uploading=True) for i in range(1, 4)] == [2, 4, 4]
+    assert source_pr_step_for_worker(4, uploading=True) is None
 
 
 def test_footer_follows_current_stage_not_previous_completion():

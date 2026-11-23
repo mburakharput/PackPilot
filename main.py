@@ -3986,10 +3986,15 @@ class MainWindow(NavigationControllerMixin, MainPageBuildersMixin, GenericPackag
             self._source_pr_preview = None
             self._source_pr_plan = None
             self._source_pr_preview_request = preview_key
-        stages = ['Hedef depoyu doğrula', 'Güvenli kaynak kopyasını hazırla',
-                  'GitHub kaynağını karşılaştır', 'Dosya değişikliklerini doğrula']
-        if upload:
-            stages.extend(['İzole PR dalını hazırla ve gönder', 'Taslak PR bağlantısını doğrula'])
+        # A draft creation revalidates the previously approved snapshot for
+        # security, but the live journal must focus on NEW draft operations.
+        # The four internal rechecks share one visible preflight stage; they
+        # never inherit the completed preview's four-row timeline.
+        stages = (['Ön inceleme kanıtlarını yeniden doğrula',
+                   'İzole PR dalını hazırla ve değişiklikleri gönder',
+                   'Taslak PR bağlantısını doğrula'] if upload else
+                  ['Hedef depoyu doğrula', 'Güvenli kaynak kopyasını hazırla',
+                   'GitHub kaynağını karşılaştır', 'Dosya değişikliklerini doğrula'])
         self._launch(command, 'Yerel kaynak → GitHub taslak PR' if upload else 'Yerel kaynak GitHub fark ön incelemesi',
                      workflow_stages=stages)
 

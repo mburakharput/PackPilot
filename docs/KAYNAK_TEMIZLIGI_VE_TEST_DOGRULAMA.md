@@ -29,3 +29,25 @@ Sözleşmesiz belirsiz Windows başlatıcıları güvenlik gereği reddedilir.
   korunmuştur; Windows'ta gerçek MediaSist ve PackPilot uçtan uca kabulü
   ayrıca gereklidir.
 - Bu kaynak arşivi bir yayımlanmış sürüm veya imzalı Setup EXE değildir.
+
+## Son teslim — GitHub taslak PR günlük ayrımı (24 Kasım 2026)
+
+- Ön inceleme dört gerçek adımıyla ve kendi işlem kimliğiyle görünür.
+- Taslak PR başlatıldığında güvenli yeniden doğrulamalar yapılmaya devam eder;
+  günlük bunları tek bir **Ön inceleme kanıtlarını yeniden doğrula** satırında
+  toplar. Sonraki işler **İzole PR dalını hazırla ve değişiklikleri gönder**
+  ve **Taslak PR bağlantısını doğrula** olarak görünür. Böylece dört ön
+  inceleme satırı ikinci bir işlemmiş gibi tekrar listelenmez.
+- İlk dört kontrolün tek satırda sunulması kontrolün atlanması anlamına gelmez:
+  özel GitHub depo erişimi, kaynak gizli bilgi taraması, dosya karşılaştırma,
+  önizleme özeti, silme ve workflow değişikliği onay eşleşmeleri korunur.
+- Kaynak ağacından önceki küçük r438 hata raporlarından 24 adet, eski iki TSV
+  regresyon listesi ve üç kullanılmayan özel performans tanılama girdisi
+  kaldırıldı (toplam 29 dosya). Normal Windows giriş noktaları, güncelleyici,
+  imzalama, yayın komutları ve pytest regresyon dosyaları korundu.
+- Python testlerinde birebir içerik kopyası bulunmadı. Geliştirme sırasında
+  oluşturulmuş tüm eski tarihli testleri topluca silmek kanıta dayalı güvenli
+  bir işlem olmadığından, mevcut test kapsamı bilinçli olarak korunmuştur.
+- Bu teslimin gerçek Windows/PySide6 üzerinde uçtan uca GitHub PR gönderimi ve
+  800x600 görsel kabulü henüz çalıştırılmadı. Taslak PR oluşturma ayrı açık
+  onaya ve geçerli kaynak fark önizlemesine bağlıdır.
