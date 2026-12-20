@@ -12,10 +12,8 @@ from update_manifest import manifest_bytes
 def test_source_delivery_stays_default_while_desktop_has_exact_windows_contract(tmp_path):
     assert kind_for('packpilot') == 'source-zip'
     path = tmp_path / 'PackPilot-1.3.22-64bit.exe'
-    data = bytearray(256)
-    data[:2] = b'MZ'
-    data[60:64] = (128).to_bytes(4, 'little')
-    data[128:132] = b'PE\x00\x00'
+    from tests.pe_structure_fixture import structured_pe
+    data = bytearray(structured_pe())
     path.write_bytes(data)
     info = create(path, 'packpilot', '1.3.22', kind='windows')
     assert verify(path, info) == info

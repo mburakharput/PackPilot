@@ -20,10 +20,8 @@ def context(tmp_path):
 
 def finish(context, tmp_path, tested=True):
     artifact = tmp_path / 'Example-1.0.0-Portable-x64.exe'
-    pe = bytearray(256)
-    pe[:2] = b'MZ'
-    pe[60:64] = (128).to_bytes(4, 'little')
-    pe[128:132] = b'PE\x00\x00'
+    from tests.pe_structure_fixture import structured_pe
+    pe = bytearray(structured_pe())
     artifact.write_bytes(pe)
     receipt = {'schema': 2, 'artifact': artifact.name, 'sha256': sha256(artifact),
                'source_sha256': context['sha256'], 'version': '1.0.0',
@@ -154,7 +152,8 @@ def test_capture_is_bound_to_current_build_context(context, monkeypatch):
 
 
 def test_delivery_reopens_common_record_and_rejects_tampering(context, tmp_path):
-    job = finish(context, tmp_path)
+    # This fixture has no executed test checks and cannot claim test success.
+    job = finish(context, tmp_path, tested=False)
     artifact = job / 'output' / state(job)['steps']['build']['artifact']
     receipt = json.loads((job / 'generic-build.json').read_bytes())
     receipt['managed_job'] = str(job)

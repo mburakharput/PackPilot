@@ -1,3 +1,4 @@
+from ui_contract_sources import read_window_sources
 import json
 import subprocess
 import sys
@@ -170,7 +171,7 @@ def test_source_template_accepts_single_language_and_untasked_start_shortcut(tmp
 def test_global_defaults_are_registered_without_duplicating_expert_stage():
     root=Path(__file__).resolve().parents[1]
     main=("\n".join((
-    (root/'main.py').read_text(encoding='utf-8'),
+    read_window_sources(__file__),
     (root/'main_page_builders.py').read_text(encoding='utf-8'),
 )))
     assert "install_package_defaults(self, tabs)" in main

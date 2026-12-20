@@ -41,9 +41,12 @@ def verified_recovery_build(host, selected_artifact, *, allow_unselected=False):
     result = {'artifact': str(artifact), 'sha256': sha256(artifact)}
     actual, receipt = (verified_result_receipt(result, require_managed=True)
                        if allow_unselected else verified_result_receipt(result))
+    context = host._expert_profile_context()
     version = host.version.text().strip()
-    if allow_unselected and not version:
-        version = str(receipt.get('version') or '').strip()
+    if allow_unselected:
+        selected_app = host.selected_application_id() if hasattr(host, 'selected_application_id') else None
+        if not version or (not selected_app and not context[2]):
+            version = str(receipt.get('version') or '').strip()
     if not version or receipt.get('version') != version:
         raise ValueError('Paketin kayıtlı sürümü, seçilen hedef sürümle eşleşmiyor.')
     delivery = receipt.get('delivery')
@@ -69,13 +72,23 @@ def verified_recovery_build(host, selected_artifact, *, allow_unselected=False):
         matches = [key for key, project in registered.items()
                    if project.get('enabled') is True
                    and (declared_app_id(project) or project.get('id')) == delivery.get('app_id')]
+        if len(matches) == 0 and delivery.get('identity_origin') == 'local' and delivery.get('name'):
+            by_name = [key for key, project in registered.items()
+                       if project.get('enabled') is True
+                       and str(project.get('name') or '').casefold() == str(delivery.get('name') or '').casefold()]
+            if len(by_name) == 1:
+                matches = by_name
+            elif len(by_name) == 0:
+                slug = re.sub(r'[^a-z0-9]+', '-', str(delivery.get('name')).casefold()).strip('-')
+                if slug:
+                    matches = [slug]
+                    result['recovery_local_unregistered'] = True
         if len(matches) != 1:
             raise ValueError('Paket AppId değeri tek bir kayıtlı uygulamayla eşleşmeli.')
         current_app = host.selected_application_id()
         if current_app and current_app != matches[0]:
             raise ValueError('Seçili uygulama ile kurtarılan paketin AppId değeri farklı.')
         result['recovery_app'] = matches[0]
-    context = host._expert_profile_context()
     if not allow_unselected and (not context[0] or not context[2]):
         raise ValueError('Önce aynı uygulamayı ve kaynağı seçin.')
     source_git = receipt.get('source_git', {})
@@ -118,7 +131,9 @@ def verify_local_sign_result(host, pending, proof):
         raise ValueError('İmza anahtarının kayıtlı parmak izi değişti')
     from cryptography.hazmat.primitives import serialization
     public = serialization.load_pem_public_key(info['public_pem'])
-    public.verify(signature.read_bytes(), artifact.read_bytes())
-    if hashlib.sha256(artifact.read_bytes()).hexdigest() != pending['sha256']:
-        raise ValueError('İmzalanan paket son kontrolde değişmiş')
+    from artifact_message import raw_message
+    with raw_message(artifact) as payload:
+        public.verify(signature.read_bytes(), payload)
+        if hashlib.sha256(payload).hexdigest() != pending['sha256']:
+            raise ValueError('İmzalanan paket son kontrolde değişmiş')
     return True

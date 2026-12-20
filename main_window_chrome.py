@@ -200,6 +200,11 @@ def initialize_window_selectors_and_result(self, layout, heading_subrow):
     self.result_folder_button = QPushButton('Paket klasörünü aç')
     self.result_folder_button.clicked.connect(lambda: self._open_output(self.operation_output_dir))
     self.result_actions.addWidget(self.result_folder_button, 0, 0)
+    self.result_launch_button = QPushButton('Uygulamayı çalıştır')
+    self.result_launch_button.setObjectName('resultLaunchExecutableButton')
+    self.result_launch_button.clicked.connect(self._launch_verified_result)
+    self.result_launch_button.hide()
+    self.result_actions.addWidget(self.result_launch_button, 0, 2)
     self.result_copy_button = QPushButton('Sonuç raporunu kopyala')
     self.result_copy_button.clicked.connect(
         lambda: QApplication.clipboard().setText(self.result_description.toPlainText()))

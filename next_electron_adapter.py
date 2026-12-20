@@ -124,7 +124,9 @@ def build(args, work, source, env, *, runner, cancelled=None):
     if pe_architecture(Path(node)) != 'x64': raise ValueError('Bu masaüstü tarifi için gerçek x64 Node çalışma zamanı gerekli.')
     child_env = {**env,'NEXT_TELEMETRY_DISABLED':'1','NEXT_PUBLIC_APP_VERSION':args.version,
                  'CSC_IDENTITY_AUTO_DISCOVERY':'false'}
-    child_env.update(ELECTRON_CACHE=str(work/'electron-cache'), ELECTRON_BUILDER_CACHE=str(work/'builder-cache'),
+    child_env.update(ELECTRON_CACHE=str(work/'electron-cache'),
+                     electron_config_cache=str(work/'electron-cache'),
+                     ELECTRON_BUILDER_CACHE=str(work/'builder-cache'),
                      npm_config_cache=str(work/'npm-cache'))
     for name in ('CSC_LINK','CSC_KEY_PASSWORD','WIN_CSC_LINK','WIN_CSC_KEY_PASSWORD'):
         child_env.pop(name,None)
@@ -263,6 +265,8 @@ def build(args, work, source, env, *, runner, cancelled=None):
     folder=folders[0]
     executable=folder/(args.name+'.exe')
     resources_root=folder/'resources'
+    from release_config_binding import copy_payload
+    copy_payload(args, source, resources_root)
     if not (resources_root/'app.asar').is_file():
         raise ValueError('Nihai Electron paketinde uygulama arşivi eksik.')
     verified_step('electron-runtime-packaged', .66, .24, 'Electron masaüstü çalışma zamanı oluşturuldu')

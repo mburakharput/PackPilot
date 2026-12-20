@@ -1,12 +1,13 @@
 """Non-Qt contracts for r88 Release Center subpage design refresh."""
 from pathlib import Path
+from ui_contract_sources import read_contract_module
 import ast
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def read(name):
-    data = (ROOT / name).read_text(encoding='utf-8')
+    data = read_contract_module(__file__, name)
     ast.parse(data)
     return data
 

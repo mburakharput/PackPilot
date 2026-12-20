@@ -4,7 +4,7 @@ import json
 import re
 import subprocess
 import tempfile
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from urllib.parse import quote, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -61,7 +61,53 @@ def load_policy(path):
             or helper['signature'] != helper['name'] + '.sig'
             or not re.fullmatch(r'[0-9a-f]{64}', str(helper['sha256']))):
         raise ValueError('Bağımsız güncelleyici güven kaydı geçersiz')
-    return data, key
+    return data, _manifest_key(data, key)
+
+
+def _manifest_key(policy, root):
+    chain = policy.get('manifest_rotations', [])
+    if not isinstance(chain, list) or len(chain) > 64:
+        raise ValueError('Güven geçiş dizisi geçersiz')
+    if not chain:
+        return root
+    from packpilot_core.services.security_service import verify_key_rotation_attestation
+    seen = {policy['key_sha256']}
+    previous = None
+    key = root
+    for index, document in enumerate(chain, 1):
+        pem = key.public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+        record = verify_key_rotation_attestation(document, pem, expected_app_id=policy['app'])
+        if (record['schema'] != 2 or record['sequence'] != index
+                or record['new_fingerprint'] in seen):
+            raise ValueError('Rotasyon sırası veya anahtar geçmişi geçersiz')
+        version = version_tuple(record['bridge_version'])
+        if previous is not None and version <= previous:
+            raise ValueError('Köprü sürümü artmalı')
+        previous = version
+        seen.add(record['new_fingerprint'])
+        key = serialization.load_pem_public_key(record['new_public_pem'].encode('ascii'))
+    return key
+
+
+def approve_manifest_rotation(policy_path, document, *, installed_version, approved=False):
+    """Explicit local bridge migration. No network discovery or helper-key changes."""
+    from packpilot_core.storage import locked_json_update
+    if approved is not True:
+        raise ValueError('Anahtar geçişi için açık onay gerekli')
+    path = no_links(policy_path)
+    def append(current):
+        policy, active = load_policy(path)
+        if policy != current:
+            raise ValueError('Güven politikası değişti')
+        candidate = dict(current, manifest_rotations=[*current.get('manifest_rotations', []), document])
+        root = serialization.load_pem_public_key(no_links(path.parent / policy['public_key']).read_bytes())
+        if hashlib.sha256(root.public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)).hexdigest() != policy['key_sha256']:
+            raise ValueError('Kök anahtar değişti')
+        _manifest_key(candidate, root)
+        if version_tuple(document['payload']['bridge_version']) != version_tuple(installed_version, installed=True):
+            raise ValueError('Geçiş yalnız imzalanmış köprü sürümünde yapılabilir')
+        return candidate
+    return locked_json_update(path, append)
 
 
 def verify_manifest(raw, signature, policy, key, current_version):
@@ -74,10 +120,21 @@ def verify_manifest(raw, signature, policy, key, current_version):
         key.verify(sig, raw)
     except (UnicodeError, ValueError) as exc:
         raise ValueError('Güncelleme imza biçimi geçersiz') from exc
-    data = json.loads(raw)
+    def unique_fields(pairs):
+        result = {}
+        for name, value in pairs:
+            if name in result:
+                raise ValueError('Güncelleme manifestinde yinelenen alan var')
+            result[name] = value
+        return result
+    data = json.loads(raw, object_pairs_hook=unique_fields)
     if not isinstance(data, dict):
         raise ValueError('Güncelleme manifesti geçersiz')
     version = data.get('version')
+    if policy.get('manifest_rotations'):
+        last = policy['manifest_rotations'][-1]['payload']
+        if version_tuple(current_version, installed=True) < version_tuple(last['bridge_version']):
+            raise ValueError('Kurulu sürüm güven geçişinden eski')
     if version_tuple(version) <= version_tuple(current_version, installed=True):
         raise ValueError('Geriye veya aynı sürüme güncelleme engellendi')
     expected = {'schema', 'app', 'version', 'tag', 'name', 'size', 'sha256'}
@@ -85,7 +142,7 @@ def verify_manifest(raw, signature, policy, key, current_version):
             or data['app'] != policy['app'] or data['tag'] != policy['app'] + '-v' + version
             or not isinstance(data['name'], str)
             or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*\.exe', data['name'], re.IGNORECASE)
-            or '..' in data['name']
+            or '..' in data['name'] or PureWindowsPath(data['name']).is_reserved()
             or type(data['size']) is not int or not 0 < data['size'] <= MAX_INSTALLER
             or not isinstance(data['sha256'], str) or not re.fullmatch(r'[0-9a-f]{64}', data['sha256'])):
         raise ValueError('Güncelleme uygulama, dosya veya sürüm bilgisi uyuşmuyor')
@@ -206,20 +263,58 @@ def check(policy_path, current_version, *, run=None, fetch=None):
     return {'manifest': data, 'raw': raw, 'signature': signature, 'release_assets': names}
 
 
+def _installer_chunks(url, limit):
+    """Bounded streaming download, with the same HTTPS redirect policy."""
+    if not _url_allowed(url):
+        raise ValueError('Güvenilir HTTPS güncelleme adresi gerekli')
+    with build_opener(SafeRedirect()).open(Request(url, headers={'User-Agent': 'Package-Pilotage'}), timeout=30) as response:
+        remaining = limit
+        while True:
+            chunk = response.read(min(1024 * 1024, remaining + 1))
+            if not chunk:
+                break
+            remaining -= len(chunk)
+            if remaining < 0:
+                raise ValueError('Güncelleme dosyası boyut sınırını aştı')
+            yield chunk
+
+
 def stage(policy_path, current_version, parent, candidate, *, fetch=None):
+    import shutil
     policy, key = load_policy(policy_path)
     data = verify_manifest(candidate['raw'], candidate['signature'], policy, key, current_version)
-    payload = (fetch or download)(asset_url(policy, data['tag'], data['name']), data['size'])
-    if len(payload) != data['size'] or hashlib.sha256(payload).hexdigest() != data['sha256']:
-        raise ValueError('İndirilen güncelleme SHA-256 veya boyut doğrulamasını geçemedi')
     parent = no_links(parent)
+    created_parent = not parent.exists()
     parent.mkdir(parents=True, exist_ok=True)
     directory = Path(tempfile.mkdtemp(prefix='pilotage-update-', dir=parent))
-    for name, contents in ((data['name'], payload), ('manifest.json', candidate['raw']),
-                           ('manifest.json.sig', candidate['signature'])):
-        with (directory / name).open('xb') as stream:
-            stream.write(contents)
-    return directory
+    try:
+        url = asset_url(policy, data['tag'], data['name'])
+        # The injectable fetch interface is retained for existing callers/tests;
+        # actual network downloads never buffer the entire installer.
+        chunks = (fetch(url, data['size']),) if fetch is not None else _installer_chunks(url, data['size'])
+        digest = hashlib.sha256()
+        count = 0
+        with (directory / data['name']).open('xb') as stream:
+            for chunk in chunks:
+                count += len(chunk)
+                if count > data['size']:
+                    raise ValueError('Güncelleme dosyası boyut sınırını aştı')
+                digest.update(chunk)
+                stream.write(chunk)
+        if count != data['size'] or digest.hexdigest() != data['sha256']:
+            raise ValueError('İndirilen güncelleme SHA-256 veya boyut doğrulamasını geçemedi')
+        for name, contents in (('manifest.json', candidate['raw']), ('manifest.json.sig', candidate['signature'])):
+            with (directory / name).open('xb') as stream:
+                stream.write(contents)
+        return directory
+    except BaseException:
+        shutil.rmtree(directory)
+        if created_parent:
+            try:
+                parent.rmdir()  # Only remove an empty directory we created.
+            except OSError:
+                pass
+        raise
 
 
 def verify_staged(policy_path, current_version, directory):
@@ -298,8 +393,12 @@ def launch_managed_setup(policy_path, current_version, directory, *, approved=Fa
             "  if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant() -ne '" + digest + "') { exit 2 }\n"
             "  $setup=Start-Process -FilePath $exe -WorkingDirectory $stage -Wait -PassThru -ErrorAction Stop\n"
             "  if ($setup.ExitCode -eq 0) {\n"
-            "    Start-Sleep -Milliseconds 800\n"
-            "    Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction Stop\n"
+            "    $dir=Get-Item -LiteralPath $stage -Force\n"
+            "    while ($dir) { if ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) { exit 4 }; $dir=$dir.Parent }\n"
+            "    foreach ($path in @($exe, (Join-Path $stage 'manifest.json'), (Join-Path $stage 'manifest.json.sig'))) {\n"
+            "      [IO.File]::Delete($path)\n"
+            "    }\n"
+            "    [IO.Directory]::Delete($stage, $false)\n"
             "  }\n"
             "} catch { exit 3 }\n"
         )
@@ -310,7 +409,7 @@ def launch_managed_setup(policy_path, current_version, directory, *, approved=Fa
             raise ValueError('Güvenilir Windows PowerShell bulunamadı')
         process = subprocess.Popen([str(powershell), '-NoProfile', '-NonInteractive',
                                     '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded_script],
-                                   cwd=str(directory), close_fds=True,
+                                   cwd=str(temp_root), close_fds=True,
                                    creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0) |
                                                  getattr(subprocess, 'DETACHED_PROCESS', 0))
     return process

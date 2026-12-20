@@ -1,12 +1,13 @@
 """Focused source contracts; real Qt geometry is covered in Windows acceptance."""
 import ast
 from pathlib import Path
+from ui_contract_sources import read_contract_module
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def code(name):
-    source = (ROOT / name).read_text(encoding='utf-8')
+    source = read_contract_module(__file__, name)
     ast.parse(source)
     return source
 

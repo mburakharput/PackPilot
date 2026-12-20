@@ -1243,10 +1243,33 @@ class RecoveryPanel(QWidget):
             # Infer project type only from a verified, fresh repository preview;
             # never replace a user choice for already cached registrations.
             changes = {'source_facts': facts}
-            # Only pin a missing app_id from a verified source inspection.
-            # Existing identities are immutable; conflicts fail on save.
-            if not project.get('app_id') and isinstance(facts.get('app_id'), str) and facts['app_id'].strip():
-                changes['app_id'] = facts['app_id']
+            # Only pin a missing app_id automatically. When an existing app_id
+            # differs from the refreshed source (e.g. Python -> Rust/Tauri rewrite),
+            # require explicit operator approval before migrating the registered app_id.
+            allow_app_id_migration = False
+            new_fact_app_id = facts.get('app_id').strip() if isinstance(facts.get('app_id'), str) else ''
+            old_app_id = project.get('app_id').strip() if isinstance(project.get('app_id'), str) else ''
+            if not old_app_id and new_fact_app_id:
+                changes['app_id'] = new_fact_app_id
+            elif old_app_id and new_fact_app_id and old_app_id != new_fact_app_id:
+                answer = QMessageBox.question(
+                    self, 'Uygulama kimliği (AppId) değişikliği',
+                    f"{project['name']} deposunun kaynak kimliği değişmiş:\n\n"
+                    f"Kayıtlı AppId: {old_app_id}\n"
+                    f"Yeni kaynak AppId: {new_fact_app_id}\n\n"
+                    'Yeni kimlik onaylanıp kaynak bilgileri güncellensin mi?\n'
+                    '(Eski AppId ile kurulu sürümler için ayrı yükseltme/anahtar geçişi gerekebilir.)',
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.No)
+                if answer != QMessageBox.StandardButton.Yes:
+                    message = 'Kayıtlı AppId ile kaynak kimliği uyuşmuyor; güncelleme onaylanmadı.'
+                    return
+                changes['app_id'] = new_fact_app_id
+                if isinstance(project.get('source_preview'), dict) and project['source_preview'].get('app_id') == old_app_id:
+                    updated_preview = dict(project['source_preview'])
+                    updated_preview['app_id'] = new_fact_app_id
+                    changes['source_preview'] = updated_preview
+                allow_app_id_migration = True
             if (icon_hint and icon_data
                     and (not project.get('logo') or project.get('logo_source'))):
                 try:
@@ -1270,7 +1293,9 @@ class RecoveryPanel(QWidget):
                 message = 'Kaynak bilgileri zaten güncel.'
                 return
             changes['source_checked_at'] = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%MZ')
-            updated = save_project(self.registry, {**project, **changes}, replace=True)
+            updated = save_project(
+                self.registry, {**project, **changes},
+                replace=True, allow_app_id_migration=allow_app_id_migration)
             if (native_name or updated['kind'] != project['kind']
                     or self.project_sort.currentData() == 'version'):
                 self.refresh()
@@ -1285,8 +1310,8 @@ class RecoveryPanel(QWidget):
                     and (not project.get('logo') or project.get('logo_source'))):
                 self._fetch_logo({**updated, 'logo_source': icon_hint}, force=True)
             message = 'Kaynak bilgileri güncellendi.'
-        except (ValueError, OSError):
-            message = 'Kaynak bilgileri kaydedilemedi.'
+        except (ValueError, OSError) as exc:
+            message = f'Kaynak bilgileri kaydedilemedi: {exc}'
         finally:
             if self._source_refresh_status.get(identity, (False, ''))[0]:
                 self._source_refresh_status[identity] = (False, message)
@@ -1372,15 +1397,17 @@ class RecoveryPanel(QWidget):
         try:
             from common_job_workspace import state
             data = state(self.job.text())
-            order = ['source', 'test', 'build', 'sign', 'draft', 'publish', 'remote_verify']
+            from packpilot_core.managed_workflow import STAGES as order
+            from job_lock import operation_status
+            lock_status = operation_status(self.job.text())
             completed = [step for step in order if step in data['steps']]
-            next_step = next((step for step in order if step not in data['steps']), 'tamamlandı')
+            next_step = next((step for step in order if step not in data['steps']), 'tüm kayıtlar mevcut')
             labels = {'source': 'Kaynak alma', 'test': 'Yerel test', 'build': 'Derleme', 'sign': 'İmzalama',
                       'draft': 'Taslak yayın', 'publish': 'Son yayın', 'remote_verify': 'Uzak dosya doğrulama'}
             from common_evidence_status import review_status
             package = review_status(self.job.text())['signed_package']
             package_label = '' if package['status'] == 'missing' else f" · Hazır paket: {package['status']}"
-            self.job_status.setText(f"{data['owner']['app']} {data['owner']['version']} · kayıtlı aşama: {len(completed)}/{len(order)} · sıradaki: {labels.get(next_step, next_step)}{package_label}")
+            self.job_status.setText(f"{data['owner']['app']} {data['owner']['version']} · kayıtlı aşama: {len(completed)}/{len(order)} · kayıt eksiği: {labels.get(next_step, next_step)}{package_label} · Kanıtlar yeniden doğrulanmalı{(' · İşlem kilidi incelemesi gerekli' if lock_status['marker_present'] else '')}")
         except (ValueError, OSError) as exc:
             self.job_status.setText(str(exc))
 

@@ -36,10 +36,8 @@ def _pem_files(directory, prefix, key):
 
 def _signed_rundows_package(directory):
     artifact = directory / 'RunDows-1.2.3-Setup-x64.exe'
-    pe = bytearray(256)
-    pe[:2] = b'MZ'
-    pe[60:64] = (128).to_bytes(4, 'little')
-    pe[128:132] = b'PE\x00\x00'
+    from tests.pe_structure_fixture import structured_pe
+    pe = bytearray(structured_pe())
     artifact.write_bytes(pe)
 
     publisher = Ed25519PrivateKey.generate()
@@ -80,10 +78,8 @@ def _managed_rundows_build_job(jobs, app, version, monkeypatch, public_key='0' *
     record_job(job, 'test', {'commit': commit, 'report': report.name,
                              'sha256': sha256(report), 'recipe': recipe, 'tests': 1})
     artifact = job / 'output' / f'RunDows-{version}-Setup-x64.exe'
-    pe = bytearray(256)
-    pe[:2] = b'MZ'
-    pe[60:64] = (128).to_bytes(4, 'little')
-    pe[128:132] = b'PE\x00\x00'
+    from tests.pe_structure_fixture import structured_pe
+    pe = bytearray(structured_pe())
     artifact.write_bytes(pe)
     store(artifact, {'schema': 2, 'artifact': artifact.name,
                      'sha256': sha256(artifact), 'version': version,

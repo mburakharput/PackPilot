@@ -25,3 +25,17 @@ local-state/
 .env.*
 private_keys/
 secrets/
+
+# Full Windows regression output (never source code)
+test-sonuclari/
+*.stderr.log
+regresyon-*.log
+regresyon-*.xml
+
+# Local operator reports and temporary PR inspection
+*.pytest-current
+
+# Local release trust exports / key material
+assets/release-trust/
+*.key
+

@@ -44,7 +44,7 @@ def _app_id(host):
     return host.selected_application_id() or ''
 
 
-def load(host):
+def load(host, *, keep_invalid_output=False):
     app = _app_id(host)
     raw = host.config.get('package_profiles', {})
     app_prefs = dict(raw.get(app,{})) if app and isinstance(raw,dict) and isinstance(raw.get(app,{}),dict) else {}
@@ -53,7 +53,7 @@ def load(host):
     destination = startup_output_root()
     if destination is not None:
         values['output'] = str(destination)
-    elif values.get('output'):
+    elif values.get('output') and not keep_invalid_output:
         # Previously saved output directories are disposable. A deleted path
         # is not a startup prerequisite and must not block the editor.
         saved = Path(str(values['output'])).expanduser()
@@ -126,7 +126,7 @@ def install_panel(host, layout, primary, *, actions_widget=None):
     name=text_row(identity,'Görünen uygulama adı','name','Proje Yapılandırması ile aynı')
     publisher=text_row(identity,'Yayıncı','publisher','Proje Yapılandırması ile aynı')
 
-    from delivery_mode_policy import LABELS, saved_mode, store_mode
+    from delivery_mode_policy import LABELS, mode_description, saved_mode, store_mode
     delivery_choice = QComboBox()
     delivery_choice.setObjectName('packageCustomizeDeliveryMode')
     delivery_choice.setFixedHeight(EDITOR_HEIGHT)
@@ -134,7 +134,17 @@ def install_panel(host, layout, primary, *, actions_widget=None):
     for caption, mode_code in LABELS:
         delivery_choice.addItem(caption, mode_code)
     identity.addRow('Üretim yöntemi', delivery_choice)
-    delivery_choice.currentIndexChanged.connect(lambda _idx: setattr(host, '_expert_package_customization_verified', None))
+    delivery_hint = QLabel(mode_description(delivery_choice.currentData()))
+    delivery_hint.setObjectName('packageCustomizeDeliveryModeHint')
+    delivery_hint.setWordWrap(True)
+    identity.addRow('', delivery_hint)
+
+    portable_preview = QLabel()
+    portable_preview.setObjectName('packageCustomizePortablePreview')
+    portable_preview.setWordWrap(True)
+    portable_preview.setTextFormat(Qt.PlainText)
+    portable_preview.hide()
+    identity.addRow('Beklenen çıktı', portable_preview)
 
     files=tab('Dosyalar ve çıktı')
     output=text_row(files,'Çıktı klasörü','output','Varsayılan uygulama çıktı klasörü')
@@ -295,9 +305,15 @@ def install_panel(host, layout, primary, *, actions_widget=None):
         delivery_choice.blockSignals(True)
         delivery_choice.setCurrentIndex(max(0, delivery_choice.findData(saved_mode(host.config, _app_id(host)))))
         delivery_choice.blockSignals(False)
+        selected_mode = delivery_choice.currentData() or 'auto'
+        is_portable_mode = selected_mode == 'portable_exe'
+        delivery_hint.setText(mode_description(selected_mode))
         adapter = supported_customization_adapter(getattr(host, '_expert_source_detected_profile', {}))
         for key in DEFAULTS:
-            fields[key].setEnabled(not validate_settings({key: 'selected'}, adapter=adapter))
+            if is_portable_mode and key != 'icon':
+                fields[key].setEnabled(False)
+            else:
+                fields[key].setEnabled(not validate_settings({key: 'selected'}, adapter=adapter))
         icon_browse.setEnabled(fields['icon'].isEnabled())
         for key,widget in fields.items():
             if key == 'version':
@@ -320,41 +336,99 @@ def install_panel(host, layout, primary, *, actions_widget=None):
                 found=widget.findData(value);widget.setCurrentIndex(max(0,found))
             else:widget.setText(str(value or ''))
         update_setup_name()
+        update_delivery_mode_ui()
         show_status('')
 
-    def commit():
+    def update_delivery_mode_ui():
+        selected_mode = delivery_choice.currentData() or 'auto'
+        delivery_hint.setText(mode_description(selected_mode))
+        is_portable_mode = selected_mode == 'portable_exe'
+        detected = getattr(host, '_expert_source_detected_profile', {}) or {}
+        if is_portable_mode:
+            from portable_exe_support import describe_portable_preview
+            context = host._expert_profile_context() if callable(getattr(host, '_expert_profile_context', None)) else ('', '', '')
+            info = describe_portable_preview(
+                technology=detected.get('technology', 'Belirlenmedi'),
+                recipe=detected.get('recipe') or detected.get('_discovered_build_plan') or '',
+                app_name=name.text().strip() or detected.get('name', ''),
+                version=version.text().strip() or detected.get('version', ''),
+                output_dir=fields['output'].text().strip(),
+                source_path=context[2] if len(context) >= 3 and context[1] == 'computer' else '',
+                test_plan=detected.get('_discovered_test_plan') or '',
+            )
+            portable_preview.setText(
+                f"Algılanan teknoloji: {info['technology']}\n"
+                f"Derleme hedefi: {info['build_target']}\n"
+                f"EXE adı: {info['exe_name']}\n"
+                f"Çıktı türü: {info['output_type']}\n"
+                f"Gerekli bağımlılıklar: {info['dependencies']}\n"
+                f"Hedef klasör: {info['output_dir']}\n"
+                f"Uygulanacak testler: {info['tests']}"
+            )
+            portable_preview.show()
+            for key in DEFAULTS:
+                if key != 'icon':
+                    fields[key].setEnabled(False)
+        else:
+            portable_preview.hide()
+            from source_package_adapter import supported_customization_adapter
+            adapter = supported_customization_adapter(detected)
+            for key in DEFAULTS:
+                fields[key].setEnabled(not validate_settings({key: 'selected'}, adapter=adapter))
+            icon_browse.setEnabled(fields['icon'].isEnabled())
+
+    def _on_delivery_mode_changed(_idx):
+        setattr(host, '_expert_package_customization_verified', None)
+        update_delivery_mode_ui()
+
+    delivery_choice.currentIndexChanged.connect(_on_delivery_mode_changed)
+
+    def commit(*, interactive=True, temporary_identity=()):
         # A previous successful confirmation cannot survive an unsuccessful
         # revalidation of changed settings.
         host._expert_package_customization_verified = None
         host._expert_package_approval_commit = None
         host._expert_approved_setup = None
         values=read_values()
+
+        def reject(title, message):
+            if interactive:
+                QMessageBox.warning(host, title, message)
+            return message
+
         if not _app_id(host):
-            QMessageBox.warning(host,'Kaynak gerekli','Önce Kaynak Yönetimi aşamasında bir klasör, ZIP veya GitHub deposu seçin.');return
+            return reject('Kaynak gerekli', 'Önce bir klasör, ZIP veya GitHub deposu seçin.')
         from generic_windows_setup import valid_version
-        if not values['name'] or not values['publisher']:
-            QMessageBox.warning(host,'Paket kimliği','Uygulama adı ve yayıncı boş bırakılamaz.');return
+        missing = [label for key, label in (('name', 'Uygulama adı'), ('publisher', 'Yayıncı'))
+                   if not values[key]]
+        if missing:
+            return reject('Paket kimliği', 'Eksik paket kimliği alanları: ' + ', '.join(missing))
         if not valid_version(values['version']):
-            QMessageBox.warning(host,'Hedef sürüm','Hedef sürüm 2–4 sayısal parçadan oluşmalı (ör. 3.6).');return
+            return reject('Hedef sürüm', 'Hedef sürüm 2–4 sayısal parçadan oluşmalı (ör. 3.6).')
         if values['setup_name'] and not re.fullmatch(r'[A-Za-z0-9_.{}-]{1,110}',values['setup_name']):
-            QMessageBox.warning(host,'Dosya adı','Kurulum dosya adı yalnızca güvenli karakterler içermeli.');return
+            return reject('Dosya adı', 'Kurulum dosya adı yalnızca güvenli karakterler içermeli.')
         if values['output']:
             out=Path(values['output']).expanduser()
             if not out.is_absolute() or not out.is_dir():
-                QMessageBox.warning(host, 'Çıktı klasörü',
-                    'Kaydedilmiş çıktı klasörü silinmiş olabilir. Yeni bir klasör seçin veya oluşturun.');return
+                return reject('Çıktı klasörü',
+                              'Kaydedilmiş çıktı klasörüne erişilemiyor.')
         from source_package_adapter import supported_customization_adapter
+        selected_delivery_mode = delivery_choice.currentData() or 'auto'
+        is_portable_mode = selected_delivery_mode == 'portable_exe'
         adapter = supported_customization_adapter(getattr(host, '_expert_source_detected_profile', {}))
-        problems=validate_settings(values, adapter=adapter)
+        problems = [] if is_portable_mode else validate_settings(values, adapter=adapter)
         # Save intent for later editing but never silently use unsupported requests.
-        save(host,values)
-        store_mode(host.config, delivery_choice.currentData(), _app_id(host))
+        saved_values = dict(values)
+        for key in temporary_identity:
+            del saved_values[key]
+        save(host, saved_values)
+        store_mode(host.config, selected_delivery_mode, _app_id(host))
         host._save_config()
         # Update the intended release version only; the Project Configuration
         # version is the immutable inspected source value.
         host.version.setText(values['version'])
         from expert_profile_confirmation import synchronize_package_identity
-        synchronize_package_identity(host, values)
+        synchronize_package_identity(host, saved_values)
         if values['output']:
             from output_paths import configured_output_root
             active = configured_output_root()
@@ -366,9 +440,11 @@ def install_panel(host, layout, primary, *, actions_widget=None):
             host._save_config()
         if problems:
             show_status('Kaydedildi ancak derlemede kullanılamaz: '+ '; '.join(problems))
-            QMessageBox.warning(host,'Desteklenmeyen paket seçenekleri','Bu tercihler kaydedildi; mevcut derleme motoru henüz uygulayamadığı için paket oluşturma engellenecek:\n\n'+ '\n'.join(problems))
+            from expert_stage_layout import refresh_context
+            refresh_context(host)
+            return reject('Desteklenmeyen paket seçenekleri', '\n'.join(problems))
         else:
-            if adapter in ('inno', 'inno-payload'):
+            if not is_portable_mode and adapter in ('inno', 'inno-payload'):
                 from approved_setup import render
                 from tempfile import TemporaryDirectory
                 try:
@@ -378,8 +454,7 @@ def install_panel(host, layout, primary, *, actions_widget=None):
                     path.write_bytes(content)
                 except (OSError, ValueError) as exc:
                     show_status('Paket betiği hazırlanamadı.')
-                    QMessageBox.warning(host, 'Paket betiği', str(exc))
-                    return
+                    return reject('Paket betiği', str(exc))
                 host._expert_approved_setup = (folder, path, hashlib.sha256(content).hexdigest())
             # Bind the visible green stage state to the exact source context
             # and the validated set of package options. Changes to either
@@ -387,8 +462,11 @@ def install_panel(host, layout, primary, *, actions_widget=None):
             host._expert_package_customization_verified = (
                 host._expert_profile_context(), dict(read_values()))
             host._expert_package_approval_commit = getattr(host, '_expert_source_commit', '')
-            show_status('Kaydedildi ve doğrulandı · ' +
-                           ('Paket betiği oluşturuldu.' if adapter in ('inno', 'inno-payload') else 'Paket ayarları doğrulandı.'))
+            if is_portable_mode:
+                show_status('Kaydedildi ve doğrulandı · Yalnızca Çalıştırılabilir EXE (Portable) seçildi; kurulum paketi ve yama uygulanmayacak.')
+            else:
+                show_status('Kaydedildi ve doğrulandı · ' +
+                               ('Paket betiği oluşturuldu.' if adapter in ('inno', 'inno-payload') else 'Paket ayarları doğrulandı.'))
         from expert_stage_layout import refresh_context
         refresh_context(host)
 
@@ -399,13 +477,21 @@ def install_panel(host, layout, primary, *, actions_widget=None):
     save_button.setMaximumWidth(320)
     save_button.setFixedHeight(44)
     save_button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-    save_button.clicked.connect(commit)
+    save_button.clicked.connect(lambda: commit())
+
     def prepare_automatic(target_version, output):
         refresh()
+        scope = getattr(host, '_automatic_package_correction_scope', None)
+        temporary_identity = []
+        if scope is not None and scope == host._automatic_package_identity_scope():
+            for key, field in host.automatic_package_identity_inputs.items():
+                if not fields[key].text().strip() and field.text().strip():
+                    fields[key].setText(field.text().strip())
+                    temporary_identity.append(key)
         fields['output'].setText(output)
         if not version.isReadOnly():
             version.setText(target_version)
-        commit()
+        return commit(interactive=False, temporary_identity=temporary_identity)
 
     primary.insertWidget(0, save_button, 1)
     reset_button=QPushButton('Varsayılanlara dön')

@@ -1,4 +1,7 @@
 """Run only the existing, fingerprinted project test recipe before profile builds."""
+import sys as _pp_sys; from pathlib import Path as _pp_Path
+_pp_mod = str(_pp_Path(__file__).resolve().parent / 'packpilot_core' / 'modules')
+if _pp_mod not in _pp_sys.path: _pp_sys.path.insert(0, _pp_mod)
 import argparse
 import hashlib
 import os
@@ -53,6 +56,14 @@ def _safe_command_title(command):
     """Show the operation without dumping user-provided args or credentials."""
     executable = Path(command[0]).name
     args = [str(item) for item in command[1:]]
+    if Path(executable).stem.casefold() == 'cargo' and 'test' in args:
+        profile = 'release' if '--release' in args else 'debug'
+        return 'cargo test · ' + profile + (' · --locked' if '--locked' in args else '')
+    if Path(executable).stem.casefold() in ('npm', 'npx'):
+        if '--prefix' in args and len(args) > args.index('--prefix') + 2:
+            args = args[args.index('--prefix') + 2:]
+        if args in (['ci'], ['test'], ['run', 'test'], ['run', 'typecheck'], ['run', 'type-check'], ['run', 'build'], ['run', 'check-types'], ['run', 'lint:types']):
+            return executable + ' · ' + ' '.join(args)
     if '-m' in args and args.index('-m') + 1 < len(args):
         module = args[args.index('-m') + 1]
         if module == 'pytest':
@@ -329,7 +340,7 @@ def _execute_impl(app, source, version, *, runner=None, emit=print, which=shutil
                                 'total': len(execution_commands), 'unit': 'files',
                                 'current_file': command[-1], 'work_offset': .15,
                                 'work_share': .70}))
-        if recipe['mode'] in {'python-node-full-validation', 'node-full-validation',
+        if recipe['mode'] in {'python-node-full-validation', 'node-full-validation', 'cargo-node-tests',
                              'python-multi-project-validation', 'verified-windows-test-chain'}:
             from native_test_progress import progress_line
             emit(progress_line({'phase': 'project-tests', 'completed': index,

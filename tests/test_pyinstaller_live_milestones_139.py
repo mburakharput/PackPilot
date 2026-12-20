@@ -1,4 +1,5 @@
 """Live PyInstaller milestones must be confirmed, deduplicated and safe."""
+from ui_contract_sources import read_builder_sources
 import subprocess
 import sys
 
@@ -71,7 +72,7 @@ def test_owned_command_stream_timeout():
 
 def test_live_hook_is_wired_before_exe_verification():
     from pathlib import Path
-    source = (Path(__file__).resolve().parents[1] / 'generic_exe.py').read_text(encoding='utf-8')
+    source = read_builder_sources(__file__)
     assert source.index('run_owned_command_streaming([*command') < source.index('verify_windows_pe(result)')
     assert source.index('verify_windows_pe(result)') < source.index("verified_build_work('python-exe-created'")
     assert "verified_build_work('python-exe-created', .57, .13" in source

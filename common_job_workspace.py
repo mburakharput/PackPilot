@@ -3,11 +3,15 @@ import hashlib
 import json
 import re
 import shutil
+import stat
 import uuid
 from pathlib import Path
 from recovery_storage import read, write
 from common_release_layout import VERSION, layout
 from catalog import SELF_APP
+from packpilot_core.managed_workflow import STAGES, validate_steps, invalidate_from
+from process_file_lock import exclusive_state_lock
+from path_safety import reject_reparse_path
 
 GENERIC_VERSION = re.compile(r'[0-9]+(?:\.[0-9]+){1,3}(?:[-+][A-Za-z0-9][A-Za-z0-9.-]{0,62})?\Z')
 
@@ -20,10 +24,18 @@ def _validate_identity(app, version):
 
 
 def _no_links(path):
-    path = Path(path)
-    for item in (path, *path.parents):
-        if item.is_symlink() or item.is_junction():
-            raise ValueError('İş yolunda bağlantı reddedildi')
+    reject_reparse_path(Path(path).absolute(), allow_missing=True)
+
+
+def _record_path(path):
+    target = reject_reparse_path(path, allow_missing=True)
+    try:
+        info = target.lstat()
+    except FileNotFoundError:
+        return target
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError('İş kaydı normal bir dosya olmalı')
+    return target
 
 
 def create(jobs, app, version):
@@ -49,9 +61,14 @@ def validate(path, app=None, version=None):
     _no_links(path)
     if path.parent.name != 'Jobs' or not re.fullmatch(r'job-[0-9a-f]{32}', path.name):
         raise ValueError('Yönetilmeyen iş yolu')
-    data = read(path / '.job-owner.json')
-    ledger = read(path.parent / (path.name + '.owner.json'))
-    if not data or data != ledger or data.get('id') != path.name or data.get('schema') != 1:
+    marker = _record_path(path / '.job-owner.json')
+    ledger_path = _record_path(path.parent / (path.name + '.owner.json'))
+    data = read(marker)
+    ledger = read(ledger_path)
+    if (not isinstance(data, dict) or data != ledger or data.get('id') != path.name
+            or type(data.get('schema')) is not int or data['schema'] != 1
+            or not isinstance(data.get('nonce'), str) or not re.fullmatch(r'[0-9a-f]{32}', data['nonce'])
+            or not isinstance(data.get('app'), str) or not isinstance(data.get('version'), str)):
         raise ValueError('İş sahiplik kaydı uyuşmuyor')
     _validate_identity(data['app'], data['version'])
     if app is not None and data['app'] != app or version is not None and data['version'] != version:
@@ -66,43 +83,66 @@ def validate(path, app=None, version=None):
 
 def state(path):
     path, owner = validate(path)
-    data = read(path / 'job-state.json', {'schema': 1, 'owner': owner, 'steps': {}})
-    if data.get('owner') != owner or data.get('schema') != 1:
+    target = _record_path(path / 'job-state.json')
+    data = read(target, {'schema': 1, 'owner': owner, 'steps': {}})
+    if (not isinstance(data, dict) or data.get('owner') != owner
+            or type(data.get('schema')) is not int or data['schema'] != 1):
         raise ValueError('İş durumu başka işe ait')
+    validate_steps(data.get('steps'))
     return data
+
+
+def _state_lock_path(path):
+    return path.parent / ('.' + path.name + '.state')
 
 
 def record(path, stage, evidence):
-    path, _ = validate(path)
-    data = state(path)
-    order = ('source', 'test', 'build', 'sign', 'draft', 'publish', 'remote_verify')
-    if stage not in order or not evidence:
+    path, owner = validate(path)
+    if stage not in STAGES or not isinstance(evidence, dict) or not evidence:
         raise ValueError('İş aşaması veya kanıtı geçersiz')
-    index = order.index(stage)
-    for later in order[index:]:
-        data['steps'].pop(later, None)
-    data['steps'][stage] = evidence
-    write(path / 'job-state.json', data)
-    return data
+    with exclusive_state_lock(_state_lock_path(path)):
+        data = state(path)
+        if data['owner'] != owner:
+            raise ValueError('İş sahipliği değişti')
+        data['steps'] = invalidate_from(data['steps'], stage)
+        data['steps'][stage] = evidence
+        write(path / 'job-state.json', data)
+        return data
 
 
 def invalidate(path, stage):
-    path, _ = validate(path)
-    data = state(path)
-    order = ('source', 'test', 'build', 'sign', 'draft', 'publish', 'remote_verify')
-    for later in order[order.index(stage):]:
-        data['steps'].pop(later, None)
-    write(path / 'job-state.json', data)
+    path, owner = validate(path)
+    with exclusive_state_lock(_state_lock_path(path)):
+        data = state(path)
+        if data['owner'] != owner:
+            raise ValueError('İş sahipliği değişti')
+        remaining = invalidate_from(data['steps'], stage)
+        if any(step in data['steps'] and step not in remaining for step in ('draft', 'publish', 'remote_verify')):
+            raise ValueError('Uzak yayın kaydı korunmalı; önce uzak durum ayrıca incelenmeli')
+        data['steps'] = remaining
+        write(path / 'job-state.json', data)
 
 
 def cleanup(path, verification, *, app, version, remote_checker=None):
     path, owner = validate(path, app, version)
-    saved = state(path)['steps'].get('remote_verify')
-    if not saved or saved != verification or not saved.get('verified') or saved.get('draft') is not False:
+    from job_lock import operation_scope
+    with operation_scope(path, operation='cleanup'):
+        with exclusive_state_lock(_state_lock_path(path)):
+            return _cleanup(path, verification, app=app, version=version,
+                            remote_checker=remote_checker, expected_owner=owner)
+
+
+def _cleanup(path, verification, *, app, version, remote_checker, expected_owner):
+    path, owner = validate(path, app, version)
+    if owner != expected_owner:
+        raise ValueError('Temizlik sırasında iş sahipliği değişti')
+    snapshot = state(path)
+    saved = snapshot['steps'].get('remote_verify')
+    if not saved or saved != verification or saved.get('verified') is not True or saved.get('draft') is not False:
         raise ValueError('Doğrulanmış gerçek yayın kanıtı gerekli')
     if verification.get('app') != app or verification.get('version') != version:
         raise ValueError('Yayın kimliği uyuşmuyor')
-    draft = state(path)['steps'].get('draft')
+    draft = snapshot['steps'].get('draft')
     if not draft or not isinstance(draft.get('plan'), dict):
         raise ValueError('Bu işe bağlı yayın dosyası planı gerekli')
     plan = draft['plan']
@@ -128,8 +168,8 @@ def cleanup(path, verification, *, app, version, remote_checker=None):
     from cleanup_support import checked_rmtree, report_failure
     def recheck_owner():
         _, current = validate(path, app, version)
-        if current != owner:
-            raise ValueError('Temizlik sırasında iş sahipliği değişti')
+        if current != owner or state(path) != snapshot:
+            raise ValueError('Temizlik sırasında iş sahipliği veya kanıtı değişti')
     try:
         checked_rmtree(path, owner_check=recheck_owner)
     except (OSError, ValueError) as exc:

@@ -4,6 +4,9 @@ Generic packaging remains available separately. This orchestration admits only
 registered profiles whose updater and Windows packaging contracts are known.
 No publish operation is imported here.
 """
+import sys as _pp_sys; from pathlib import Path as _pp_Path
+_pp_mod = str(_pp_Path(__file__).resolve().parent / 'packpilot_core' / 'modules')
+if _pp_mod not in _pp_sys.path: _pp_sys.path.insert(0, _pp_mod)
 import argparse
 import json
 import subprocess
@@ -11,6 +14,14 @@ from pathlib import Path
 
 
 def continue_draft(job, config, trusted_key, *, app, authorized=False):
+    if not authorized:
+        raise ValueError('İmzalama ve GitHub taslağı için açık onay gerekli')
+    from job_lock import operation_scope
+    with operation_scope(job, operation='draft'):
+        return _continue_draft(job, config, trusted_key, app=app, authorized=authorized)
+
+
+def _continue_draft(job, config, trusted_key, *, app, authorized=False):
     if not authorized:
         raise ValueError('İmzalama ve GitHub taslağı için açık onay gerekli')
     from managed_job_evidence import require_candidate, inspect_job
@@ -132,7 +143,7 @@ def main(argv=None):
         from contextlib import nullcontext
         from operation_control import cancellation
         from job_lock import locked
-        with cancellation(args.cancel_file), (locked(args.job) if args.job and args.approve_draft else nullcontext()):
+        with cancellation(args.cancel_file), (locked(args.job, operation='draft') if args.job and args.approve_draft else nullcontext()):
             result = prepare(args.jobs, args.app, args.version, args.config, args.trusted_key,
                              source=args.source, entrypoint=args.entrypoint, job=args.job,
                              authorized=args.approve_draft, expected_source_sha256=args.expected_source_sha256)

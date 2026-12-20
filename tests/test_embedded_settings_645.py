@@ -2,7 +2,7 @@ from pathlib import Path
 import ast
 SOURCE = "\n".join(
     (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', 'expert_stage_controls.py', 'main_page_builders.py', 'main_window_chrome.py', 'main_workflow_actions.py')
+    for filename in ('main.py', 'packpilot_core/ui/settings_github_mixin.py', 'expert_stage_controls.py', 'main_page_builders.py', 'main_window_chrome.py', 'main_workflow_actions.py')
 )
 
 def test_settings_embedded_in_stage_stack():

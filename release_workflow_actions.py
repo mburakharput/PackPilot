@@ -13,7 +13,10 @@ class ReleaseWorkflowActionsMixin:
     def _select_release_job(self):
         """Keep an explicitly validated job for this application for this GUI session."""
         from common_job_workspace import validate
-        app = self.current_app()
+        app = self.selected_application_id()
+        if not app:
+            self._require_application()
+            return None
         session = self._release_session
         # Reuse the job selected in the project manager, if it belongs to this app.
         # Invalid/stale entries do not bypass the managed ownership check.
@@ -56,7 +59,12 @@ class ReleaseWorkflowActionsMixin:
         key = session['trusted_key']
         if key and Path(key).is_file():
             return key
-        key, _ = QFileDialog.getOpenFileName(self, 'Güncelleyici tarafından güvenilen Ed25519 açık anahtarı', str(Path.home()), 'PEM (*.pem)')
+        from signing_key_directory import key_directory as configured_signing_directory
+        start_dir = configured_signing_directory(SIGNING_SETTINGS)
+        default_folder = str(start_dir if start_dir.is_dir() else Path.home())
+        key, _ = QFileDialog.getOpenFileName(
+            self, 'Güncelleyici tarafından güvenilen Ed25519 açık anahtarı',
+            default_folder, 'PEM (*.pem)')
         if key:
             session['trusted_key'] = key
         return key or None
@@ -67,6 +75,27 @@ class ReleaseWorkflowActionsMixin:
         self._select_release_job()
 
     def _automatic_prepare_publish(self):
+        from automatic_workflow_state import source_phase_matches
+        pending = getattr(self, '_automatic_stages', None)
+        if self.thread is not None:
+            self.statusBar().showMessage('Devam eden işlemin tamamlanmasını bekleyin.', 8000)
+            return
+        if pending:
+            context = self._expert_profile_context()
+            if source_phase_matches(pending, context) and pending.get('release'):
+                pending['version'] = self.automatic_version_input.text().strip()
+                if getattr(self, '_expert_source_pending', False):
+                    self.statusBar().showMessage('Seçilen kaynak inceleniyor.', 8000)
+                elif getattr(self, '_expert_source_error', False) or self._expert_profile_key != context:
+                    self._check_expert_source()
+                else:
+                    self._automatic_source_ready(context)
+                return
+            if pending.get('phase') == 'source' and pending.get('context') != context:
+                self._automatic_stages = None
+            else:
+                QMessageBox.information(self, 'Otomatik işlem', 'Önceki işlem henüz tamamlanmadı. İşlem günlüğünü kontrol edin.')
+                return
         self._start_automatic_stages(release=True)
 
     def _prepare_full_draft(self):
@@ -157,11 +186,10 @@ class ReleaseWorkflowActionsMixin:
             steps = state(path)['steps']
             if not all(item in steps for item in ('source', 'test', 'build')):
                 raise ValueError('İmzalama için kaynak, test ve derleme kanıtları gerekli')
-            from signing_manager import key_status
-            if not key_status(SIGNING_SETTINGS, owner['app']):
-                raise ValueError('Bu uygulama için önceden tanıtılmış Ed25519 anahtarı bulunamadı')
         except (OSError, KeyError, ValueError) as exc:
             QMessageBox.warning(self, 'İmzalama engellendi', str(exc))
+            return
+        if self._ensure_or_provision_signing_key(owner['app']) is None:
             return
         trusted = self._release_public_key()
         if not trusted:
@@ -181,7 +209,7 @@ class ReleaseWorkflowActionsMixin:
 
     def _sign_mizansen_bridge(self):
         """Sign a bridge candidate without changing the registered Mizansen key."""
-        if self.current_app() != 'mizansen':
+        if self.selected_application_id() != 'mizansen':
             QMessageBox.warning(self, 'Anahtar geçiş politikası gerekli',
                                 'Bu proje için doğrulanmış eski açık anahtar politikası henüz kayıtlı değil. İmzalama engellendi.')
             return
@@ -234,18 +262,17 @@ class ReleaseWorkflowActionsMixin:
             return
         try:
             from common_job_workspace import validate, state
-            from signing_manager import key_status
             path, owner = validate(job, app=self.current_app())
             from managed_job_evidence import require_candidate
             require_candidate(path, app=owner['app'])
             if not all(state(path)['steps'].get(name) for name in ('source', 'test', 'build')):
                 raise ValueError('Kaynak, test ve derleme kanıtları eksik')
-            if not key_status(SIGNING_SETTINGS, owner['app']):
-                raise ValueError('Bu uygulama için kayıtlı Ed25519 anahtarı yok')
             from common_release_layout import layout
             destination = layout(owner['app'], owner['version'])
         except (ValueError, OSError, KeyError) as exc:
             QMessageBox.warning(self, 'Taslak hazırlığı engellendi', str(exc))
+            return
+        if self._ensure_or_provision_signing_key(owner['app']) is None:
             return
         key = self._release_public_key()
         if not key:

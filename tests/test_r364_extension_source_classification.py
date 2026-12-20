@@ -1,4 +1,5 @@
 """r364: source evidence categorizes extension repos, including existing catalog entries."""
+from ui_contract_sources import read_window_sources
 import base64
 import json
 from types import SimpleNamespace
@@ -76,7 +77,7 @@ def test_invalid_manifest_and_malformed_repo_fail_closed(monkeypatch):
 def test_catalog_ui_paths_use_extension_enrichment():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
-    assert 'available_repositories(timeout=12, inspect_extensions=True)' in (root / 'main.py').read_text(encoding='utf8')
+    assert 'available_repositories(timeout=12, inspect_extensions=True)' in read_window_sources(__file__)
     assert 'available_repositories(inspect_extensions=True)' in (root / 'recovery_panel.py').read_text(encoding='utf8')
 
 

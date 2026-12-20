@@ -41,3 +41,19 @@ def test_single_language_retains_only_its_shortcut_translation(language, exclude
 def test_invalid_input(name, version, exe):
     with pytest.raises(SetupTemplateError):
         generate_setup(name, version, exe)
+def test_packpilot_wizard_uses_branded_bitmap(tmp_path):
+    from pathlib import Path
+    from PySide6.QtGui import QImage
+    from windows_icon import write_wizard_bitmap
+    from common_setup_template import generate_setup
+
+    path = tmp_path / 'wizard-logo.bmp'
+    write_wizard_bitmap(Path(__file__).resolve().parents[1] / 'assets' / 'packpilot-logo.png', path)
+    image = QImage(str(path))
+    assert (image.width(), image.height()) == (328, 628)
+    assert any(image.pixelColor(x, y) != image.pixelColor(0, 0)
+               for x in range(44, 284, 20) for y in range(194, 434, 20))
+    assert 'WizardImageFile=wizard-logo.bmp' in generate_setup('PackPilot', '1.3.28', 'PackPilot.exe', wizard_logo=True)
+    assert 'WizardImageFile' not in generate_setup('Example', '1.0.0', 'Example.exe')
+
+

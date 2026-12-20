@@ -84,7 +84,7 @@ def test_all_adapters_delegate_to_one_card_resolver():
     import source_manifest_readers
     import source_profile_pipeline
     from pathlib import Path
-    base=Path(source_profile_pipeline.__file__).parent
+    base=Path(__file__).resolve().parents[1]
     for filename in ('archive_metadata.py','source_manifest_readers.py','github_repository_preview.py'):
         source=(base/filename).read_text(encoding='utf-8')
         assert 'resolve_card_profile(' in source, filename

@@ -1,10 +1,11 @@
 """Regression checks: app sources always originate from registered GitHub repos."""
+from ui_contract_sources import WINDOW_MIXINS
 from pathlib import Path
 import ast
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = '\n'.join((ROOT / name).read_text(encoding='utf-8') for name in
-                   ('main.py', 'source_tool_controls.py', 'main_workflow_actions.py'))
+                   ('main.py', *WINDOW_MIXINS, 'source_tool_controls.py', 'main_workflow_actions.py'))
 TREE = ast.parse(SOURCE)
 
 

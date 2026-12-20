@@ -1,7 +1,8 @@
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = (ROOT / 'main.py').read_text(encoding='utf-8')
+SOURCE = read_window_sources(__file__)
 PAGE_SOURCE = (ROOT / 'main_page_builders.py').read_text(encoding='utf-8')
 
 def test_signing_directory_is_in_developer_profile_not_appearance():

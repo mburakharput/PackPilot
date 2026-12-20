@@ -3,18 +3,19 @@ from ui_contract_sources import read_ui_contract
 
 import ast
 from pathlib import Path
+from ui_contract_sources import read_contract_module
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def source(filename):
-    return (ROOT / filename).read_text('utf-8')
+    return read_contract_module(__file__, filename)
 
 
 def test_five_primary_release_tasks_have_distinct_labels_and_icons():
     tree = ast.parse(source('release_center_panel.py'))
     cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'ReleaseCenterPanel')
-    method = next(node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == '_make_home_tab')
+    method = next(node for node in [v for owner in tree.body if isinstance(owner, ast.ClassDef) and owner.name.startswith("ReleaseCenter") for v in owner.body] if isinstance(node, ast.FunctionDef) and node.name == '_make_home_tab')
     assignments = [node for node in ast.walk(method) if isinstance(node, ast.Assign)
                    and any(isinstance(t, ast.Name) and t.id == 'cards' for t in node.targets)]
     cards = assignments[0].value.elts

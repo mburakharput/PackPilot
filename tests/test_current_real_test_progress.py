@@ -30,7 +30,8 @@ def test_real_outcomes_and_completed_count_are_not_pass_count(capsys):
 
 
 def test_project_build_pytest_stops_on_first_failure_and_keeps_raw_details():
-    source = (ROOT / 'generic_exe.py').read_text(encoding='utf-8')
+    source = '\n'.join((ROOT / name).read_text(encoding='utf-8') for name in
+                       ('generic_exe.py','packpilot_core/adapters/python_builder.py','packpilot_core/adapters/planned_builder.py'))
     assert "'--maxfail=1', 'tests'" in source
     assert "pytest_args.append('--maxfail=1')" in source
     assert "command = [*command, '--maxfail=1']" in source
@@ -40,7 +41,7 @@ def test_project_build_pytest_stops_on_first_failure_and_keeps_raw_details():
 
 def test_gui_consumes_real_pytest_progress_without_changing_compact_journal():
     worker = (ROOT / 'main_workflow_actions.py').read_text(encoding='utf-8')
-    main = (ROOT / 'main.py').read_text(encoding='utf-8')
+    main = (ROOT / 'packpilot_core/ui/journal_progress_mixin.py').read_text(encoding='utf-8') + (ROOT / 'main.py').read_text(encoding='utf-8')
     assert "self._test_progress_snapshot = measured.copy()" in worker
     assert "Testler: {snapshot[" in main or "Testler: {measured[" in worker
     assert "if model.stage == 2" in main
@@ -60,6 +61,6 @@ def test_test_center_policy_is_independent_of_build_failure_policy():
 
 
 def test_project_tests_do_not_contaminate_compact_log_with_case_rows():
-    main = (ROOT / 'main.py').read_text(encoding='utf-8')
+    main = (ROOT / 'packpilot_core/ui/journal_progress_mixin.py').read_text(encoding='utf-8') + (ROOT / 'main.py').read_text(encoding='utf-8')
     assert 'self.journal_stage_panel.setVisible(compact_stages)' in main
     assert 'Testler: {snapshot[' in main

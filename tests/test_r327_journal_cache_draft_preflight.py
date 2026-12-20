@@ -1,4 +1,5 @@
 """r327: connected automatic/expert draft preflight and section-level journal."""
+from ui_contract_sources import read_window_sources
 import ast
 from pathlib import Path
 
@@ -12,7 +13,7 @@ def text(name):
 
 
 def test_local_tests_and_builds_do_not_wait_for_release_listing():
-    main = text('main.py')
+    main = read_window_sources(__file__)
     automatic = main.split('    def _automatic_source_ready(', 1)[1].split('    def _continue_automatic_build(', 1)[0]
     expert = main.split('    def _run_expert_action(', 1)[1].split('    def _check_expert_source(', 1)[0]
     assert 'begin_tests()' in automatic
@@ -23,12 +24,12 @@ def test_local_tests_and_builds_do_not_wait_for_release_listing():
 
 
 def test_draft_preflight_is_async_and_only_publishes_after_approval():
-    main = text('main.py')
+    main = read_window_sources(__file__)
     worker = text('draft_resume_preflight.py')
     assert 'DraftResumeWorker(app, version, ROOT, self)' in main
     assert 'worker.start()' in main
     assert 'QMessageBox.question(self, \'Mevcut taslaktan devam et\'' in main
-    assert 'require_candidate(job, app=app)' in main
+    assert 'require_reviewed_candidate(job, app=app, version=version)' in main
     assert 'adopt_job(self._release_session, job, app)' in main
     assert 'self._publish_release_job()' in main
     assert 'list_versions(self.app)' in worker
@@ -36,7 +37,7 @@ def test_draft_preflight_is_async_and_only_publishes_after_approval():
 
 
 def test_each_section_is_scoped_to_active_work_and_full_log_continues():
-    main = text('main.py')
+    main = read_window_sources(__file__)
     worker = text('worker_operation_start.py')
     assert 'section_for_operation(' in main
     assert 'stages = compose(' not in main.split('    def _refresh_stage_journal(',1)[1].split('    def _render_overall_progress(',1)[0]
@@ -45,8 +46,9 @@ def test_each_section_is_scoped_to_active_work_and_full_log_continues():
 
 
 def test_cached_navigation_preserves_source_preview_and_manual_refresh():
-    panel = text('release_center_panel.py')
-    main = text('main.py')
+    from ui_contract_sources import read_release_sources
+    panel = read_release_sources(__file__)
+    main = read_window_sources(__file__)
     assert 'panel.refresh(force=False)' in main
     assert "getattr(self, '_navigation_cache_ready', False)" in panel
     assert "getattr(self, '_source_preview_signature', None) == signature" in panel
@@ -55,13 +57,14 @@ def test_cached_navigation_preserves_source_preview_and_manual_refresh():
 
 
 def test_source_discovery_reuse_does_not_bypass_backend_tests():
-    main = text('main.py')
+    main = read_window_sources(__file__)
     section = main.split('    def _start_automatic_stages(',1)[1].split('    def _remember_automatic_build(',1)[0]
     assert 'same_profile' in section
     assert 'self._automatic_source_ready(context)' in section
     assert 'self._check_expert_source()' in section
     assert "self._run_expert_action('test')" in main
-    assert 'matching_test_evidence(' in main
+    assert 'can_reuse_verified_test(' in main
+    assert 'matching_test_evidence(' in text('automatic_workflow_state.py')
 
 
 def test_section_classification():

@@ -49,10 +49,8 @@ def test_rechecks_source_report_recipe_and_artifact(tested_job):
     job = tested_job
     assert inspect_job(job)['verified_steps'] == ['source', 'test']
     artifact = job / 'output' / 'RunDows-1.2.3-Setup-x64.exe'
-    pe = bytearray(256)
-    pe[:2] = b'MZ'
-    pe[60:64] = (128).to_bytes(4, 'little')
-    pe[128:132] = b'PE\x00\x00'
+    from tests.pe_structure_fixture import structured_pe
+    pe = bytearray(structured_pe())
     artifact.write_bytes(pe)
     from common_artifact_receipt import create as receipt
     from tests.schema2_fixture import store_windows_candidate
@@ -118,10 +116,8 @@ def test_real_signatures_resume_without_resigning_or_duplicate_draft(tested_job,
     from automatic_draft_pipeline import continue_draft
     job = tested_job
     artifact = job / 'output' / 'RunDows-1.2.3-Setup-x64.exe'
-    pe = bytearray(256)
-    pe[:2] = b'MZ'
-    pe[60:64] = (128).to_bytes(4, 'little')
-    pe[128:132] = b'PE\x00\x00'
+    from tests.pe_structure_fixture import structured_pe
+    pe = bytearray(structured_pe())
     artifact.write_bytes(pe)
     commit = state(job)['steps']['source']['commit']
     record(job, 'build', {'artifact': artifact.name,

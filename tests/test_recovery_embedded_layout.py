@@ -1,10 +1,11 @@
 from pathlib import Path
+from ui_contract_sources import read_contract_module
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_recovery_is_embedded_not_dialog():
     panel = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
-    main = (ROOT / 'main.py').read_text(encoding='utf-8')
+    main = read_contract_module(__file__, 'main.py')
     assert 'class RecoveryPanel(QWidget)' in panel
     assert 'self.stage_stack.addWidget(self.recovery_panel)' in main
     assert 'self.recovery_panel.show()' not in main
@@ -14,7 +15,7 @@ def test_recovery_is_embedded_not_dialog():
 
 def test_managed_actions_are_embedded_in_expert_stages_not_legacy_tabs():
     panel = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
-    main = (ROOT / 'main.py').read_text(encoding='utf-8')
+    main = read_contract_module(__file__, 'main.py')
     assert "tabs.addTab(actions_tab, 'İşlem adımları')" not in panel
     assert "tabs.addTab(scrollable_content(job_tab), 'İş klasörü')" not in panel
     assert 'self.expert_action_pages[route] = page' in main

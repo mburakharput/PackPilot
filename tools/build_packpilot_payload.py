@@ -10,6 +10,8 @@ from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+if (ROOT / 'packpilot_core' / 'modules').is_dir():
+    sys.path.insert(0, str(ROOT / 'packpilot_core' / 'modules'))
 
 from generic_exe import python_build
 from generic_windows_setup import valid_version

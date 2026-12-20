@@ -50,7 +50,7 @@ def test_large_workspace_without_version_can_read_late_installer(monkeypatch):
 
 
 def test_source_with_complete_card_does_not_fetch_installers(monkeypatch):
-    files = {'pyproject.toml': '[project]\nname="example"\nversion="1.2.3"\n',
+    files = {'pyproject.toml': '[project]\nname="example"\nversion="1.2.3"\nauthors=[{name="Example Publisher"}]\n',
              'tools/setup.iss': '[Setup]\nAppVersion=999.0\n'}
     calls = emulate(monkeypatch, files)
     profile = github.preview_repository('fixture/product')

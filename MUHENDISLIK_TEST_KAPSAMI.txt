@@ -1,0 +1,14 @@
+Linux/Python, QT_QPA_PLATFORM=offscreen PYTEST_DISABLE_PLUGIN_AUTOLOAD=1.
+
+Grup A: 439 passed, 3 skipped in 9.29s (40 modül)
+python tools/run_audit_tests.py -q --maxfail=0 --tb=short tests/test_r438_general_hardening.py tests/test_r438_rust_packaging_adapter.py tests/test_r438_rust_extended_adapters.py tests/test_r438_rust_source_context.py tests/test_r438_engineering_review.py tests/test_r218_source_upload_and_technology.py tests/test_r372_shared_stage_session.py tests/test_r428_nested_node_validation.py tests/test_signing_manager.py tests/test_signature_verify.py tests/test_secure_update_1319.py tests/test_tool_check.py test_common_operation_queue.py test_common_windows_test_center.py test_windows_test_executor.py test_windows_test_assertions.py tests/test_r290_manual_suite_and_receipt.py tests/test_r293_suite_profiles.py tests/test_r364_kapcatch_component_gate.py tests/test_r438_common_release_config_binding.py tests/test_auto_release_readiness.py tests/test_automatic_signing.py tests/test_candidate_validation.py tests/test_final_windows_collision_and_pages.py tests/test_fresh_workflow.py tests/test_generic_managed_jobs_1321.py tests/test_generic_test_receipt.py tests/test_r166_generic_output_stage.py tests/test_r167_generic_job_delivery.py tests/test_r175_generic_windows_session.py tests/test_r305_regression_contract.py tests/test_ready_package_pipeline_1320.py tests/test_recovered_features.py tests/test_recovery_pipeline_integration.py tests/test_release_source_gates_1320.py tests/test_self_desktop_contract_1322.py tests/test_signed_package_import.py tests/test_teacher_managed_build_route.py tests/test_updater_launcher_1322.py tests/test_verified_jobs_1319.py
+
+Grup B: 111 passed in 1.73s (17 modül)
+python tools/run_audit_tests.py -q --maxfail=0 --tb=short tests/test_external_local_signing_r438.py tests/test_github_source_sync.py tests/test_r178_private_default_and_queue.py tests/test_r351_contract_queue_handoff.py tests/test_r378_queue_verified_reuse.py tests/test_r379_queue_local_source_identity.py tests/test_r382_correlated_queue_journal.py tests/test_r113_recipe_security_and_reuse.py tests/test_r139_common_recovery_and_recipe.py tests/test_r194_rust_source_intelligence.py tests/test_signing_attestation.py tests/test_artifact_guard.py tests/test_github_pr_gate.py tests/test_github_pr_merge.py tests/test_release_candidate.py tests/test_release_version_guard.py tests/test_r363_verified_expert_sign_progress.py
+
+Test profil değişikliğinden sonra tekrar: 4 passed in 0.10s (A grubunda zaten sayıldı)
+python tools/run_audit_tests.py -q tests/test_r293_suite_profiles.py
+
+Grup B ilk toplamada tests/test_approved_setup.py PySide6 bulunmadığından ModuleNotFoundError verdi. Bu modül B grubunun tekrarından çıkarıldı; kaynak ve tam test profilinde korunuyor.
+
+Toplam benzersiz başarılı test: 550; atlanan: 3. Tam regresyon ve gerçek Windows kabulü çalıştırılmadı.

@@ -23,7 +23,7 @@ def test_real_managed_tests_are_primary_and_windows_evidence_is_advanced():
     assert "self.recovery_panel.run(key)" in MAIN
 
 def test_no_unearned_test_evidence():
-    assert "else 'Henüz çalıştırılmadı'" in STAGES
+    assert "TestState.MISSING: 'Henüz çalıştırılmadı'" in STAGES
     assert "else 'Test çıktısı ve çıkış kodu henüz yok'" in STAGES
     assert "if field == 'Test yöntemi':" in STAGES
 

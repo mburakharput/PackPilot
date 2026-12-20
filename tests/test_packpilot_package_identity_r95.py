@@ -36,7 +36,7 @@ def test_self_package_and_archive_identity_remain_verified(tmp_path):
         metadata = json.loads(archive.read("PACKAGE_INFO.json"))
         assert metadata["name"] == "PackPilot"
         assert metadata["version"] == version
-        assert {name for name in archive.namelist() if name.lower().endswith('.md')} == {'README.md', 'TEKNIK_RAPOR.md'}
+        assert {name for name in archive.namelist() if name.lower().endswith('.md')} == {'README.md'}
         assert {'build-windows.ps1', 'windows-build.json', 'tools/build_packpilot_payload.py'}.issubset(archive.namelist())
         assert not any(name.startswith(('docs/', 'SHA256-MANIFEST-R')) for name in archive.namelist())
 

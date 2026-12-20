@@ -6,13 +6,7 @@ Never mark a future action as done simply because the user visited its page.
 """
 from dataclasses import dataclass, field
 
-ROUTES = (
-    'expert-source', 'expert-config', 'expert-customize', 'expert-test',
-    'expert-build', 'expert-package', 'expert-sign', 'expert-release',
-)
-TITLES = (
-    'Kaynak', 'Proje', 'Paket ayarı', 'Test', 'Derleme', 'Paketleme', 'İmza', 'Yayın',
-)
+from core_workflow_evidence import ROUTES, TITLES
 # These are activity labels, NOT promises that the operation ran.
 ACTIVITIES = {
     'expert-source': (('select', 'Kaynağı ve uygulamayı seç'), ('inspect', 'Kaynak bütünlüğünü kontrol et'),
@@ -24,15 +18,15 @@ ACTIVITIES = {
                          ('output', 'Çıktı hedefini ve ayarları doğrula')),
     'expert-test': (('run', 'Proje testlerini başlat'), ('results', 'Test sonuçlarını topla'),
                     ('receipt', 'Kaynak/commit ile test kanıtını eşleştir')),
-    'expert-build': (('run', 'Derlemeyi başlat'), ('output', 'Derleme çıktısını bul'),
+    'expert-build': (('run', 'Derleme ve paketlemeyi başlat'), ('output', 'Derleme çıktısını bul'),
                      ('receipt', 'Derleme makbuzunu ve sürümü doğrula')),
-    'expert-package': (('method', 'Paket biçimini belirle'), ('produce', 'Paketi hazırla'),
+    'expert-package': (('method', 'Çıktı biçimini doğrula'), ('produce', 'Paket çıktısını doğrula'),
                        ('integrity', 'Dosya bütünlüğü ve SHA-256 kontrolü')),
     'expert-sign': (('key', 'Güvenilir imza anahtarı gerekli'), ('sign', 'Doğrulanmış paketi imzala'),
                     ('verify', 'İmzayı ve paket özetini yeniden doğrula')),
     'expert-release': (('target', 'GitHub depo ve sürüm hedefini kontrol et'),
-                       ('mode', 'İlk yayın veya güncelleme seçimi'),
                        ('draft', 'İmzalı taslağı oluştur ve uzaktan doğrula'),
+                       ('mode', 'İlk yayın veya güncelleme seçimi'),
                        ('approval', 'Son yayın için açık onay'),
                        ('verify', 'Yayımlanan dosyaları uzaktan doğrula')),
 }
@@ -90,6 +84,10 @@ class SubstepLedger:
         # The most recently observed *real* event owns the live footer.
         # A dict assignment to an existing key does not update its order.
         # Move it to the end so an older failure/prompt cannot mask new work.
+        if route == 'expert-release' and state in ('Çalışıyor', 'İşlem bekleniyor'):
+            for event, (prior, _) in tuple(self.events.items()):
+                if event[0] == route and event[1] != key and prior in ('Çalışıyor', 'İşlem bekleniyor'):
+                    del self.events[event]
         self.events.pop((route, key), None)
         self.events[(route, key)] = (state, str(detail)[:200])
 
@@ -126,10 +124,6 @@ class SubstepLedger:
             status, detail = self.events.get((route, key), ('Bekliyor', ''))
             if route == 'expert-sign' and key == 'key' and not key_ready and status == 'Bekliyor':
                 status, detail = 'İşlem bekleniyor', 'İmzalama anahtarı tanımlanmalı'
-            if route == 'expert-release' and key == 'mode' and status == 'Bekliyor':
-                status, detail = 'İşlem bekleniyor', 'İlk yayın veya güncelleme seçimi bekleniyor'
-            if route == 'expert-release' and key == 'approval' and status == 'Bekliyor':
-                status, detail = 'İşlem bekleniyor', 'Açık yayın onayı gerekli'
             # Never auto-complete pending decisions from a stage-wide flag:
             # only explicit events or a recorded, validated gate may do that.
             rows.append({'key': key, 'title': title, 'status': status, 'detail': detail})
@@ -368,6 +362,23 @@ def store_host_journal(host):
     except (OSError, ValueError):
         return False
 
+def record_verification_failure(host, route, keys, detail, *, cancelled=False):
+    """Revoke stale green UI rows after a terminal verification check fails.
+
+    Only the failed check's own rows change; previous unrelated evidence is
+    neither deleted nor promoted. This helper never affects backend receipts.
+    """
+    ledger = getattr(host, '_automatic_live_ledger' if getattr(host, 'usage_mode', '') == 'automatic'
+                     else '_expert_substep_ledger', None)
+    if ledger is None:
+        return False
+    state = 'Durduruldu' if cancelled else 'Başarısız'
+    for key in keys:
+        ledger.set(route, key, state, detail)
+    store_host_journal(host)
+    return True
+
+
 def source_bound_identity(context, *, commit='', local_receipt=None, version='', component=''):
     """Distinct read-only journal identities for GitHub and local sources.
 
@@ -431,7 +442,7 @@ def observation_routes(message):
                         'İmzalama kanıtı geçersiz:', 'İmza başarısız;')):
         return ('expert-sign',)
     if line.startswith(('CANDIDATE_DRAFT_VERIFIED=', 'UNIVERSAL_RELEASE_VERIFIED=',
-                        'CLEAN_RELEASE_VERIFIED=', 'EXPERT_RELEASE_STAGE=')):
+                        'CLEAN_RELEASE_VERIFIED=', 'EXPERT_RELEASE_STAGE=', 'EXPERT_RELEASE_CHECK=')):
         return ('expert-release',)
     return ()
 
@@ -444,13 +455,13 @@ def observe_all_stage_events(ledger, message):
 
 def verified_stage_rows(ledger, route, *, identity, evidence, key_ready=False):
     ledger.bind(identity)
-    if evidence.get(route, False):
+    if evidence.get(route) is True:
         ledger.record_gate(route)
         # The source is a single target: no explicit component decision was
         # needed. Represent the non-operation as skipped, not completed.
         if route == 'expert-source' and ('expert-source', 'component') not in ledger.events:
             ledger.set(route, 'component', 'Atlandı', 'Bağımsız bileşen seçimi gerekmedi')
-    return ledger.rows(route, bool(evidence.get(route, False)), key_ready)
+    return ledger.rows(route, evidence.get(route) is True, key_ready)
 
 
 def observe_backend_line(ledger, route, message):
@@ -558,7 +569,20 @@ def observe_backend_line(ledger, route, message):
             keys = mapping.get(action, ())
             if 1 <= number <= len(keys):
                 key = keys[number - 1]
+                # A final publication rechecks earlier evidence, but must not
+                # downgrade a verified draft/target or an accepted decision.
+                previous = ledger.events.get((route, key), ('', ''))[0]
+                if action == 'publish' and key != 'verify' and previous == 'Tamamlandı':
+                    return False
                 updates = ((key, 'Çalışıyor', f'{"Yayın taslağı" if action == "draft" else "Son yayın"} · {number}/5. adım yürütülüyor'),)
+        elif line == 'EXPERT_RELEASE_CHECK=target':
+            updates = (('target', 'Tamamlandı', 'Depo ve hedef etiketi yayın güven profiliyle doğrulandı.'),)
+        elif line in ('EXPERT_RELEASE_CHECK=mode:first', 'EXPERT_RELEASE_CHECK=mode:update'):
+            updates = (('mode', 'Tamamlandı', 'İlk yayın' if line.endswith(':first') else 'Güncelleme'),)
+        elif line == 'EXPERT_RELEASE_CHECK=draft':
+            updates = (('draft', 'Tamamlandı', 'Mevcut GitHub taslağı yeniden doğrulandı.'),)
+        elif line == 'EXPERT_RELEASE_CHECK=approval':
+            updates = (('approval', 'Tamamlandı', 'Paket ve GitHub hedefi için son yayın onayı doğrulandı.'),)
         elif line.startswith('CANDIDATE_DRAFT_VERIFIED='):
             updates = (('draft', 'Çalışıyor', 'Taslak dosyaları uzaktan doğrulanıyor'),)
         elif line.startswith('UNIVERSAL_RELEASE_VERIFIED='):
@@ -622,6 +646,9 @@ def display_expert_substeps(host, route):
     """Render the current expert page in the existing compact journal widget."""
     if route not in ROUTES or not hasattr(host, 'journal_stage_rows'):
         return
+    from release_progress_ui import release_worker_journal_active
+    if route == 'expert-release' and release_worker_journal_active(host):
+        return  # The real current release worker plan owns the journal.
     # A live worker provides its actual progress; substep status is a
     # separate view and may refresh from those same worker events.
     from expert_stage_gate import evidence as stage_evidence
@@ -716,6 +743,7 @@ def publication_choice(host, state, label='', *, key='mode'):
         ledger = SubstepLedger()
         target._expert_substep_ledger = ledger
     try:
+        target._release_decision_journal_active = True
         ledger.set('expert-release', key, state, label)
         # The approval dialog runs before the publish subprocess starts.
         # Keep the footer synchronized with the actual pending user decision,

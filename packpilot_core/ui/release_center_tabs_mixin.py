@@ -1,0 +1,1012 @@
+"""Tab and section UI builders for ReleaseCenterPanel."""
+from action_layout import ActionGridLayout
+from source_drop_widgets import AutomaticSourceDropField
+from PySide6.QtWidgets import QAbstractItemView
+from PySide6.QtWidgets import QComboBox
+from PySide6.QtWidgets import QFormLayout
+from PySide6.QtWidgets import QFrame
+from PySide6.QtWidgets import QGridLayout
+from PySide6.QtWidgets import QHBoxLayout
+from PySide6.QtWidgets import QHeaderView
+from PySide6.QtWidgets import QLabel
+from PySide6.QtWidgets import QLineEdit
+from PySide6.QtWidgets import QListView
+from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QPlainTextEdit
+from PySide6.QtWidgets import QPushButton
+from PySide6.QtWidgets import QSizePolicy
+from PySide6.QtWidgets import QTableWidget
+from PySide6.QtWidgets import QVBoxLayout
+from PySide6.QtWidgets import QWidget
+from PySide6.QtCore import Qt
+from source_drop_widgets import SetupDropField
+
+
+class ReleaseCenterTabsMixin:
+    def _make_source_publish_tab(self):
+        """Release-specific source preparation, without entering Automatic Mode."""
+        panel = QWidget()
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(16, 14, 16, 16)
+        layout.setSpacing(12)
+        layout.addWidget(self._release_section(
+            'Kaynak ve paket hazırlığı',
+            'Yerel klasör/ZIP veya GitHub deposu seçin. Önce kaynak doğrulanır; yayın için ayrıca onay gerekir.'))
+        form = QFormLayout()
+        form.setLabelAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        form.setHorizontalSpacing(12)
+        form.setVerticalSpacing(12)
+        form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        form.setRowWrapPolicy(QFormLayout.WrapLongRows)
+        self.source_release_app = QLabel('Uygulama seçin')
+        self.source_release_app.setObjectName('releaseSourceApplication')
+        form.addRow('Uygulama', self.source_release_app)
+        # Source-first: registration is not required to browse or inspect a ZIP/folder.
+        self.source_release_app.hide()
+        form.labelForField(self.source_release_app).hide()
+        self.source_release_version = QLineEdit()
+        self.source_release_version.setMaximumWidth(520)
+        self.source_release_version.setFixedHeight(44)
+        self.source_release_version.setPlaceholderText('Örn. 1.0.18')
+        self.source_release_version.setToolTip('Yalnız bu yayın hazırlığı için ortak sürüm alanına aktarılır.')
+        form.addRow('Yeni sürüm', self.source_release_version)
+        self.source_release_version.hide()  # Revealed after source inspection, not before.
+        self.source_release_version_label = form.labelForField(self.source_release_version)
+        self.source_release_version_label.hide()
+        source_choice = QHBoxLayout()
+        self.source_release_github = QPushButton('GitHub')
+        self.source_release_local = QPushButton('Klasör / ZIP')
+        source_choice.setSpacing(10)
+        for button in (self.source_release_github, self.source_release_local):
+            button.setObjectName('workflowModeButton')
+            button.setCheckable(True)
+            button.setMinimumWidth(0)
+            button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            button.setFixedHeight(44)
+            source_choice.addWidget(button, 1)
+        self.source_release_github.clicked.connect(lambda: self._set_source_publish_mode('github'))
+        self.source_release_local.clicked.connect(lambda: self._set_source_publish_mode('computer'))
+        form.addRow('Kaynak türü', source_choice)
+        path_row = QHBoxLayout()
+        self.source_release_path = QLineEdit()
+        self.source_release_path.setReadOnly(True)
+        self.source_release_path.setFixedHeight(44)
+        self.source_release_path.setPlaceholderText('Klasör veya ZIP seçin — uygulama kaydı gerekmez')
+        path_row.addWidget(self.source_release_path, 1)
+        self.source_release_browse = QPushButton('Seç…')
+        self.source_release_browse.setFixedHeight(44)
+        self.source_release_browse.setMinimumWidth(104)
+        self.source_release_browse.clicked.connect(self._choose_source_publish_path)
+        path_row.addWidget(self.source_release_browse)
+        form.addRow('Kaynak', path_row)
+        layout.addLayout(form)
+        layout.addWidget(self._release_section(
+            'Kaynak ön kontrolü', 'Seçimin ardından algılanan uygulama, sürüm ve teknoloji burada gösterilir.'))
+        self.source_release_detected = QLabel('')
+        self.source_release_detected.setObjectName('releaseSourceDetected')
+        self.source_release_detected.setWordWrap(True)
+        self.source_release_detected.hide()  # No empty placeholder before source inspection.
+        layout.addWidget(self.source_release_detected)
+        self.source_release_status = QLabel('Kaynak seçin.')
+        self.source_release_status.setObjectName('subtitle')
+        self.source_release_status.setWordWrap(True)
+        layout.addWidget(self.source_release_status)
+        self.source_release_start = QPushButton('Kaynağı test et ve paketle')
+        self.source_release_start.setObjectName('primaryButton')
+        self.source_release_start.setMinimumHeight(44)
+        self.source_release_start.setMinimumWidth(0)
+        self.source_release_start.setMaximumWidth(520)
+        self.source_release_start.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.source_release_start.clicked.connect(self._start_source_publish)
+        layout.addWidget(self.source_release_start)
+        self.source_release_register = QPushButton('Kaynağı uygulama olarak kaydet')
+        self.source_release_register.clicked.connect(self._register_local_release_source)
+        self.source_release_register.setMinimumHeight(44)
+        self.source_release_register.hide()
+        layout.addWidget(self.source_release_register)
+        warning = QLabel('ⓘ  Bu ekranda kaynak seçimi otomatik GitHub yayını oluşturmaz. Test, imza ve yayın kanıtları ayrı denetlenir.')
+        warning.setObjectName('releaseChooserSubtitle')
+        warning.setWordWrap(True)
+        layout.addWidget(warning)
+        layout.addStretch(1)
+        return panel
+
+    def _make_home_tab(self):
+        """Compact, accessible task chooser sized for the actual workspace."""
+        panel = QWidget()
+        panel.setObjectName('releaseChooserBody')
+        outer = QVBoxLayout(panel)
+        outer.setContentsMargins(16, 12, 16, 12)
+        outer.setSpacing(12)
+        heading = QLabel('Yayın işlemini seçin')
+        heading.setObjectName('releaseChooserHeading')
+        outer.addWidget(heading)
+        subtitle = QLabel('Önce uygulamayı seçin, ardından hazırlamak istediğiniz işlemi açın.')
+        subtitle.setObjectName('releaseChooserSubtitle')
+        subtitle.setWordWrap(True)
+        outer.addWidget(subtitle)
+        sbom_row = QHBoxLayout()
+        self.security_sbom_button = QPushButton('Güvenlik & SBOM Tara (CycloneDX / SPDX)')
+        self.security_sbom_button.setObjectName('releaseSecuritySbomButton')
+        self.security_sbom_button.clicked.connect(self._start_security_sbom_audit)
+        self.security_sbom_status = QLabel('')
+        self.security_sbom_status.setObjectName('releaseSecuritySbomStatus')
+        self.security_sbom_status.setWordWrap(True)
+        sbom_row.addWidget(self.security_sbom_button)
+        sbom_row.addWidget(self.security_sbom_status, 1)
+        outer.addLayout(sbom_row)
+
+        self.home_application = QComboBox(panel)
+        self.home_application.setObjectName('releaseHomeApplication')
+        self.home_application.setAccessibleName('Yayın için uygulama seçin')
+        self.home_application.setFixedHeight(44)
+        self.home_application.setMaximumWidth(520)
+        self.home_application.setMinimumWidth(0)
+        self.home_application.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.home_application.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.home_application.setMinimumContentsLength(22)
+        self.home_application.setMaxVisibleItems(7)
+        view = QListView(self.home_application)
+        view.setUniformItemSizes(True)
+        view.setTextElideMode(Qt.ElideRight)
+        view.setMaximumHeight(7 * 38)
+        self.home_application.setView(view)
+        self.home_application.addItem('Uygulama seçin…', '')
+        self.home_application.currentIndexChanged.connect(self._home_application_changed)
+        # Match Automatic Mode: the same category and active application catalog.
+        # A category here is a filter, not an additional persistent project list.
+        selection = QGridLayout()
+        selection.setHorizontalSpacing(12)
+        selection.setVerticalSpacing(6)
+        self.home_category_label = QLabel('Kategori')
+        self.home_category_label.setObjectName('releaseFieldCaption')
+        self.home_application_label = QLabel('Uygulama')
+        self.home_application_label.setObjectName('releaseFieldCaption')
+        self.home_category = QComboBox(panel)
+        self.home_category.setObjectName('releaseHomeCategory')
+        self.home_category.setFixedHeight(44)
+        self.home_category.setMinimumWidth(0)
+        self.home_category.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        for index in range(self.host.category_choice.count()):
+            self.home_category.addItem(self.host.category_choice.itemText(index))
+        self.home_category.currentIndexChanged.connect(self._home_category_changed)
+        selection.addWidget(self.home_category_label, 0, 0)
+        selection.addWidget(self.home_application_label, 0, 1)
+        selection.addWidget(self.home_category, 1, 0)
+        selection.addWidget(self.home_application, 1, 1)
+        selection.setColumnStretch(0, 1)
+        selection.setColumnStretch(1, 1)
+        self.home_selection_grid = selection
+        outer.addLayout(selection)
+        # Follow category changes made from Expert or Automatic Mode as well.
+        self.host.category_choice.currentIndexChanged.connect(self._sync_home_application)
+        self.home_selection_summary = QLabel('Uygulama seçilmedi · İşlem türünü seçerek devam edebilirsiniz.')
+        self.home_selection_summary.setObjectName('releaseSelectionSummary')
+        self.home_selection_summary.setWordWrap(True)
+        outer.addWidget(self.home_selection_summary)
+        self.home_source_intelligence = QLabel('Kaynak tanıma: geçerli önizleme yok.')
+        self.home_source_intelligence.setObjectName('releaseHomeIntelligenceSummary')
+        self.home_source_intelligence.setTextFormat(Qt.PlainText)
+        self.home_source_intelligence.setWordWrap(True)
+        outer.addWidget(self.home_source_intelligence)
+        self.component_choice = QComboBox()
+        self.component_choice.setAccessibleName('Uygulama bileşeni')
+        self.component_choice.setMinimumHeight(40)
+        self.component_choice.currentIndexChanged.connect(self.host._select_source_component)
+        self.component_choice.hide()
+        outer.addWidget(self.component_choice)
+        self.logo_choice = QComboBox()
+        self.logo_choice.setAccessibleName('Uygulama simgesi')
+        self.logo_choice.setMinimumHeight(40)
+        self.logo_choice.currentIndexChanged.connect(self.host._select_source_logo)
+        self.logo_choice.hide()
+        outer.addWidget(self.logo_choice)
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(12)
+        cards = (
+            ('Uygulamalarım', 'Kayıtlı uygulamaları ve depo bağlantılarını yönet.', 'expert-config',
+             lambda: self.host._navigation_activate_route('publish-projects')),
+            ('Paket Yayını', 'Setup dosyasını ve yayın kanıtlarını incele.', 'expert-package',
+             lambda: self._open_release_task(0)),
+            ('Kaynak Gönderimi', 'Yerel kaynak değişikliklerini önizle ve taslak PR aç.', 'expert-source',
+             lambda: self._open_release_task(6)),
+            ('PR Yönetimi', 'Açık ve taslak PR’ları, CI durumunu ve işlemleri incele.', 'expert-build',
+             lambda: self._open_release_task(self.source_pr_management_index)),
+            ('Sürümler', 'Taslak ve yayımlanmış sürümleri incele.', 'expert-release',
+             lambda: self._open_release_task(3)),
+        )
+        self.home_buttons = []
+        for title, detail, icon, action in cards:
+            card = self._navigation_card(title, detail, icon, featured=False)
+            card.clicked.connect(lambda checked=False, callback=action: callback())
+            self.home_buttons.append(card)
+        grid.setColumnStretch(0, 1)
+        grid.setColumnStretch(1, 1)
+        self.home_grid = grid
+        outer.addLayout(grid)
+        self._reflow_home_cards(2 if self.width() >= 760 else 1)
+        self._reflow_home_selection()
+        outer.addStretch(1)
+        return panel
+
+    def _make_publications_hub(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(16, 12, 16, 12)
+        layout.setSpacing(12)
+        heading = QLabel('Yayınlar ve taslaklar')
+        heading.setObjectName('releaseChooserHeading')
+        layout.addWidget(heading)
+        subtitle = QLabel('Taslakları, yayımlanmış sürümleri ve doğrulanmış paketleri tek yerden yönetin.')
+        subtitle.setObjectName('releaseChooserSubtitle')
+        subtitle.setWordWrap(True)
+        layout.addWidget(subtitle)
+        records = (
+            ('GitHub Taslakları', 'Taslak sürümleri ve dosyalarını listele', 'expert-release', 4),
+            ('Yayımlanmış Sürümler', 'Yayına alınmış sürümleri listele', 'expert-package', 5),
+            ('Tüm Sürümler', 'Taslak ve yayınları bir arada görüntüle', 'expert-config', 3),
+            ('İmzalı Paketten Devam', 'Doğrulanmış paket işinden devam et', 'expert-sign', 1),
+        )
+        self._hub_card_grid(layout, [(title, detail, route,
+            lambda checked=False, target=index: self._open_release_task(target))
+            for title, detail, route, index in records])
+        layout.addStretch(1)
+        return page
+
+    def _make_management_hub(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(16, 12, 16, 12)
+        layout.setSpacing(12)
+        heading = QLabel('Uygulama ve depo yönetimi')
+        heading.setObjectName('releaseChooserHeading')
+        layout.addWidget(heading)
+        subtitle = QLabel('Uygulama kayıtları, GitHub bağlantıları ve kaynak gönderimini yönetin.')
+        subtitle.setObjectName('releaseChooserSubtitle')
+        subtitle.setWordWrap(True)
+        layout.addWidget(subtitle)
+        self._hub_card_grid(layout, [
+            ('Uygulamalarım', 'Uygulama profilleri ve kayıtları', 'expert-config',
+                lambda checked=False: self.host._open_recovery()),
+            ('GitHub Projesi Tanıt', 'Kaynak deposunu incele ve uygulama olarak kaydet', 'expert-source',
+                lambda checked=False: self._open_release_task(self.repository_import_index)),
+            ('Depo ve Yayın Ayarları', 'Yayın deposu eşleştirmelerini düzenle', 'expert-release',
+                lambda checked=False: self._open_release_task(2)),
+            ('Kaynak Gönderimi', 'Özel depoya kaynak aktarımı', 'expert-build',
+                lambda checked=False: self._open_release_task(6)),
+        ])
+        layout.addStretch(1)
+        return page
+
+    def _make_versions_tab(self):
+        panel = QWidget()
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(16, 12, 16, 16)
+        layout.setSpacing(12)
+        layout.addWidget(self._release_section('GitHub sürüm kayıtları',
+            'Tüm sürümleri listeleyin; taslaklar ve yayımlanmış sürümler ayrı bölümlerden de görülebilir.'))
+        self.versions_app = QComboBox()
+        self.versions_app.setMinimumHeight(44)
+        self.versions_app.setAccessibleName('Sürümleri listelenecek uygulama')
+        self._version_app_choices = [self.versions_app]
+        self.versions_app.currentIndexChanged.connect(self._select_version_application)
+        layout.addWidget(self.versions_app)
+        self.versions_filter = QComboBox()
+        self.versions_filter.addItems(['Tüm sürümler', 'Taslaklar', 'Yayımlanmış sürümler'])
+        self.versions_filter.currentIndexChanged.connect(self._render_versions)
+        layout.addWidget(self.versions_filter)
+        self.versions_filter.hide()
+        self.versions_refresh = QPushButton('GitHub sürümlerini yenile')
+        self.versions_refresh.setMinimumHeight(44)
+        self.versions_refresh.setMaximumWidth(320)
+        self.versions_refresh.clicked.connect(self._load_versions)
+        layout.addWidget(self.versions_refresh)
+        self.versions_status = QLabel('Sürüm listesi isteğinizle GitHub’dan okunur. '
+            'Listelenen bir yayın, paket imzasının veya test kanıtlarının doğrulandığı anlamına gelmez.')
+        self.versions_status.setWordWrap(True)
+        layout.addWidget(self.versions_status)
+        self.versions_table = QTableWidget(0, 4)
+        self.versions_table.setHorizontalHeaderLabels(['Sürüm', 'Durum', 'Dosyalar', 'Depo'])
+        self.versions_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.versions_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.versions_table.horizontalHeader().setStretchLastSection(True)
+        self._style_release_versions_table(self.versions_table)
+        layout.addWidget(self.versions_table, 1)
+        sections = QHBoxLayout()
+        for label, mode in (('Taslaklar', 1), ('Yayımlanmış', 2)):
+            button = QPushButton(label)
+            button.setFixedSize(144, 44)
+            button.clicked.connect(lambda checked=False, target=mode: self._open_release_task(3 + target))
+            sections.addWidget(button)
+        sections.addStretch(1)
+        layout.addLayout(sections)
+        layout.addWidget(QLabel('Sürüm Ayrıntıları'))
+        self.version_details = QPlainTextEdit()
+        self.version_details.setReadOnly(True)
+        self.version_details.setMaximumHeight(150)
+        self.version_details.setPlaceholderText('Ayrıntıları görmek için bir sürüm satırı seçin.')
+        self.versions_table.currentCellChanged.connect(self._show_version_details)
+        layout.addWidget(self.version_details)
+        self._version_views = {0: {'table': self.versions_table, 'status': self.versions_status, 'refresh': self.versions_refresh}}
+        return panel
+
+    def _make_filtered_versions_tab(self, mode):
+        panel = QWidget()
+        layout = QVBoxLayout(panel)
+        title = 'Taslak yayınlar' if mode == 1 else 'Yayımlanmış sürümler'
+        layout.setContentsMargins(16, 12, 16, 16)
+        layout.setSpacing(12)
+        layout.addWidget(self._release_section(title,
+            'Henüz yayımlanmamış GitHub taslakları.' if mode == 1 else
+            'GitHub’da yayımlanmış sürümler; taslaklar bu listede gösterilmez.'))
+        app_choice = QComboBox()
+        app_choice.setMinimumHeight(44)
+        app_choice.setAccessibleName('Sürümleri listelenecek uygulama')
+        app_choice.currentIndexChanged.connect(self.versions_app.setCurrentIndex)
+        self._version_app_choices.append(app_choice)
+        layout.addWidget(app_choice)
+        refresh = QPushButton('Taslakları listele' if mode == 1 else 'Yayımlanmış sürümleri listele')
+        refresh.clicked.connect(self._load_versions)
+        refresh.setMinimumHeight(44)
+        refresh.setMaximumWidth(320)
+        layout.addWidget(refresh)
+        status = QLabel('Önce uygulama seçip listeleyin.')
+        status.setWordWrap(True)
+        layout.addWidget(status)
+        table = QTableWidget(0, 4)
+        table.setHorizontalHeaderLabels(['Sürüm', 'Durum', 'Dosyalar', 'Depo'])
+        table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        table.horizontalHeader().setStretchLastSection(True)
+        self._style_release_versions_table(table)
+        layout.addWidget(table, 1)
+        details = QPlainTextEdit()
+        details.setReadOnly(True)
+        details.setMaximumHeight(135)
+        details.setPlaceholderText('Bir sürüm seçerek GitHub kaydı ve dosya ayrıntılarını görün.')
+        view = {'table': table, 'status': status, 'refresh': refresh, 'details': details}
+        table.itemSelectionChanged.connect(lambda selected_mode=mode: self._show_filtered_version_details(selected_mode))
+        if mode == 1:
+            actions = QHBoxLayout()
+            actions.setSpacing(8)
+            verify = QPushButton('Seçili Taslağı Doğrula…')
+            publish = QPushButton('Seçili Taslaktan Yayına Devam Et…')
+            for button in (verify, publish):
+                button.setMinimumHeight(44)
+                button.setEnabled(False)
+                button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+                actions.addWidget(button)
+            verify.clicked.connect(lambda: self._resume_selected_draft('verify'))
+            publish.clicked.connect(lambda: self._resume_selected_draft('publish'))
+            table.itemSelectionChanged.connect(self._draft_selection_changed)
+            view['verify'] = verify
+            view['publish'] = publish
+            layout.addLayout(actions)
+            warning = QLabel('GitHub kaydı tek başına yayın kanıtı değildir. '
+                             'Devam etmek için aynı sürüme ait yerel, imzalı yayın işi ve açık yayın onayı gerekir.')
+            warning.setObjectName('releaseChooserSubtitle')
+            warning.setWordWrap(True)
+            layout.addWidget(warning)
+        layout.addWidget(details)
+        self._version_views[mode] = view
+        return panel
+
+    def _make_source_tab(self):
+        panel = QWidget()
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(16, 12, 16, 16)
+        layout.setSpacing(12)
+        # The page heading and four-step timeline already identify this
+        # workflow. Do not repeat them inside an oversized decorative box.
+        source_intro = QLabel('Kaynağı ve özel hedef depoyu doğrulayın; ardından değişiklikleri inceleyip taslak PR hazırlayın.')
+        source_intro.setObjectName('releaseChooserSubtitle')
+        source_intro.setWordWrap(True)
+        layout.addWidget(source_intro)
+        # The source-sending page must not rely on an invisible selection on
+        # the publishing chooser: users can pick the canonical app right here.
+        source_selection = QHBoxLayout()
+        source_selection.setSpacing(10)
+        source_app_label = QLabel('Uygulama')
+        self.source_app_choice = QComboBox()
+        self.source_app_choice.setObjectName('releaseSourceApplicationChoice')
+        self.source_app_choice.setAccessibleName('Doğrulanacak uygulama ve depo')
+        self.source_app_choice.setFixedHeight(44)
+        self.source_app_choice.setMinimumWidth(0)
+        self.source_app_choice.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.source_app_choice.addItem('Uygulama seçin…', '')
+        self.source_app_choice.currentIndexChanged.connect(self._source_application_changed)
+        source_selection.addWidget(source_app_label)
+        source_selection.addWidget(self.source_app_choice, 1)
+        layout.addLayout(source_selection)
+        # Same numbered-circle language as the approved EXE publishing page.
+        # These markers indicate the current UI step, not successful PR publication.
+        source_steps = QFrame(panel)
+        source_steps.setObjectName('releaseArtifactStepsPanel')
+        source_steps_row = QHBoxLayout(source_steps)
+        source_steps_row.setContentsMargins(12, 10, 12, 10)
+        source_steps_row.setSpacing(7)
+        self.source_flow_dots = []
+        self.source_flow_captions = []
+        self.source_flow_connectors = []
+        self._source_flow_verified = set()
+        for number, caption in enumerate(('Kaynak seç', 'Depoyu doğrula',
+                                          'Değişiklikleri incele', 'Taslak PR',
+                                          'İncelemeye hazır yap', 'Birleştir'), 1):
+            dot = QLabel(str(number))
+            dot.setObjectName('releaseArtifactStepDot')
+            dot.setProperty('activeStep', number == 1)
+            dot.setAlignment(Qt.AlignCenter)
+            dot.setFixedSize(32, 32)
+            source_steps_row.addWidget(dot)
+            description = QLabel(caption)
+            description.setObjectName('releaseArtifactStepCaption')
+            dot.setToolTip(caption)
+            dot.setAccessibleName(f'{number}. {caption}')
+            source_steps_row.addWidget(description)
+            self.source_flow_captions.append(description)
+            self.source_flow_dots.append(dot)
+            if number != 6:
+                line = QFrame()
+                line.setObjectName('releaseArtifactStepConnector')
+                line.setFixedHeight(1)
+                source_steps_row.addWidget(line, 1)
+                self.source_flow_connectors.append(line)
+        layout.addWidget(source_steps)
+        # Approved compact layout: source and target repository side by side.
+        # No separate screen, no second set of selectors.
+        source_target_row = QHBoxLayout()
+        self.source_target_row = source_target_row
+        source_target_row.setSpacing(10)
+        source_card = QFrame(panel)
+        source_card.setObjectName('releaseArtifactInspectionCard')
+        source_card_layout = QVBoxLayout(source_card)
+        source_card_layout.setContentsMargins(10, 8, 10, 10)
+        source_card_layout.setSpacing(6)
+        source_card_layout.addWidget(QLabel('Kaynak Seçimi'))
+        self.source_folder = AutomaticSourceDropField()
+        self.source_folder.setReadOnly(True)
+        self.source_folder.sourceDropped.connect(self._accept_source_upload_path)
+        self.source_folder.sourcePickerRequested.connect(self._choose_source_upload_path)
+        self.source_folder.setFixedHeight(44)
+        self.source_folder.setPlaceholderText('ZIP / RAR / 7z / klasör sürükleyin')
+        source_folder_row = QHBoxLayout()
+        source_folder_row.setSpacing(6)
+        self.source_folder.setMinimumWidth(0)
+        self.source_folder.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        source_folder_row.addWidget(self.source_folder, 1)
+        self.source_folder_choose_button = QPushButton('Dosya seç…')
+        self.source_folder_choose_button.setObjectName('releaseArtifactActionButton')
+        # Keep the source drop/preview area wide; the picker is the compact action.
+        # Exempt this button from the global 320px action-width standard.
+        self.source_folder_choose_button.setProperty('skipButtonStandardization', True)
+        self.source_folder_choose_button.setFixedSize(124, 44)
+        self.source_folder_choose_button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.source_folder_choose_button.clicked.connect(self._choose_source_upload_path)
+        source_folder_row.addWidget(self.source_folder_choose_button, 0)
+        source_card_layout.addLayout(source_folder_row)
+        source_target_row.addWidget(source_card, 1)
+        target_card = QFrame(panel)
+        target_card.setObjectName('releaseArtifactInspectionCard')
+        target_layout = QVBoxLayout(target_card)
+        target_layout.setContentsMargins(10, 8, 10, 10)
+        target_layout.setSpacing(6)
+        target_layout.addWidget(QLabel('Hedef Özel Depo'))
+        self.source_target = QLabel('Özel hedef GitHub deposu: Uygulama seçin.')
+        self.source_target.setWordWrap(True)
+        self.source_target.setObjectName('releaseSelectionSummary')
+        target_layout.addWidget(self.source_target, 1)
+        repo_verification = QHBoxLayout()
+        repo_verification.setSpacing(6)
+        self.source_repo_verification_status = QLabel('Henüz doğrulanmadı')
+        self.source_repo_verification_status.setObjectName('releaseChooserSubtitle')
+        self.source_repo_verification_status.setWordWrap(True)
+        self.source_repo_verification_status.setMinimumWidth(0)
+        self.source_repo_verification_status.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.source_repo_verification_status.setAccessibleName('Hedef GitHub deposu doğrulama durumu')
+        repo_verification.addWidget(self.source_repo_verification_status, 1)
+        self.source_repo_verify_button = QPushButton('Doğrula')
+        self.source_repo_verify_button.setObjectName('releaseArtifactActionButton')
+        self.source_repo_verify_button.setMinimumHeight(44)
+        self.source_repo_verify_button.setProperty('skipButtonStandardization', True)
+        self.source_repo_verify_button.setFixedWidth(106)
+        self.source_repo_verify_button.clicked.connect(self._verify_private_source_repository)
+        repo_verification.addWidget(self.source_repo_verify_button)
+        target_layout.addLayout(repo_verification)
+        source_target_row.addWidget(target_card, 1)
+        source_card.setMinimumWidth(0)
+        target_card.setMinimumWidth(0)
+        layout.addLayout(source_target_row)
+        self.source_zip_mode = QComboBox()
+        self.source_zip_mode.setAccessibleName('ZIP gönderim biçimi')
+        self.source_zip_mode.addItem('ZIP’i aç ve kaynak dosyalarını gönder', 'zip-files')
+        self.source_zip_mode.addItem('ZIP’i tek arşiv dosyası olarak gönder', 'zip-archive')
+        self.source_zip_mode.hide()
+        layout.addWidget(self.source_zip_mode)
+        mode_label = QLabel('GitHub kaynak gönderme yöntemi')
+        layout.addWidget(mode_label)
+        self.source_upload_method = QComboBox()
+        self.source_upload_method.setAccessibleName('Kaynak gönderme yöntemi')
+        self.source_upload_method.addItem('Mevcut depoyu güncelle · eski dosyalar korunur', 'update')
+        self.source_upload_method.addItem('Depoyu kaynakla eşitle · eski dosyalar için silme önizlemesi', 'sync')
+        self.source_upload_method.setMinimumHeight(44)
+        self.source_upload_method.currentIndexChanged.connect(lambda: self._set_source_active_step(2))
+        layout.addWidget(self.source_upload_method)
+        self.source_upload_note = QLabel(
+            'Eşitleme: Kaynakta bulunmayan izlenen dosyaların silinmesi önerilir; '
+            '.github, güven dosyaları ve depo ayarları korunur. '
+            'Silme listesi önizlemeden sonra ayrıca onaylanır.')
+        self.source_upload_note.setWordWrap(True)
+        self.source_upload_note.setObjectName('releaseChooserSubtitle')
+        layout.addWidget(self.source_upload_note)
+        self.source_folder.textChanged.connect(lambda path: self.source_zip_mode.hide())
+        self.source_zip_mode.currentIndexChanged.connect(lambda: self._set_source_active_step(2))
+        layout.addWidget(self._source_instruction('Değişiklikleri incele ve onayla',
+            'Test Merkezi sonucu bu gönderimde doğrulanmaz. Test yapılmamış kaynak da güvenlik kontrollerinden geçerek taslak PR olarak gönderilebilir. Ön inceleme ve açık kullanıcı onayı zorunludur.'))
+        controls = QGridLayout()
+        controls.setHorizontalSpacing(10)
+        controls.setVerticalSpacing(8)
+        download = QPushButton('Güncel kaynağı indir')
+        download.clicked.connect(self._download_source)
+        inspect = QPushButton('Değişiklikleri incele')
+        inspect.clicked.connect(lambda: self._source_action(False))
+        # Source PR is not gated by Test Merkezi evidence; secure source checks still run.
+        upload = QPushButton('Taslak PR oluştur')
+        upload.clicked.connect(lambda: self._source_action(True))
+        self.source_action_buttons = (download, inspect, upload)
+        for index, button in enumerate(self.source_action_buttons):
+            button.setObjectName('releaseArtifactPrimaryButton' if button is inspect else 'releaseArtifactActionButton')
+            # This is a three-column responsive row, not a 320px standard action.
+            button.setProperty('skipButtonStandardization', True)
+            button.setMinimumHeight(44)
+            button.setMinimumWidth(0)
+            button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            controls.addWidget(button, 0, index)
+            controls.setColumnStretch(index, 1)
+        self.source_action_grid = controls
+        layout.addLayout(controls)
+        # Source PR chain reuses the same GitHub listing/action implementation
+        # as PR Management, including live merge gates and explicit approval.
+        chain_heading = QLabel('PR Zinciri · Taslak → İncelemeye hazır → Ana depoya birleştir')
+        chain_heading.setObjectName('releaseArtifactSectionHeading')
+        layout.addWidget(chain_heading)
+        chain_row = QHBoxLayout()
+        chain_row.setSpacing(8)
+        self.source_chain_pr = QComboBox()
+        self.source_chain_pr.setAccessibleName('Kaynak Gönderimi için mevcut PR seçimi')
+        self.source_chain_pr.setMinimumHeight(44)
+        self.source_chain_pr.addItem('PR listesini yenileyin…', None)
+        self.source_chain_pr.currentIndexChanged.connect(self._source_chain_pr_changed)
+        chain_row.addWidget(self.source_chain_pr, 1)
+        self.source_chain_refresh_button = QPushButton('PR listesini yenile')
+        self.source_chain_refresh_button.setMinimumHeight(44)
+        self.source_chain_refresh_button.clicked.connect(self._source_chain_refresh)
+        chain_row.addWidget(self.source_chain_refresh_button)
+        layout.addLayout(chain_row)
+        chain_actions = QHBoxLayout()
+        chain_actions.setSpacing(8)
+        self.source_chain_ready_button = QPushButton('İncelemeye hazır yap')
+        self.source_chain_ready_button.setMinimumHeight(44)
+        self.source_chain_ready_button.clicked.connect(lambda: self._source_pr_action('ready', from_chain=True))
+        self.source_chain_merge_button = QPushButton('Ana depoya birleştir')
+        self.source_chain_merge_button.setMinimumHeight(44)
+        self.source_chain_merge_button.clicked.connect(lambda: self._source_pr_action('merge', from_chain=True))
+        for button in (self.source_chain_ready_button, self.source_chain_merge_button):
+            button.setEnabled(False)
+            chain_actions.addWidget(button, 1)
+        layout.addLayout(chain_actions)
+        self.source_chain_note = QLabel('Önce taslak PR oluşturun veya mevcut PR listesini yenileyin. '
+            'Birleştirme öncesi GitHub durumu, commit ve CI yeniden denetlenir; açık onay istenir.')
+        self.source_chain_note.setObjectName('releaseChooserSubtitle')
+        self.source_chain_note.setWordWrap(True)
+        layout.addWidget(self.source_chain_note)
+        self.source_folder.textChanged.connect(self._source_chain_source_changed)
+        self.source_plan_details = QPlainTextEdit()
+        self.source_plan_details.setReadOnly(True)
+        self.source_plan_details.setMinimumHeight(120)
+        self.source_plan_details.setPlaceholderText('Eklenen, değişen ve silinecek dosyalar burada gösterilir.')
+        layout.addWidget(self.source_plan_details)
+        for signal in (self.source_folder.textChanged, self.source_app_choice.currentIndexChanged,
+                       self.source_zip_mode.currentIndexChanged, self.source_upload_method.currentIndexChanged):
+            signal.connect(self.source_plan_details.clear)
+        note = QLabel('ⓘ  Kaynak gönderimi imzalı paket yayınlamaz. Taslak PR oluşturmadan önce hedefi ve değişiklikleri gözden geçirin.')
+        note.setObjectName('releaseChooserSubtitle')
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        layout.addStretch(1)
+        return panel
+
+    def _make_pr_management_tab(self):
+        panel = QWidget()
+        layout = QVBoxLayout(panel)
+        layout.setSpacing(10)
+        title = QLabel('GitHub PR Yönetimi')
+        title.setObjectName('pageTitle')
+        layout.addWidget(title)
+        note = QLabel('Yalnızca seçili uygulamanın kayıtlı deposundaki PR’lar. '
+            'Merge, kapatma ve kaynak dalı silme birbirinden ayrı onay ister. '
+            'Bu işlemler paket yayımlamaz.')
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        self.source_pr_status = QLabel('PR listesi henüz yüklenmedi.')
+        self.source_pr_status.setWordWrap(True)
+        layout.addWidget(self.source_pr_status)
+        self.source_pr_app = QComboBox()
+        self.source_pr_app.setMinimumHeight(44)
+        self.source_pr_app.setAccessibleName('PR deposu için uygulama seçin')
+        self.source_pr_app.currentIndexChanged.connect(self._select_source_pr_application)
+        layout.addWidget(self.source_pr_app)
+        self.source_pr_combo = QComboBox()
+        self.source_pr_combo.setMinimumHeight(44)
+        self.source_pr_combo.addItem('Önce PR listesini yenileyin', None)
+        self.source_pr_combo.currentIndexChanged.connect(self._source_pr_selected)
+        layout.addWidget(self.source_pr_combo)
+        self.source_pr_detail = QPlainTextEdit()
+        self.source_pr_detail.setReadOnly(True)
+        self.source_pr_detail.setMinimumHeight(125)
+        self.source_pr_detail.setMaximumHeight(190)
+        layout.addWidget(self.source_pr_detail)
+        grid = QGridLayout()
+        actions = [
+            ('PR listesini yenile', self._source_pr_refresh),
+            ('PR ve CI durumunu görüntüle', self._source_pr_check),
+            ('Taslağı incelemeye hazır yap', lambda: self._source_pr_action('ready')),
+            ('Ana depoya birleştir (Merge)', lambda: self._source_pr_action('merge')),
+            ('PR’ı kapat', lambda: self._source_pr_action('close')),
+            ('PR kaynak dalını sil', lambda: self._source_pr_action('delete-branch')),
+        ]
+        self.source_pr_buttons = []
+        for i, (label, callback) in enumerate(actions):
+            btn = QPushButton(label)
+            btn.setMinimumHeight(44)
+            btn.clicked.connect(callback)
+            grid.addWidget(btn, i // 2, i % 2)
+            self.source_pr_buttons.append(btn)
+        layout.addLayout(grid)
+        optional_tests = QHBoxLayout()
+        self.source_pr_actions_link = QPushButton('GitHub Actions’ı aç (isteğe bağlı)')
+        self.source_pr_actions_link.setMinimumHeight(38)
+        self.source_pr_actions_link.clicked.connect(self._open_source_pr_actions)
+        optional_tests.addWidget(self.source_pr_actions_link)
+        test_center_button = QPushButton('Test Merkezi’ni aç (isteğe bağlı)')
+        test_center_button.setMinimumHeight(38)
+        test_center_button.clicked.connect(lambda: self.host._navigation_activate_route('tests-home'))
+        optional_tests.addWidget(test_center_button)
+        layout.addLayout(optional_tests)
+        self.source_pr_action_note = QLabel(
+            'İşlem başlatıldığında PackPilot’un ortak aşamalı işlem günlüğünde izlenir. '
+            'GitHub bağlantısına göre bazı aşamalarda aktarım yüzdesi ölçülemeyebilir. '
+            'Testler isteğe bağlıdır: GitHub Actions veya Test Merkezi üzerinden ayrı başlatılır. '
+            'GitHub deposunda otomatik tetikleyiciler ya da zorunlu dal kontrolleri varsa '
+            'bunlar depo ayarlarından ayrıca yönetilir.')
+        self.source_pr_action_note.setWordWrap(True)
+        layout.addWidget(self.source_pr_action_note)
+        layout.addStretch(1)
+        return panel
+
+    def _make_repository_import_tab(self):
+        panel = QWidget()
+        layout = QVBoxLayout(panel)
+        title = QLabel('GitHub projesini tanıt')
+        title.setObjectName('pageTitle')
+        layout.addWidget(title)
+        info = QLabel('Bir depoyu yalnızca önizle ve açıkça onaylarsan uygulama olarak kaydet. '
+                      'Kaynak taraması yayın veya derleme başlatmaz.')
+        info.setWordWrap(True)
+        layout.addWidget(info)
+        # Read-only source identity hints from the linked GitHub account.
+        layout.addWidget(QLabel('GitHub kaynak deposu (isteğe bağlı)'))
+        self.source_repo = QComboBox()
+        self.source_repo.setEditable(False)
+        self.source_repo.addItem('GitHub deposu seçin…', '')
+        self.source_repo.currentIndexChanged.connect(self._source_selected)
+        layout.addWidget(self.source_repo)
+        self.source_identity = QPlainTextEdit()
+        self.source_identity.setReadOnly(True)
+        self.source_identity.setMaximumHeight(138)
+        self.source_identity.setPlaceholderText('Depo seçildiğinde uygulama bilgileri otomatik okunur.')
+        layout.addWidget(self.source_identity)
+        source_note = QLabel('Bu bilgiler yalnızca öneridir. Kaynaklar indirilmez, çalıştırılmaz, '
+                             'uygulama profili veya yayın yetkisi otomatik değiştirilmez.')
+        source_note.setObjectName('subtitle')
+        source_note.setWordWrap(True)
+        layout.addWidget(source_note)
+        register_row = ActionGridLayout()
+        self.register_source_button = QPushButton('Uygulama Olarak Kaydet')
+        self.register_source_button.setEnabled(False)
+        self.register_source_button.clicked.connect(self._register_preview)
+        register_row.addWidget(self.register_source_button)
+        self.package_registered_button = QPushButton('Kaynakla Paketlemeye Geç')
+        self.package_registered_button.setEnabled(False)
+        self.package_registered_button.clicked.connect(self._package_registered_source)
+        register_row.addWidget(self.package_registered_button)
+        layout.addLayout(register_row)
+        layout.addStretch(1)
+        return panel
+
+    def _make_new_tab(self):
+        """Show the same Setup from local inspection through remote verification."""
+        panel = QWidget()
+        panel.setObjectName('releaseArtifactPage')
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(12, 10, 12, 16)
+        layout.setSpacing(12)
+
+        steps_panel = QFrame(panel)
+        steps_panel.setObjectName('releaseArtifactStepsPanel')
+        steps_row = QGridLayout(steps_panel)
+        steps_row.setContentsMargins(12, 10, 12, 10)
+        steps_row.setSpacing(7)
+        self.artifact_flow_dots = []
+        for number, caption in enumerate(('Paket seçimi', 'Paket doğrulama', 'Taslak', 'Yayın onayı'), 1):
+            row, column = 0, number - 1
+            dot = QLabel(str(number))
+            dot.setObjectName('releaseArtifactStepDot')
+            dot.setProperty('activeStep', number == 1)
+            dot.setAlignment(Qt.AlignCenter)
+            dot.setFixedSize(32, 32)
+            steps_row.addWidget(dot, row, 2 * column)
+            step_caption = QLabel(caption)
+            step_caption.setObjectName('releaseArtifactStepCaption')
+            step_caption.setWordWrap(True)
+            steps_row.addWidget(step_caption, row, 2 * column + 1)
+            self.artifact_flow_dots.append(dot)
+        for column in range(1, 8, 2):
+            steps_row.setColumnStretch(column, 1)
+        layout.addWidget(steps_panel)
+
+        # Existing status text is retained for real-time inspection/evidence messages.
+        self.artifact_step_label = QLabel()
+        self.artifact_step_label.setObjectName('sectionEyebrow')
+        self.artifact_step_label.setWordWrap(True)
+        layout.addWidget(self.artifact_step_label)
+        self.artifact_step_label.hide()  # Shown only for real operation updates.
+
+        instructions = QLabel('Hazır EXE veya MSI dosyasını seçin. Ön incelemede dosya özeti ve SHA-256 hesaplanır; '
+                              'imza, test ve kurulum kanıtları sonraki adımda ayrıca doğrulanır.')
+        instructions.setObjectName('releaseArtifactIntro')
+        instructions.setWordWrap(True)
+        instructions.hide()
+        self.app_combo = QComboBox()
+        self.app_combo.currentIndexChanged.connect(self._show_target)
+        layout.addWidget(self.app_combo)
+        self.app_combo.hide()
+        self.target_label = QLabel('')
+        self.target_label.setObjectName('releaseArtifactTarget')
+        self.target_label.setWordWrap(True)
+        self.target_label.hide()
+
+        file_label = QLabel('Seçilen paket')
+        file_label.setObjectName('releaseArtifactSectionHeading')
+        layout.addWidget(file_label)
+        src = QHBoxLayout()
+        src.setSpacing(10)
+        self.artifact_path = SetupDropField()
+        self.artifact_path.setReadOnly(True)
+        self.artifact_path.setAcceptDrops(True)
+        self.artifact_path.sourceDropped.connect(self._select_artifact)
+        self.artifact_path.sourcePickerRequested.connect(self._choose_artifact)
+        self.artifact_path.setFixedHeight(44)
+        self.artifact_path.setPlaceholderText('Setup EXE’yi buraya sürükleyin veya seçin.')
+        browse = QPushButton('Dosya seç…')
+        browse.setObjectName('releaseArtifactBrowse')
+        browse.setFixedHeight(44)
+        browse.setMinimumWidth(136)
+        browse.clicked.connect(self._choose_artifact)
+        self.artifact_browse_button = browse
+        src.addWidget(self.artifact_path, 1)
+        src.addWidget(browse)
+        layout.addLayout(src)
+
+        inspection_frame = QFrame(panel)
+        inspection_frame.setObjectName('releaseArtifactInspectionCard')
+        inspection_layout = QVBoxLayout(inspection_frame)
+        inspection_layout.setContentsMargins(14, 12, 14, 12)
+        inspection_layout.setSpacing(7)
+        inspection_heading = QPushButton('Teknik ayrıntılar')
+        inspection_heading.setCheckable(True)
+        inspection_heading.setObjectName('releaseArtifactSectionHeading')
+        inspection_layout.addWidget(inspection_heading)
+        self.inspection = QPlainTextEdit()
+        self.inspection.setReadOnly(True)
+        self.inspection.setMinimumHeight(100)
+        self.inspection.setMaximumHeight(135)
+        self.inspection.setPlaceholderText('Seçilen dosyanın güvenli ön incelemesi burada gösterilir.')
+        inspection_layout.addWidget(self.inspection)
+        self.inspection.hide()
+        inspection_heading.toggled.connect(self.inspection.setVisible)
+        layout.addWidget(inspection_frame)
+
+        actions = QGridLayout()
+        actions.setHorizontalSpacing(10)
+        actions.setVerticalSpacing(8)
+        review_button = QPushButton('Hazır Dosyayı İncele')
+        review_button.setObjectName('releaseArtifactPrimaryButton')
+        review_button.clicked.connect(self._inspect_artifact)
+        self.review_artifact_button = review_button
+        review_button.hide()
+        self.verify_artifact_button = QPushButton('Paket kanıtlarını doğrula ve yayına hazırlan')
+        self.verify_artifact_button.setEnabled(False)
+        self.verify_artifact_button.setText('Paket kanıtlarını doğrula')
+        self.verify_artifact_button.hide()
+        self.verify_artifact_button.clicked.connect(self._verify_artifact_evidence)
+        for column, button in enumerate((review_button, self.verify_artifact_button)):
+            button.setObjectName('releaseArtifactPrimaryButton' if column == 0 else 'releaseArtifactActionButton')
+            button.setMinimumHeight(44)
+            button.setMinimumWidth(0)
+            button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            actions.addWidget(button, 0, column)
+            actions.setColumnStretch(column, 1)
+        self.artifact_actions_grid = actions
+        self.artifact_action_buttons = (review_button, self.verify_artifact_button)
+        layout.addLayout(actions)
+        source = QPushButton('Kaynaktan paket hazırla')
+        source.clicked.connect(lambda: self._open_release_task(self.source_publish_index))
+        source.setFixedHeight(44)
+        layout.addWidget(source, 0, Qt.AlignLeft)
+        existing = QPushButton('Doğrulanmış paket işinden devam et')
+        existing.clicked.connect(lambda: self._open_release_task(1))
+        existing.setFixedHeight(44)
+        layout.addWidget(existing, 0, Qt.AlignLeft)
+        # Verified draft continuation must be visible instead of leaving the
+        # release type in the journal as an unexplained pending step.
+        self.continue_artifact_publish_button = QPushButton('Son yayın onayına geç…')
+        self.continue_artifact_publish_button.setObjectName('releaseArtifactContinuePublish')
+        self.continue_artifact_publish_button.setFixedHeight(44)
+        self.continue_artifact_publish_button.setVisible(False)
+        self.continue_artifact_publish_button.clicked.connect(self._continue_verified_artifact_publish)
+        layout.addWidget(self.continue_artifact_publish_button, 0, Qt.AlignLeft)
+        warning = QLabel('ⓘ  Dosya seçimi otomatik imzalama veya yayın yetkisi vermez. Yayın için ayrıca kanıt doğrulaması ve açık son onay gerekir.')
+        warning.setWordWrap(True)
+        warning.setObjectName('releaseArtifactNotice')
+        warning.hide()
+        layout.addStretch(1)
+        return panel
+
+    def _make_jobs_tab(self):
+        panel = QWidget()
+        layout = QVBoxLayout(panel)
+        description = QLabel('Mevcut yayın işindeki test, imza ve SHA-256 kanıtları doğrulanarak '
+                             'taslak hazırlanır. Taslak oluşturmakla herkese açık yayımlamak ayrı onaylardır.')
+        description.setWordWrap(True)
+        layout.addWidget(description)
+        layout.addWidget(QLabel('Önceki yönetilen paketleme işi'))
+        self.previous_job_combo = QComboBox()
+        self.previous_job_combo.addItem('Önce uygulama seçip işleri listeleyin…', '')
+        layout.addWidget(self.previous_job_combo)
+        job_controls = QGridLayout()
+        job_controls.setHorizontalSpacing(8)
+        job_controls.setVerticalSpacing(8)
+        refresh_jobs = QPushButton('İşleri Listele')
+        refresh_jobs.clicked.connect(self._load_previous_jobs)
+        refresh_jobs.setObjectName('releaseResponsiveAction')
+        refresh_jobs.setMinimumWidth(0)
+        refresh_jobs.setMinimumHeight(44)
+        refresh_jobs.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        job_controls.addWidget(refresh_jobs, 0, 0)
+        choose_job = QPushButton('Seçilen İşten Devam Et')
+        choose_job.clicked.connect(self._adopt_previous_job)
+        choose_job.setObjectName('releaseResponsiveAction')
+        choose_job.setMinimumWidth(0)
+        choose_job.setMinimumHeight(44)
+        choose_job.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        job_controls.addWidget(choose_job, 0, 1)
+        self.verified_job_lookup_grid = job_controls
+        self.verified_job_lookup_buttons = (refresh_jobs, choose_job)
+        job_controls.setColumnStretch(0, 1)
+        job_controls.setColumnStretch(1, 1)
+        layout.addLayout(job_controls)
+        self.previous_job_status = QLabel('Seçilen uygulamanın sahipliği doğrulanmış işleri burada görünür.')
+        self.previous_job_status.setWordWrap(True)
+        layout.addWidget(self.previous_job_status)
+        inspect_job = QPushButton('Seçilen İşin Kanıtlarını İncele')
+        inspect_job.setObjectName('releaseResponsiveAction')
+        inspect_job.setMinimumHeight(44)
+        inspect_job.clicked.connect(self._review_previous_job)
+        layout.addWidget(inspect_job)
+        recover_job = QPushButton('Kesilen Yerel Test / Derleme Kilidini Kurtar…')
+        recover_job.setObjectName('releaseResponsiveAction')
+        recover_job.setMinimumHeight(44)
+        recover_job.clicked.connect(self._recover_previous_job)
+        layout.addWidget(recover_job)
+        draft = QPushButton('Doğrulanmış İşten GitHub Taslağı Oluştur…')
+        draft.clicked.connect(lambda: self._run_existing_release_action('draft'))
+        resume = QPushButton('Ortak Akışla İmzala / Taslağa Devam Et…')
+        resume.clicked.connect(lambda: self._run_existing_release_action('resume'))
+        verify = QPushButton('GitHub Taslağını Yeniden Doğrula…')
+        verify.clicked.connect(lambda: self._run_existing_release_action('verify'))
+        publish = QPushButton('Yayını Ayrı Onayla…')
+        publish.clicked.connect(lambda: self._run_existing_release_action('publish'))
+        group_title = QLabel('Yayın hazırlığı ve doğrulama')
+        group_title.setObjectName('releaseArtifactSectionHeading')
+        layout.addWidget(group_title)
+        self.verified_job_action_grid = QGridLayout()
+        self.verified_job_action_grid.setHorizontalSpacing(8)
+        self.verified_job_action_grid.setVerticalSpacing(8)
+        self.verified_job_action_buttons = (resume, draft, verify, publish)
+        for index, button in enumerate(self.verified_job_action_buttons):
+            button.setObjectName('releaseResponsiveAction')
+            button.setMinimumWidth(0)
+            button.setMaximumWidth(16777215)
+            button.setMinimumHeight(44)
+            button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            button.setToolTip(button.text())
+            self.verified_job_action_grid.addWidget(button, index // 2, index % 2)
+        self.verified_job_action_grid.setColumnStretch(0, 1)
+        self.verified_job_action_grid.setColumnStretch(1, 1)
+        self._verified_job_columns = 2
+        layout.addLayout(self.verified_job_action_grid)
+        delta = QPushButton('İmzalı Delta İşinden GitHub Taslağı…')
+        delta.setObjectName('releaseResponsiveAction')
+        delta.setMinimumHeight(44)
+        delta.setMaximumWidth(520)
+        delta.setToolTip('DELTA_ONLY işinin kuyruk, imza ve yayın kanıtlarını doğrular; yalnızca taslak açar')
+        delta.clicked.connect(self._create_contract_delta_draft)
+        layout.addWidget(delta)
+        self.contract_delta_draft_button = delta
+        # r401: explicit LOCAL EXE build only, never releases or installs.
+        patch_build = QPushButton('İmzalı Yama EXE Üret…')
+        patch_build.setObjectName('releaseResponsiveAction')
+        patch_build.setMinimumHeight(44)
+        patch_build.setMaximumWidth(520)
+        patch_build.setToolTip('Ortak r401 planı ile yalnızca yerel doğrulama EXE dosyası üretir; yayımlamaz')
+        patch_build.clicked.connect(self._build_local_binary_patch_exe)
+        layout.addWidget(patch_build)
+        self.binary_patch_build_button = patch_build
+        note = QLabel('ⓘ  Taslak hazırlığı ile herkese açık yayın ayrı işlemlerdir. Yayın yalnızca açık son onayla yapılır.')
+        note.setWordWrap(True)
+        note.setObjectName('releaseChooserSubtitle')
+        layout.addWidget(note)
+        layout.addStretch(1)
+        return panel
+
+    def _build_local_binary_patch_exe(self):
+        """Publishing view shares the same fail-closed local build path."""
+        if self.app_combo.currentData() != self.host.selected_application_id():
+            QMessageBox.warning(self, 'Uygulama seçimi uyuşmuyor',
+                                'Önce Yayın Merkezi ve aktif uygulama seçimlerini eşitleyin.')
+            return
+        from local_binary_patch_ui import build_local_binary_patch_exe
+        build_local_binary_patch_exe(self.host, self)
+
+    def _make_mapping_tab(self):
+        panel = QWidget()
+        layout = QVBoxLayout(panel)
+        form = QFormLayout()
+        self.default_repo = QComboBox()
+        self.default_repo.setEditable(True)
+        self.default_repo.setInsertPolicy(QComboBox.NoInsert)
+        self.default_repo.lineEdit().setPlaceholderText('GitHub depolarından seç veya owner/repo yaz')
+        form.addRow('Ortak Public Release deposu', self.default_repo)
+        self.mapping_app = QComboBox()
+        self.mapping_app.currentIndexChanged.connect(self._show_mapping)
+        form.addRow('Uygulama', self.mapping_app)
+        self.mapping_repo = QComboBox()
+        self.mapping_repo.setEditable(True)
+        self.mapping_repo.setInsertPolicy(QComboBox.NoInsert)
+        self.mapping_repo.lineEdit().setPlaceholderText('Boş: ortak depoyu kullan')
+        form.addRow('Özel yayın deposu (isteğe bağlı)', self.mapping_repo)
+        layout.addLayout(form)
+        self.repository_status = QLabel('Bağlı GitHub hesabının depoları yükleniyor…')
+        self.repository_status.setObjectName('subtitle')
+        self.repository_status.setWordWrap(True)
+        layout.addWidget(self.repository_status)
+        refresh_repos = QPushButton('GitHub Depolarını Yenile')
+        refresh_repos.clicked.connect(self._refresh_github_repositories)
+        layout.addWidget(refresh_repos)
+        create_repo = QPushButton('GitHub’da yeni depo aç')
+        create_repo.clicked.connect(self._open_github_new_repository)
+        layout.addWidget(create_repo)
+        self.refresh_repos_button = refresh_repos
+        save = QPushButton('Depo Eşleştirmelerini Kaydet')
+        save.clicked.connect(self._save_mapping)
+        layout.addWidget(save)
+        note = QLabel('Yalnızca yerel depo eşleştirmesini kaydeder. GitHub deposu oluşturmaz, '
+                      'kaynak kodu göndermez, mevcut sürümleri değiştirmez. '
+                      'Yayının gerçek hedefi ayrıca doğrulanır.')
+        note.setObjectName('subtitle')
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        layout.addStretch(1)
+        return panel

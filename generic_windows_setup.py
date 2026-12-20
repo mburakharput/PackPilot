@@ -33,6 +33,15 @@ def valid_version(version):
 def resolve_version(source, explicit, *, git_root=None):
     candidates = [explicit] if explicit else []
     if not explicit:
+        try:
+            from rust_windows_adapter import declared_version
+            from technology_detection import detect_project
+            if detect_project(source)['primary'] == 'rust':
+                rust_version = declared_version(source)
+                if rust_version:
+                    candidates.append(rust_version)
+        except (OSError, ValueError, TypeError):
+            pass
         from electron_project import inspect_project
         desktop = inspect_project(source)
         if desktop: candidates.append(desktop.get('version'))
@@ -191,9 +200,14 @@ def create_installer(work, executable, payload, name, version, publisher, icon, 
                 or (customization.get('installation') != 'program-files'
                     and metadata.get('install_scope') == 'current-user'))
     metadata['install_scope'] = 'current-user' if per_user else 'machine'
+    wizard_logo = executable.name.casefold() == 'packpilot.exe'
+    if wizard_logo:
+        from windows_icon import write_wizard_bitmap
+        artwork = bundle / 'app.ico' if icon_override else FALLBACK_ICON.with_name('packpilot-logo.png')
+        write_wizard_bitmap(artwork, bundle / 'wizard-logo.bmp')
     script = write_setup(bundle / 'setup.iss', name, version, executable.name,
                          publisher=publisher, include_tree=bool(payload),
-                         per_user=per_user,
+                         per_user=per_user, wizard_logo=wizard_logo,
                          app_id=metadata.get('app_id'), url=metadata.get('url', ''), architecture=architecture,
                          preserve_files=preserve_files,
                          description=metadata.get('description', name), license_file=license_name)

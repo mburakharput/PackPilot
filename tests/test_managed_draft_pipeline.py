@@ -7,6 +7,7 @@ import managed_draft_pipeline as pipeline
 # Import before test doubles patch common_job_workspace.validate/state.
 # common_job_sign binds those functions at import time.
 import common_job_sign
+import common_release_job
 
 
 def test_unapproved_draft_never_accesses_job():
@@ -14,12 +15,12 @@ def test_unapproved_draft_never_accesses_job():
         pipeline.prepare_draft('untrusted', 'config', 'key', app='mizansen')
 
 
-def test_missing_build_evidence_never_signs(monkeypatch):
+def test_missing_build_evidence_never_signs(monkeypatch, tmp_path):
     import common_job_workspace as ws
-    monkeypatch.setattr(ws, 'validate', lambda job, app=None: (Path('/tmp/job'), {'app': app, 'version': '1.0.0'}))
+    job = ws.create(tmp_path / 'Jobs', 'packpilot', '1.3.29')
     monkeypatch.setattr(ws, 'state', lambda path: {'steps': {'source': {}, 'test': {'ok': True}}})
     with pytest.raises(ValueError, match='kanıtları'):
-        pipeline.prepare_draft('/tmp/job', 'config', 'key', app='mizansen', authorized=True)
+        pipeline.prepare_draft(job, 'config', 'key', app='packpilot', authorized=True)
 
 
 def test_bad_remote_verification_rejects_draft(monkeypatch, tmp_path):
@@ -31,7 +32,7 @@ def test_bad_remote_verification_rejects_draft(monkeypatch, tmp_path):
     key = tmp_path / 'trusted.pem'
     key.write_text('stub')
     steps = {stage: {'ok': True} for stage in ('source', 'test', 'build')}
-    monkeypatch.setattr(ws, 'validate', lambda job, app=None: (tmp_path, {'app': app, 'version': '1.0.0'}))
+    job = ws.create(tmp_path / 'Jobs', 'packpilot', '1.3.29')
     monkeypatch.setattr(ws, 'state', lambda path: {'steps': steps})
     monkeypatch.setattr(signing_manager, 'key_status', lambda *args: True)
     monkeypatch.setattr(signer, 'execute', lambda *args: {'signed': True})
@@ -40,7 +41,7 @@ def test_bad_remote_verification_rejects_draft(monkeypatch, tmp_path):
     monkeypatch.setattr(release, 'draft', lambda *args, **kwargs: {'verified': True})
     monkeypatch.setattr(release, 'verify_draft', lambda *args: {'verified': False, 'draft': True})
     with pytest.raises(ValueError, match='uzak dosya'):
-        pipeline.prepare_draft(tmp_path, 'config', key, app='mizansen', authorized=True)
+        pipeline.prepare_draft(job, 'config', key, app='packpilot', authorized=True)
 
 
 def test_success_creates_draft_never_publishes(monkeypatch, tmp_path):
@@ -52,7 +53,7 @@ def test_success_creates_draft_never_publishes(monkeypatch, tmp_path):
     key = tmp_path / 'trusted.pem'
     key.write_text('stub')
     calls = []
-    monkeypatch.setattr(ws, 'validate', lambda job, app=None: (tmp_path, {'app': app, 'version': '2.0.0'}))
+    job = ws.create(tmp_path / 'Jobs', 'packpilot', '1.3.29')
     monkeypatch.setattr(ws, 'state', lambda path: {'steps': {x: True for x in ('source','test','build')}})
     monkeypatch.setattr(signing_manager, 'key_status', lambda *args: True)
     monkeypatch.setattr(signer, 'execute', lambda *args: calls.append('sign'))
@@ -60,7 +61,7 @@ def test_success_creates_draft_never_publishes(monkeypatch, tmp_path):
     monkeypatch.setattr(review, 'review', lambda *args: calls.append('review'))
     monkeypatch.setattr(release, 'draft', lambda *args, **kwargs: calls.append('draft'))
     monkeypatch.setattr(release, 'verify_draft', lambda *args: calls.append('verify') or {'verified': True, 'draft': True})
-    result = pipeline.prepare_draft(tmp_path, 'config', key, app='mizansen', authorized=True)
+    result = pipeline.prepare_draft(job, 'config', key, app='packpilot', authorized=True)
     assert calls == ['sign', 'review', 'draft', 'verify']
     assert result['draft'] is True and result['published'] is False
 

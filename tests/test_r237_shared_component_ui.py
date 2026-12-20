@@ -1,4 +1,5 @@
 """Shared component chooser contract; widget behavior tested on Windows with PySide6."""
+from ui_contract_sources import read_release_sources
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -7,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_automatic_component_selector_uses_same_controller_as_expert_and_release():
     builder = (ROOT / 'main_page_builders.py').read_text(encoding='utf-8')
     actions = (ROOT / 'expert_profile_actions.py').read_text(encoding='utf-8')
-    release = (ROOT / 'release_center_panel.py').read_text(encoding='utf-8')
+    release = read_release_sources(__file__)
     assert "self.automatic_component_choice.currentIndexChanged.connect(self._select_source_component)" in builder
     assert "self.expert_component_choice.currentIndexChanged.connect(self._select_source_component)" in builder
     assert "self.component_choice.currentIndexChanged.connect(self.host._select_source_component)" in release

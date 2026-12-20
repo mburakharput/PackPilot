@@ -1,4 +1,5 @@
 """Source-level regression checks for r392, runnable without a Qt runtime."""
+from ui_contract_sources import read_window_sources
 import ast
 from pathlib import Path
 
@@ -6,10 +7,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def _method(name):
-    tree = ast.parse((ROOT / 'main.py').read_text(encoding='utf-8'))
-    cls = next(item for item in tree.body if isinstance(item, ast.ClassDef)
-               and item.name == 'MainWindow')
-    return next(item for item in cls.body if isinstance(item, ast.FunctionDef)
+    tree = ast.parse(read_window_sources(__file__))
+    owners = [c for c in tree.body if isinstance(c, ast.ClassDef)
+              and c.name in ('AutomaticModeMixin', 'MainWindow', 'ExpertSourceMixin', 'SettingsGithubMixin')]
+    return next(item for cls in owners for item in cls.body if isinstance(item, ast.FunctionDef)
                 and item.name == name)
 
 
@@ -43,7 +44,7 @@ def test_live_patch_execution_remains_unauthorized():
 
 def test_deferred_release_refresh_never_overwrites_selected_nested_route():
     source = ast.get_source_segment(
-        (ROOT / 'main.py').read_text(encoding='utf-8'),
+        read_window_sources(__file__),
         _method('_open_release_center'))
     assert "== 'publish-home'" in source
     assert "_navigation_requested_route" in source
@@ -52,14 +53,14 @@ def test_deferred_release_refresh_never_overwrites_selected_nested_route():
 
 def test_missing_version_returns_to_automatic_editor_without_losing_plan():
     source = ast.get_source_segment(
-        (ROOT / 'main.py').read_text(encoding='utf-8'),
+        read_window_sources(__file__),
         _method('_automatic_source_ready'))
     assert "self._set_usage_mode('automatic', persist=False)" in source
     assert 'Hedef sürüm gerekli' in source
 
 
 def test_missing_version_preserves_source_plan_and_requires_explicit_retry():
-    source = (ROOT / 'main.py').read_text(encoding='utf-8')
+    source = read_window_sources(__file__)
     method = ast.get_source_segment(source, _method('_automatic_source_ready'))
     missing = method.split('if not version:', 1)[1].split('self.package_customization_prepare_automatic(', 1)[0]
     assert 'self._automatic_stages = None' not in missing

@@ -1,4 +1,5 @@
 """Safe, Qt-free boundary regressions for r88 presentation extraction."""
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 
 import pytest
@@ -17,7 +18,7 @@ def test_automatic_card_column_threshold(width, expected):
 
 
 def test_mainwindow_uses_pure_rules_without_changing_widget_ownership():
-    main = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+    main = read_window_sources(__file__)
     assert 'columns = expert_card_columns(self.stage_stack.width())' in main
     assert 'columns = automatic_card_columns(width)' in main
     assert 'def _reflow_expert_stage_cards(self):' in main

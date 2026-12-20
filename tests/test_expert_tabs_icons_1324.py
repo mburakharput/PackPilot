@@ -1,15 +1,16 @@
 """Expert-stage navigation contracts for the eight-card chooser."""
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 import ast
 from navigation_structure import NAVIGATION_GROUPS
 
 ROOT = Path(__file__).resolve().parents[1]
-MAIN = (ROOT / 'main.py').read_text(encoding='utf-8')
+MAIN = read_window_sources(__file__)
 ICONS = (ROOT / 'navigation_icons.py').read_text(encoding='utf-8')
 
 
 def _method(name):
-    locations = [('navigation_controller.py', 'NavigationControllerMixin'),
+    locations = [('packpilot_core/ui/expert_source_mixin.py', 'ExpertSourceMixin'), ('navigation_controller.py', 'NavigationControllerMixin'),
                  ('main.py', 'MainWindow'), ('main_page_builders.py', 'MainPageBuildersMixin')]
     for filename, owner in locations:
         source = (ROOT / filename).read_text(encoding='utf-8')

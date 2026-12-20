@@ -1,8 +1,9 @@
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ("\n".join((
-    (ROOT / "main.py").read_text(encoding="utf-8"),
+    read_window_sources(__file__),
     (ROOT / 'main_page_builders.py').read_text(encoding="utf-8"),
     (ROOT / 'main_window_chrome.py').read_text(encoding="utf-8"),
 )))
@@ -16,7 +17,7 @@ def test_default_startup_category_selector_available():
 
 def test_startup_category_is_restored_before_initial_app_population():
     assert "self.category_choice.setCurrentIndex(startup_index)" in SOURCE
-    main = (ROOT / "main.py").read_text(encoding="utf-8")
+    main = read_window_sources(__file__)
     assert main.index("initialize_window_selectors_and_result(self, layout, heading_subrow)") < main.index("self._changed_category(self.category_choice.currentText())")
 
 

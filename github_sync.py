@@ -1,4 +1,7 @@
 """Safe, non-publishing GitHub source synchronization for known private projects."""
+import sys as _pp_sys; from pathlib import Path as _pp_Path
+_pp_mod = str(_pp_Path(__file__).resolve().parent / 'packpilot_core' / 'modules')
+if _pp_mod not in _pp_sys.path: _pp_sys.path.insert(0, _pp_mod)
 from project_registry import registry_path
 from path_safety import resolve_existing
 import json

@@ -1,9 +1,10 @@
 """r222 source-sending chain guards; non-Qt source-level contracts."""
+from ui_contract_sources import read_release_sources
 import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CODE = (ROOT / 'release_center_panel.py').read_text('utf-8')
+CODE = read_release_sources(__file__)
 
 
 def test_source_and_target_compact_side_by_side():

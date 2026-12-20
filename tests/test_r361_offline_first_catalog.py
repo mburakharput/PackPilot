@@ -1,4 +1,5 @@
 """r361: automatic/expert catalog discovery without a blocking Qt worker."""
+from ui_contract_sources import read_window_sources
 import ast
 from pathlib import Path
 
@@ -35,9 +36,9 @@ def test_private_owned_projects_autoregister_without_losing_explicit_public(tmp_
 
 
 def test_discovery_does_not_schedule_qthread_or_scan_in_gui_constructor():
-    source = (ROOT / 'main.py').read_text('utf-8')
+    source = read_window_sources(__file__)
     tree = ast.parse(source)
-    window = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'MainWindow')
+    window = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'JournalProgressMixin')
     start = next(n for n in window.body if isinstance(n, ast.FunctionDef) and n.name == '_start_catalog_discovery')
     finish = next(n for n in window.body if isinstance(n, ast.FunctionDef) and n.name == '_catalog_discovery_finished')
     assert 'daemon=True' in ast.get_source_segment(source, start)

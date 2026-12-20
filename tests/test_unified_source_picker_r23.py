@@ -1,8 +1,9 @@
 """Regression: one local-source selector, shared 44-pixel source geometry."""
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 MAIN=("\n".join((
-    (ROOT/'main.py').read_text(encoding='utf-8'),
+    read_window_sources(__file__),
     (ROOT/'main_page_builders.py').read_text(encoding='utf-8'),
     (ROOT/'main_workflow_actions.py').read_text(encoding='utf-8'),
 )))

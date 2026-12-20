@@ -12,6 +12,18 @@ from PySide6.QtWidgets import QLabel
 from catalog import APPLICATIONS, SELF_APP
 
 
+def format_source_plan_summary(plan):
+    """Compact, non-sensitive human summary for a structured source diff."""
+    added = plan.get('added', [])
+    modified = plan.get('modified', [])
+    deleted = plan.get('deleted', [])
+    protected = plan.get('protected', [])
+    workflows = plan.get('workflow_changes', [])
+    return (f"GitHub farkı: {len(added)} eklendi, {len(modified)} değiştirildi, "
+            f"{len(deleted)} silinecek, {len(protected)} korundu, "
+            f"{len(workflows)} Actions değişikliği.")
+
+
 class WorkerEventHandlersMixin:
     @Slot(str)
     def _worker_line(self, message):
@@ -26,7 +38,8 @@ class WorkerEventHandlersMixin:
             return
         if message.startswith('PROJECT_TESTS_STARTED=') and getattr(self, '_project_test_started_at', None) is None:
             self._project_test_started_at = time.monotonic()
-        self.operation_log_lines.append(message)
+        if not message.startswith('SOURCE_PR_PLAN='):
+            self.operation_log_lines.append(message)
         if message.startswith('PROJECT_TEST_DURATION='):
             try:
                 duration = json.loads(message.split('=', 1)[1])
@@ -144,6 +157,7 @@ class WorkerEventHandlersMixin:
                             and isinstance(plan.get('workflow_changes', []), list)
                             and all(isinstance(item, str) for item in plan.get('workflow_changes', []))):
                         self._source_pr_plan = (request, plan)
+                        self.operation_log_lines.append(format_source_plan_summary(plan))
                         panel = getattr(self, 'release_center_panel', None)
                         if panel is not None:
                             panel.show_source_plan(plan)
@@ -324,6 +338,11 @@ class WorkerEventHandlersMixin:
             except (ValueError, TypeError, AttributeError) as exc:
                 self._release_readiness = None
                 self._append_detailed_log('Yayın öncesi raporu doğrulanamadı: ' + str(exc))
+        if message.startswith('PROJECT_DEPENDENCY_GRAPH='):
+            try:
+                self._last_dependency_graph = json.loads(message.split('=', 1)[1])
+            except (ValueError, TypeError):
+                pass
         from operation_stages import stage_from_line
         phase = stage_from_line(message)
         if phase:
@@ -379,9 +398,10 @@ class WorkerEventHandlersMixin:
 
     @Slot(int)
     def _finished(self, result):
-        if getattr(self, 'usage_mode', '') == 'automatic':
-            from automatic_stage_session import end_automatic_session
-            end_automatic_session(self, result)
+        from core_workflow_evidence import normalize_exit_code
+        from workflow_substep_journal import record_verification_failure
+        from cryptography.exceptions import InvalidSignature
+        result = normalize_exit_code(result)
         self._control_timer.stop()
         self.pause_button.setEnabled(False)
         if hasattr(self, '_operation_watchdog'):
@@ -390,6 +410,8 @@ class WorkerEventHandlersMixin:
         self_archive = None
         verified_format = None
         verified_version = ''
+        verified_receipt = None
+        self._verified_result_exe = None
         if (result == 0 and isinstance(getattr(self, '_signing_evidence', None), dict)
                 and self._signing_evidence.get('status') == 'verified'
                 and self._signing_evidence.get('package_signature_verified') is True
@@ -439,10 +461,23 @@ class WorkerEventHandlersMixin:
                 else:
                     self._expert_sign_verified_context = pending_sign['context']
                 self.operation_log_lines.append('UZMAN_IMZA_DOGRULANDI=Yerel Ed25519 imzası doğrulandı; resmî yayın kanıtı değildir.')
-            except (ValueError, OSError, KeyError, StopIteration, TypeError) as exc:
-                result = 1
+                from workflow_substep_journal import observe_all_stage_events, store_host_journal
+                ledger = getattr(self, '_automatic_live_ledger' if self.usage_mode == 'automatic'
+                                 else '_expert_substep_ledger', None)
+                if ledger is not None:
+                    observe_all_stage_events(ledger, self.operation_log_lines[-1])
+                    store_host_journal(self)
+            except (ValueError, OSError, KeyError, StopIteration, TypeError, AttributeError, InvalidSignature) as exc:
+                result = 130 if result == 130 else 1
                 self._expert_sign_verified_context = None
-                self.operation_log_lines.append('İmzalama kanıtı geçersiz: ' + str(exc))
+                self._expert_recovered_signed = None
+                if pending_sign.get('external'):
+                    self._expert_external_signed = None
+                detail = ('İmzalama durduruldu' if result == 130 else
+                          'İmzalama kanıtı geçersiz: ' + (str(exc) or type(exc).__name__))
+                self.operation_log_lines.append(detail)
+                record_verification_failure(self, 'expert-sign', ('verify',), detail,
+                                            cancelled=result == 130)
         if getattr(self, '_expert_test_only', False):
             deferred = bool(result == 0 and getattr(self, '_automatic_stages', None)
                             and any(line.startswith('PROJECT_TESTS_DEFERRED=')
@@ -462,6 +497,9 @@ class WorkerEventHandlersMixin:
                     require_managed=getattr(self, '_generic_managed_required', False))
                 verified_version = receipt.get('version', '')
                 verified_format = receipt.get('delivery', {}).get('format')
+                verified_receipt = receipt
+                if package.suffix.casefold() == '.exe':
+                    self._verified_result_exe = str(package)
                 if getattr(self, '_expert_build_operation_context', None) is not None:
                     self._expert_build_verified_context = self._expert_build_operation_context
                     self._expert_build_verified_result = json.loads(line.split('=', 1)[1])
@@ -469,11 +507,17 @@ class WorkerEventHandlersMixin:
                     self._expert_build_verified_commit = receipt.get('source_git', {}).get('commit_sha')
                 self_archive = str(package)
                 self.operation_output_dir = package.parent
-            except (OSError, ValueError, KeyError, StopIteration) as exc:
+            except (OSError, ValueError, KeyError, StopIteration, TypeError, AttributeError) as exc:
                 result = 1
                 self.operation_log_lines[:] = [line for line in self.operation_log_lines
                                               if not line.startswith('FINAL_OUTPUT_VERIFIED=')]
-                self.operation_log_lines.append('Paket yeniden doğrulanamadı: ' + str(exc))
+                detail = 'Paket yeniden doğrulanamadı: ' + str(exc)
+                self.operation_log_lines.append(detail)
+                self._expert_build_verified_context = None
+                self._expert_build_verified_result = None
+                self._expert_sign_verified_context = None
+                record_verification_failure(self, 'expert-build', ('receipt',), detail)
+                record_verification_failure(self, 'expert-package', ('integrity',), detail)
         if result == 0 and self.operation_app == SELF_APP and getattr(self, '_local_delivery_build_only', False):
             try:
                 from common_job_workspace import validate, state
@@ -488,7 +532,10 @@ class WorkerEventHandlersMixin:
                 result = 1
                 self.operation_log_lines[:] = [line for line in self.operation_log_lines
                                               if not line.startswith('FINAL_OUTPUT_VERIFIED=')]
-                self.operation_log_lines.append('Paket bütünlüğü yeniden doğrulanamadı: ' + str(exc))
+                detail = 'Paket bütünlüğü yeniden doğrulanamadı: ' + str(exc)
+                self.operation_log_lines.append(detail)
+                record_verification_failure(self, 'expert-build', ('receipt',), detail)
+                record_verification_failure(self, 'expert-package', ('integrity',), detail)
         # A successful process exit alone must not advance the visible
         # signature / publication stage. Require an exact backend verification
         # receipt before recording a completed release operation.
@@ -499,10 +546,12 @@ class WorkerEventHandlersMixin:
             if not verified_universal_stage(
                     self.operation_log_lines, app=preparing[0], version=preparing[1],
                     draft=preparing[2] == 'universal-draft',
-                    target=self._release_preparation_context.get('target')):
+                    target=self._release_preparation_context.get('target'), require_target=True):
                 result = 1
-                self.operation_log_lines.append(
-                    'PAKET_HATASI=Yayın/taslak tamamlanma kanıtı doğrulanamadı.')
+                detail = 'Yayın/taslak tamamlanma kanıtı doğrulanamadı.'
+                self.operation_log_lines.append('PAKET_HATASI=' + detail)
+                record_verification_failure(self, 'expert-release',
+                    ('draft' if preparing[2] == 'universal-draft' else 'verify',), detail)
         # A finished publication must update the footer after checking the
         # backend receipt. The initial 'Yayın dosyaları hazırlanıyor' text
         # must not survive a completed publish, or imply success on failure.
@@ -515,6 +564,14 @@ class WorkerEventHandlersMixin:
                 draft=preparing[2] == 'universal-draft',
                 stages=getattr(self, '_workflow_stage_plan', ()))
         if release_close is not None:
+            from workflow_substep_journal import store_host_journal
+            ledger = getattr(self, '_automatic_live_ledger' if self.usage_mode == 'automatic'
+                             else '_expert_substep_ledger', None)
+            if ledger is not None:
+                for key, detail in release_close['substeps'].items():
+                    if ledger.events.get(('expert-release', key), ('',))[0] != 'Başarısız':
+                        ledger.set('expert-release', key, 'Tamamlandı', detail)
+                store_host_journal(self)
             self.progress_phase_title.setText(release_close['heading'])
             self.progress_phase_title.show()
             self._active_work_detail = release_close['heading']
@@ -522,6 +579,12 @@ class WorkerEventHandlersMixin:
             self.progress_phase_title.setText(
                 'Yayın işlemi durduruldu' if result == 130 else 'Yayın işlemi tamamlanamadı')
             self.progress_phase_title.show()
+        # Close the shared live ledger only AFTER independently checking the
+        # signing/build/release receipts; a failed verification must not look
+        # like a successful worker exit in Automatic Mode.
+        if getattr(self, 'usage_mode', '') == 'automatic':
+            from automatic_stage_session import end_automatic_session
+            end_automatic_session(self, result)
         self._support_result_code = result
         control = getattr(self, '_operation_control', None)
         if control is not None:
@@ -677,6 +740,10 @@ class WorkerEventHandlersMixin:
                        'Dosya değerleri günlüğe yazılmaz.')
             self.result_input_button.setText(f'{filename} dosyasını seç ve devam et')
             self.result_input_button.show()
+        if result == 0 and verified_receipt and verified_receipt.get('delivery_mode') == 'portable_exe' and artifact:
+            from portable_exe_support import format_portable_completion_summary
+            portable_block = format_portable_completion_summary(verified_receipt, Path(artifact))
+            summary = portable_block + '\n\n' + summary
         from operation_result_summary import compact_result_display
         self.result_description.setPlainText(compact_result_display(summary))
         self.journal_report_view.setPlainText(self.result_description.toPlainText())
@@ -689,7 +756,18 @@ class WorkerEventHandlersMixin:
         self.result_heading.setText('İşlem sonucu' if result == 0 else
                         'İşlem durduruldu' if result == 130 else
                         'İşlem tamamlanamadı')
+        self.result_folder_button.setText(
+            'Klasörü aç' if (result == 0 and verified_format == 'portable') else 'Paket klasörünü aç')
         self.result_folder_button.setVisible(result == 0 and artifact is not None)
+        # Managed job gates below remain authoritative. Do not manufacture
+        # unified-stage evidence from an artifact path or version string.
+        if hasattr(self, 'result_launch_button'):
+            can_launch = (
+                result == 0
+                and getattr(self, '_verified_result_exe', None) is not None
+                and verified_format == 'portable'
+            )
+            self.result_launch_button.setVisible(can_launch)
         preparation = self._release_preparation_running
         self._release_journal_verification_failed = False
         if (preparation and preparation[2] in ('universal-draft', 'universal-publish')
@@ -698,7 +776,7 @@ class WorkerEventHandlersMixin:
             self._release_journal_verification_failed = not verified_universal_stage(
                 self.operation_log_lines, app=preparation[0], version=preparation[1],
                 draft=preparation[2] == 'universal-draft',
-                target=self._release_preparation_context.get('target'))
+                target=self._release_preparation_context.get('target'), require_target=True)
         self._release_verified_completion = release_close
         self._release_preparation_running = None
         if preparation and preparation[2] == 'draft':
@@ -733,46 +811,37 @@ class WorkerEventHandlersMixin:
         if preparation and preparation[2] == 'universal-draft':
             automatic_draft = self.__dict__.pop('_automatic_draft_running', False)
             self._release_preparation_context.pop('universal_approval', None)
-            prefix = 'UNIVERSAL_RELEASE_VERIFIED='
             if result == 0:
-                for line in self.operation_log_lines:
-                    if not line.startswith(prefix):
-                        continue
-                    try:
-                        report = json.loads(line[len(prefix):])
-                        if (report.get('verified') is True and report.get('draft') is True
-                                and (report.get('app'), report.get('version')) == preparation[:2]
-                                and isinstance(report.get('approval_text'), str)):
-                            context = self._release_preparation_context
-                            if (report.get('repository'), report.get('tag')) == context.get('target'):
-                                context['universal_approval'] = report['approval_text']
-                                self._automatic_verified_draft = automatic_draft
-                                if automatic_draft and getattr(self, '_automatic_release_journal_prefix', ()):
-                                    from automatic_release_journal import completed_prefix
-                                    # Persist only the backend-verified draft stages.
-                                    from operation_result_summary import stage_summary
-                                    observed = stage_summary(self.operation_log_lines, 0,
-                                                             self._workflow_stage_plan)
-                                    self._automatic_release_journal_next_prefix = (
-                                        *self._automatic_release_journal_prefix,
-                                        *completed_prefix(observed))
-                                    self._automatic_release_journal_waiting = (
-                                        'Son yayın onayı ve Windows test kontrolü', 'Bekliyor')
-                                from pending_release import draft_key
-                                key = draft_key(preparation[0], context['artifact_sha256'])
-                                self.config.setdefault('release_draft_links', {})[key] = {
-                                    'sha256': context['artifact_sha256'], 'repository': report['repository'],
-                                    'tag': report['tag'], 'approval_text': report['approval_text']}
-                                self._save_config()
-                    except (ValueError, TypeError, AttributeError):
-                        continue
+                from core_workflow_evidence import matching_release_receipt, release_draft_approval
+                context = self._release_preparation_context
+                report = matching_release_receipt(
+                    self.operation_log_lines, app=preparation[0], version=preparation[1],
+                    draft=True, target=context.get('target'), require_target=True)
+                approval = release_draft_approval(report)
+                if approval is not None:
+                    context['universal_approval'] = approval
+                    self._automatic_verified_draft = automatic_draft
+                    if automatic_draft and getattr(self, '_automatic_release_journal_prefix', ()):
+                        from automatic_release_journal import completed_prefix
+                        from operation_result_summary import stage_summary
+                        observed = stage_summary(self.operation_log_lines, 0, self._workflow_stage_plan)
+                        self._automatic_release_journal_next_prefix = (
+                            *self._automatic_release_journal_prefix, *completed_prefix(observed))
+                        self._automatic_release_journal_waiting = (
+                            'Son yayın onayı ve Windows test kontrolü', 'Bekliyor')
+                    from pending_release import draft_key
+                    key = draft_key(preparation[0], context['artifact_sha256'])
+                    self.config.setdefault('release_draft_links', {})[key] = {
+                        'sha256': context['artifact_sha256'], 'repository': report['repository'],
+                        'tag': report['tag'], 'approval_text': approval}
+                    self._save_config()
         verified_publish = True
         if preparation and preparation[2] == 'universal-publish' and result == 0:
             from automatic_release_journal import verified_universal_stage
             verified_publish = verified_universal_stage(
                 self.operation_log_lines, app=preparation[0],
                 version=preparation[1], draft=False,
-                target=self._release_preparation_context.get('target'))
+                target=self._release_preparation_context.get('target'), require_target=True)
             if not verified_publish:
                 self._append_detailed_log(
                     'Yayın doğrulama makbuzu eksik veya uyuşmuyor; işlem yayınlandı sayılmadı.')
@@ -791,22 +860,12 @@ class WorkerEventHandlersMixin:
             if draft or finished_pending:
                 self._save_config()
         if preparation and preparation[2] in ('universal-draft', 'universal-publish') and hasattr(self, 'release_center_panel'):
-            prefix = 'UNIVERSAL_RELEASE_VERIFIED='
+            from core_workflow_evidence import matching_release_receipt
             context = self._release_preparation_context
-            verified = False
-            for line in self.operation_log_lines:
-                if not line.startswith(prefix):
-                    continue
-                try:
-                    report = json.loads(line[len(prefix):])
-                except ValueError:
-                    continue
-                if (isinstance(report, dict) and report.get('verified') is True
-                        and report.get('draft') is (preparation[2] == 'universal-draft')
-                        and (report.get('app'), report.get('version')) == preparation[:2]
-                        and (report.get('repository'), report.get('tag')) == context.get('target')):
-                    verified = True
-                    break
+            verified = matching_release_receipt(
+                self.operation_log_lines, app=preparation[0], version=preparation[1],
+                draft=preparation[2] == 'universal-draft', target=context.get('target'),
+                require_target=True) is not None
             self.release_center_panel.update_artifact_release_step(
                 context, preparation[2], result=result, verified=verified)
         ready = (bool(preparation and (preparation[2] in ('draft', 'universal-draft') or result != 0))

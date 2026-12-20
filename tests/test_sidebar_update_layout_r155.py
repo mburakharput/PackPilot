@@ -1,4 +1,5 @@
 """Static contracts for the small sidebar update card (no Qt runtime needed)."""
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,7 +17,7 @@ def test_update_card_has_separate_sized_rows():
 
 def test_card_qss_uses_scoped_action_style_and_available_state():
     qss = (ROOT / 'theme_stylesheet.py').read_text(encoding='utf-8')
-    main = (ROOT / 'main.py').read_text(encoding='utf-8')
+    main = read_window_sources(__file__)
     assert 'QPushButton#sidebarUpdateAction {{' in qss
     assert 'QLabel#sidebarUpdateStatus[updateAvailable="true"]' in qss
     assert "self.sidebar_update_status.setProperty('updateAvailable', bool(available))" in main

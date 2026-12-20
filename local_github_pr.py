@@ -3,9 +3,13 @@
 No local source edits, direct main merges, tags, or Releases. Remote writes require
 both --upload and a GUI-side explicit confirmation.
 """
+import sys as _pp_sys; from pathlib import Path as _pp_Path
+_pp_mod = str(_pp_Path(__file__).resolve().parent / 'packpilot_core' / 'modules')
+if _pp_mod not in _pp_sys.path: _pp_sys.path.insert(0, _pp_mod)
 import argparse
 import json
 import hashlib
+import io
 import os
 import re
 from pathlib import Path
@@ -19,10 +23,11 @@ from github_sync import repositories
 from local_source_prepare import copy_project
 from pr_tracking import save_pr
 from github_source_sync import plan as sync_plan, protected as sync_protected
+from path_safety import reject_reparse_components, validate_upload_location
 
-MAX_FILES = 1500
-MAX_BYTES = 150 * 1024 * 1024
-MAX_FILE_BYTES = 25 * 1024 * 1024
+from source_limits import (MAX_FILES, MAX_TOTAL_BYTES as MAX_BYTES,
+                           MAX_SINGLE_FILE_BYTES as MAX_FILE_BYTES,
+                           validate_source_size)
 BLOCKED_NAMES = {'.npmrc', '.pypirc', '.netrc', 'id_rsa', 'id_ed25519',
                  'credentials.json', 'service-account.json', 'token.json',
                  '.git-credentials', 'secrets.json'}
@@ -33,23 +38,32 @@ SECRET_MARKERS = (
 )
 
 
-def check_upload_safety(files, *, progress=None):
-    """Conservative known-secret checks; not a substitute for manual review."""
+def check_upload_safety(files, *, root=None, progress=None):
+    """Conservative path and known-secret checks; never log secret names/values."""
     total = len(files)
     next_report = 0.0
     for index, path in enumerate(files, 1):
         if progress is not None and (time.monotonic() >= next_report or index == total):
             progress(index, total)
             next_report = time.monotonic() + 0.5
-        if path.name.lower() in BLOCKED_NAMES or path.name.lower().startswith('.env'):
-            raise ValueError('Hassas dosya gönderimi engellendi: ' + path.name)
+        try:
+            relative = path.relative_to(root) if root is not None else path
+            validate_upload_location(relative.as_posix())
+        except (ValueError, OSError) as exc:
+            raise ValueError('Hassas dosya yolu veya geçersiz kaynak yolu; gönderim engellendi.') from exc
         if path.stat().st_size > MAX_FILE_BYTES:
-            raise ValueError('Tek dosya çok büyük, inceleme gerekli: ' + path.name)
-        # Binary contents are not printed to logs; search only for known credentials.
+            raise ValueError('Tek dosya kaynak sınırını aşıyor; gönderim engellendi.')
         content = path.read_bytes()
         if any(pattern.search(content) for pattern in SECRET_MARKERS):
-            raise ValueError('Olası gizli anahtar bulundu; aktarım engellendi: ' + path.name)
-
+            raise ValueError('gizli anahtar örüntüsü bulundu; gönderim engellendi.')
+        if content.startswith((b'PK\x03\x04', b'PK\x05\x06', b'PK\x07\x08')):
+            try:
+                from generic_exe import validate_zip_inventory
+                with zipfile.ZipFile(io.BytesIO(content)) as nested:
+                    nested_members = validate_zip_inventory(nested)
+                    scan_archive(nested, nested_members)
+            except (zipfile.BadZipFile, OSError, ValueError) as exc:
+                raise ValueError('İç arşiv doğrulanamadı; gönderim engellendi.') from exc
 
 
 def run(*args, cwd=None, timeout=180):
@@ -90,21 +104,11 @@ def stage_git_paths(clone, paths, *, update_only=False, force=False):
 
 
 def _reject_linked_path(root, relative):
-    """Reject repository symlinks/junctions, including parent directories.
-
-    A git clone may contain a link pointing outside the checkout. Checking only
-    the final file with is_file() would follow it during hashing or copying.
-    """
-    root = Path(root)
-    relative = Path(relative)
-    if relative.is_absolute() or '..' in relative.parts or not relative.parts:
-        raise ValueError('Kaynak yolu güvenli değil')
-    path = root
-    for part in relative.parts:
-        path = path / part
-        if path.is_symlink() or getattr(path, 'is_junction', lambda: False)():
-            raise ValueError('Bağlantılı kaynak/depo yolu engellendi: ' + relative.as_posix())
-    return path
+    """Reject symlinks, junctions and reparse points in every existing component."""
+    try:
+        return reject_reparse_components(root, relative)
+    except (OSError, ValueError) as exc:
+        raise ValueError('Bağlantılı veya güvenli olmayan kaynak/depo yolu engellendi.') from exc
 
 
 def changes(snapshot, clone, *, progress=None, trace=None):
@@ -114,9 +118,10 @@ def changes(snapshot, clone, *, progress=None, trace=None):
     # Reject links before stat(), read_bytes(), or destination traversal.
     for p in files:
         _reject_linked_path(snapshot, p.relative_to(snapshot))
-    if len(files) > MAX_FILES or sum(p.stat().st_size for p in files) > MAX_BYTES:
-        raise ValueError('Kaynak çok büyük; dosyalar elle incelenmeli')
-    check_upload_safety(files)
+    warn_near_limit = validate_source_size(len(files), sum(p.stat().st_size for p in files))
+    if warn_near_limit:
+        print('UYARI: Kaynak gönderim sınırına yaklaşıyor; dosya listesini dikkatle inceleyin.', flush=True)
+    check_upload_safety(files, root=snapshot)
     changed = []
     next_progress = 0.0
     for index, p in enumerate(files, 1):
@@ -136,13 +141,21 @@ def changes(snapshot, clone, *, progress=None, trace=None):
     return changed
 
 
-def verify_private_source_repository(app, *, expected_repository=None):
-    """Read-only check of the selected, configured private GitHub repository.
+def _validate_default_branch(value):
+    """Accept a GitHub default branch only when it is a valid, bounded ref name."""
+    if (not isinstance(value, str) or not value or len(value) > 255 or value.startswith('-')
+            or value.startswith('/') or value.endswith(('/', '.')) or value == '.'
+            or value == '..' or '..' in value or '@{' in value
+            or any(ord(ch) < 32 or ch.isspace() or ch in '~^:?*[\\' for ch in value)):
+        raise ValueError('GitHub varsayılan dalı geçersiz; işlem durduruldu.')
+    parts = value.split('/')
+    if any(not part or part in ('.', '..') or part.endswith('.lock') for part in parts):
+        raise ValueError('GitHub varsayılan dalı geçersiz; işlem durduruldu.')
+    return value
 
-    No clone, push, branch creation or PR is performed. This same check also
-    runs immediately before the real PR preparation, so a stale UI check cannot
-    substitute for the final security gate.
-    """
+
+def verify_private_source_repository(app, *, expected_repository=None, expected_default_branch=None):
+    """Read-only check of repository identity, privacy and default branch."""
     known = repositories()
     repo = known.get(app)
     if not repo:
@@ -155,7 +168,11 @@ def verify_private_source_repository(app, *, expected_repository=None):
             str(metadata.get('full_name', '')).casefold() != repo.casefold() or
             metadata.get('private') is not True):
         raise ValueError('Kaynak gönderimi için doğrulanmış ÖZEL depo gerekli: ' + repo)
-    return {'repository': repo, 'private': True, 'verified': True}
+    default_branch = _validate_default_branch(metadata.get('default_branch'))
+    if expected_default_branch is not None and default_branch != expected_default_branch:
+        raise ValueError('Depo varsayılan dalı önizlemeden sonra değişti; yeniden inceleyin.')
+    return {'repository': repo, 'private': True, 'verified': True,
+            'default_branch': default_branch}
 
 
 def prepare_source_snapshot(source, parent, source_mode, *, progress=None):
@@ -182,8 +199,8 @@ def prepare_source_snapshot(source, parent, source_mode, *, progress=None):
     incoming.write_bytes(data)
     with zipfile.ZipFile(incoming) as archive:
         members = validate_zip_inventory(archive)
-        if source_mode == 'zip-archive':
-            scan_archive(archive, members)
+        # Inspect every ZIP representation, including archives unpacked as source files.
+        scan_archive(archive, members)
     snapshot = parent / 'snapshot'
     if source_mode == 'zip-files':
         return copy_project(unpack_project(incoming, parent), snapshot)
@@ -197,29 +214,49 @@ def prepare_source_snapshot(source, parent, source_mode, *, progress=None):
     return snapshot
 
 
-def scan_archive(archive, members):
+def scan_archive(archive, members, *, _depth=0, _budget=None):
+    """Inspect paths and contents recursively for bounded ZIP-based containers."""
     from cryptography.hazmat.primitives.serialization import load_pem_public_key
-
+    from generic_exe import validate_zip_inventory
+    if _budget is None:
+        _budget = {'entries': 0, 'bytes': 0}
+    if _depth > 4:
+        raise ValueError('İç içe arşiv derinliği güvenli sınırı aşıyor.')
     files = [item for item in members if not item.is_dir()]
-    if not files or len(files) > MAX_FILES or sum(item.file_size for item in files) > MAX_BYTES:
-        raise ValueError('ZIP içeriğinin boyutu veya dosya sayısı arşiv gönderimine uygun değil.')
+    _budget['entries'] += len(files)
+    _budget['bytes'] += sum(item.file_size for item in files)
+    if not files or _budget['entries'] > MAX_FILES or _budget['bytes'] > MAX_BYTES:
+        raise ValueError('Arşiv içeriğinin boyutu veya dosya sayısı güvenli sınırı aşıyor.')
+    nested_suffixes = {'.zip', '.jar', '.whl', '.docx', '.xlsx', '.pptx'}
     for item in files:
-        path = Path(item.filename.replace('\\', '/'))
-        if (any(part.casefold() in BLOCKED_NAMES or part.casefold().startswith('.env')
-                or part.casefold() in ('.git', '.ssh', '.aws', '.gnupg', 'private_keys', 'secrets', 'credentials')
-                for part in path.parts) or path.suffix.lower() in ('.key', '.pfx', '.p12')):
-            raise ValueError('ZIP içinde hassas dosya bulundu: ' + path.name)
+        try:
+            normalized = validate_upload_location(item.filename)
+        except (ValueError, OSError) as exc:
+            raise ValueError('Arşivde hassas veya geçersiz kaynak yolu bulundu.') from exc
+        path = Path(*normalized)
+        unix_mode = item.external_attr >> 16
+        windows_attributes = item.external_attr & 0xFFFF
+        if ((unix_mode & 0o170000) == 0o120000 or windows_attributes & 0x400):
+            raise ValueError('Arşivde bağlantı veya yeniden yönlendirme girdisi bulundu.')
         if item.file_size > MAX_FILE_BYTES:
-            raise ValueError('ZIP içinde tek dosya çok büyük: ' + path.name)
+            raise ValueError('Arşivdeki tek dosya kaynak sınırını aşıyor.')
         with archive.open(item) as stream:
             content = stream.read(MAX_FILE_BYTES + 1)
-        if len(content) > MAX_FILE_BYTES or any(pattern.search(content) for pattern in SECRET_MARKERS):
-            raise ValueError('ZIP içindeki dosya güvenlik kontrolünden geçmedi: ' + path.name)
+        if (len(content) > MAX_FILE_BYTES or
+                any(pattern.search(content) for pattern in SECRET_MARKERS)):
+            raise ValueError('Arşiv içindeki dosya güvenlik kontrolünden geçmedi.')
+        if path.suffix.lower() in nested_suffixes and content.startswith(b'PK\x03\x04'):
+            try:
+                with zipfile.ZipFile(io.BytesIO(content)) as nested:
+                    nested_members = validate_zip_inventory(nested)
+                    scan_archive(nested, nested_members, _depth=_depth + 1, _budget=_budget)
+            except (zipfile.BadZipFile, OSError, ValueError) as exc:
+                raise ValueError('İç arşiv doğrulanamadı; gönderim engellendi.') from exc
         if path.suffix.lower() == '.pem':
             try:
                 load_pem_public_key(content)
             except (ValueError, TypeError) as exc:
-                raise ValueError('ZIP içinde açık anahtar olmayan PEM dosyası bulundu: ' + path.name) from exc
+                raise ValueError('Arşivde açık anahtar olmayan PEM girdisi bulundu.') from exc
 
 
 def prepare_local_pr(app, source, upload=False, *, require_private=False, source_mode='folder',
@@ -247,7 +284,8 @@ def prepare_local_pr(app, source, upload=False, *, require_private=False, source
     # Upload's original four rechecks remain mandatory but share one
     # displayed journal stage. Preview retains its four detailed stages.
     stage_total = 3 if upload else 4
-    verify_private_source_repository(app, expected_repository=repo)
+    repository_metadata = verify_private_source_repository(app, expected_repository=repo)
+    default_branch = repository_metadata['default_branch']
     print(f'[1/{stage_total}] ' + ('Ön inceleme kanıtları yeniden doğrulanıyor' if upload else 'Kaynak ve hedef depo doğrulandı'), flush=True)
     with tempfile.TemporaryDirectory(prefix='PM-LocalPR-') as temp:
         parent = Path(temp)
@@ -262,10 +300,11 @@ def prepare_local_pr(app, source, upload=False, *, require_private=False, source
         snapshot_files = sorted(path for path in snapshot.rglob('*') if path.is_file() or path.is_symlink())
         for candidate in snapshot_files:
             _reject_linked_path(snapshot, candidate.relative_to(snapshot))
-        if len(snapshot_files) > MAX_FILES or sum(path.stat().st_size for path in snapshot_files) > MAX_BYTES:
-            raise ValueError('Kaynak çok büyük; dosyalar elle incelenmeli.')
+        warn_near_limit = validate_source_size(len(snapshot_files), sum(path.stat().st_size for path in snapshot_files))
+        if warn_near_limit:
+            print('UYARI: Kaynak gönderim sınırına yaklaşıyor; dosya listesini dikkatle inceleyin.', flush=True)
         print(f'Güvenlik taraması başladı: {len(snapshot_files)} dosya', flush=True)
-        check_upload_safety(snapshot_files, progress=lambda done, total:
+        check_upload_safety(snapshot_files, root=snapshot, progress=lambda done, total:
             print(f'Güvenlik taraması: {done}/{total} dosya kontrol ediliyor', flush=True))
         if not upload:
             print(f'[2/{stage_total}] Kaynak güvenlik taraması ve hazırlığı tamamlandı', flush=True)
@@ -274,7 +313,10 @@ def prepare_local_pr(app, source, upload=False, *, require_private=False, source
         clone = parent / 'repo'
         print('GitHub kaynak deposu karşılaştırma için indiriliyor…', flush=True)
         clone_started = time.monotonic()
-        run('gh', 'repo', 'clone', repo, str(clone), '--', '--depth=1', '--branch=main')
+        verify_private_source_repository(app, expected_repository=repo,
+                                         expected_default_branch=default_branch)
+        run('gh', 'repo', 'clone', repo, str(clone), '--', '--depth=1',
+            '--branch=' + default_branch)
         print(f'GitHub kaynak indirme tamamlandı ({time.monotonic() - clone_started:.2f} sn).', flush=True)
         print('GitHub kaynak deposu indirildi; dosyalar karşılaştırılıyor.', flush=True)
         compare_started = time.monotonic()
@@ -314,8 +356,12 @@ def prepare_local_pr(app, source, upload=False, *, require_private=False, source
             print(f'[3/{stage_total}] GitHub dosyaları karşılaştırıldı', flush=True)
         else:
             print('Ön inceleme kanıtı: GitHub dosyaları yeniden karşılaştırıldı', flush=True)
+        verify_private_source_repository(app, expected_repository=repo,
+                                         expected_default_branch=default_branch)
+        check_upload_safety(snapshot_files, root=snapshot)
         base_commit = run('git', 'rev-parse', 'HEAD', cwd=clone)
-        preview = {'repository': repo, 'source_mode': source_mode, 'sync': bool(sync),
+        preview = {'repository': repo, 'default_branch': default_branch,
+                   'source_mode': source_mode, 'sync': bool(sync),
                    'base_commit': base_commit, 'deleted': comparison['deleted'],
                    'protected': comparison['protected'],
                    'files': [(rel.as_posix(), hashlib.sha256((snapshot / rel).read_bytes()).hexdigest())
@@ -372,9 +418,11 @@ def prepare_local_pr(app, source, upload=False, *, require_private=False, source
             shutil.copy2(snapshot / rel, destination)
         if sync and comparison['deleted']:
             stage_git_paths(clone, comparison['deleted'], update_only=True)
-        force_archive = ('--force',) if source_mode == 'zip-archive' else ()
+        # Every path in `pending` has already passed check_upload_safety() and explicit
+        # user preview approval. Use `--force` so approved files matched by a nested
+        # .gitignore (e.g. Tauri 2 src-tauri/gen/schemas/*.json) do not fail `git add`.
         if pending:
-            stage_git_paths(clone, pending, force=bool(force_archive))
+            stage_git_paths(clone, pending, force=True)
         print('[2/3] İzole PR dalındaki değişiklikler hazırlandı', flush=True)
         staged = run('git', 'diff', '--cached', '--name-only', cwd=clone)
         if not staged:
@@ -392,7 +440,7 @@ def prepare_local_pr(app, source, upload=False, *, require_private=False, source
                 raise ValueError('Önceki denemedeki GitHub dalı onaylanan dosyalarla eşleşmiyor.')
             head = run('git', 'rev-parse', 'FETCH_HEAD', cwd=clone)
             open_prs = json.loads(run(
-                'gh', 'pr', 'list', '--repo', repo, '--base', 'main', '--head', branch,
+                'gh', 'pr', 'list', '--repo', repo, '--base', default_branch, '--head', branch,
                 '--state', 'open', '--json', 'url,headRefOid', cwd=clone))
             if open_prs:
                 if len(open_prs) != 1 or open_prs[0].get('headRefOid') != head:
@@ -402,9 +450,15 @@ def prepare_local_pr(app, source, upload=False, *, require_private=False, source
             run('git', '-c', 'user.name=Paketleme Merkezi', '-c', 'user.email=paketleme-merkezi@users.noreply.github.com',
                 'commit', '-m', 'chore: review local project changes', cwd=clone)
             head = run('git', 'rev-parse', 'HEAD', cwd=clone)
+            verify_private_source_repository(app, expected_repository=repo,
+                                             expected_default_branch=default_branch)
+            check_upload_safety(snapshot_files, root=snapshot)
             run('git', 'push', '-u', 'origin', branch, cwd=clone, timeout=240)
         try:
-            url = url or run('gh', 'pr', 'create', '--repo', repo, '--base', 'main', '--head', branch,
+            verify_private_source_repository(app, expected_repository=repo,
+                                             expected_default_branch=default_branch)
+            check_upload_safety(snapshot_files, root=snapshot)
+            url = url or run('gh', 'pr', 'create', '--repo', repo, '--base', default_branch, '--head', branch,
                       '--title', 'Yerel kaynak ' + ('eşitleme' if sync else 'değişiklikleri') + ' (inceleme)',
                       '--body', ('PackPilot güvenli eşitleme: onaylanan silme listesi dahil. ' if sync else
                                  'Paketleme Merkezi tarafından yalnızca eklenen/değiştirilen dosyalar aktarıldı. ') +
@@ -439,7 +493,11 @@ def main():
                          expected_preview=args.expected_preview, sync=args.sync,
                          expected_deletions=args.expected_deletions, allow_workflows=args.allow_workflows,
                          expected_workflow_changes=args.expected_workflow_changes)
-    except (ValueError, OSError, zipfile.BadZipFile, RuntimeError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or '').strip()
+        suffix = f'\nGit/GH çıktısı: {detail[:600]}' if detail else ''
+        parser.exit(1, f'Yerel kaynak PR işlemi başarısız: {exc}{suffix}\n')
+    except (ValueError, OSError, zipfile.BadZipFile, RuntimeError, subprocess.TimeoutExpired) as exc:
         parser.exit(1, f'Yerel kaynak PR işlemi başarısız: {exc}\n')
 
 

@@ -1,4 +1,5 @@
 """Stage 1: real local source registration, safe GitHub discovery and UI contract."""
+from ui_contract_sources import WINDOW_MIXINS
 import json
 from pathlib import Path
 
@@ -112,7 +113,7 @@ def test_saved_and_single_use_sources_share_packing_form():
     source = (Path(__file__).resolve().parents[1] / 'recovery_panel.py').read_text(encoding='utf-8')
     main = "\n".join(
         (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', 'generic_package_page.py')
+        for filename in ('main.py', *WINDOW_MIXINS, 'generic_package_page.py')
     )
     assert "self.host._project_package_source_pending = source" in source
     assert "self.host._open_generic_package()" in source

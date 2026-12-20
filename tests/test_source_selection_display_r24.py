@@ -1,11 +1,12 @@
 """Source selection display/drag-drop regression checks (no Qt dependency)."""
+from ui_contract_sources import WINDOW_MIXINS
 from pathlib import Path
 from source_path_display import SOURCE_PLACEHOLDER, format_source_selection
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = "\n".join(
     (ROOT / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', 'main_page_builders.py', 'main_workflow_actions.py', 'source_drop_widgets.py')
+    for filename in ('main.py', *WINDOW_MIXINS, 'main_page_builders.py', 'main_workflow_actions.py', 'source_drop_widgets.py')
 )
 
 

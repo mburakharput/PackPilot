@@ -1,7 +1,8 @@
 """Registered projects use the same source inspection controls regardless of name."""
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 
-SOURCE = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+SOURCE = read_window_sources(__file__)
 
 def test_registered_source_check_is_not_disabled_by_builtin_catalog():
     assert 'self.source_check_button.setEnabled(not custom)' not in SOURCE

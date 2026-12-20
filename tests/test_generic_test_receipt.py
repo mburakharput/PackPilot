@@ -7,10 +7,8 @@ from windows_test_workspace import create_session
 
 def sample(tmp_path):
     artifact=tmp_path/'Sample-1.0.0-Setup-x64.exe'
-    raw=bytearray(192)
-    raw[:2]=b'MZ'
-    raw[0x3c:0x40]=(128).to_bytes(4,'little')
-    raw[128:132]=b'PE\x00\x00'
+    from tests.pe_structure_fixture import structured_pe
+    raw = bytearray(structured_pe())
     artifact.write_bytes(raw)
     data={'schema':2,'artifact':artifact.name,'sha256':sha256(artifact),'version':'1.0.0',
           'delivery':{'app_id':'org.example.sample','name':'Sample','version':'1.0.0','format':'setup','architecture':'x64'}}

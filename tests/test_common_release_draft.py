@@ -115,9 +115,9 @@ def test_partial_draft_upload_resumes_only_missing_files(tmp_path):
     missing.write_text('{"version":"1.2.3"}')
     data = _plan()
     data['files'] = [
-        {'name': existing.name, 'path': str(existing),
+        {'name': existing.name, 'path': str(existing), 'size': existing.stat().st_size,
          'sha256': hashlib.sha256(existing.read_bytes()).hexdigest()},
-        {'name': missing.name, 'path': str(missing),
+        {'name': missing.name, 'path': str(missing), 'size': missing.stat().st_size,
          'sha256': hashlib.sha256(missing.read_bytes()).hexdigest()},
     ]
     uploaded = []
@@ -128,7 +128,7 @@ def test_partial_draft_upload_resumes_only_missing_files(tmp_path):
                 return json.dumps({'login': 'release-owner'})
             return json.dumps({'tag_name': data['tag'], 'draft': True,
                                'prerelease': False, 'author': {'login': 'release-owner'},
-                               'assets': [{'name': existing.name}]})
+                               'assets': [{'name': existing.name, 'size': existing.stat().st_size}]})
         if args[:2] == ('release', 'download'):
             directory = Path(args[args.index('--dir') + 1])
             shutil.copyfile(existing, directory / existing.name)
@@ -148,7 +148,7 @@ def test_partial_draft_with_wrong_existing_bytes_is_not_modified(tmp_path):
     expected = tmp_path / 'installer.exe'
     expected.write_bytes(b'expected')
     data = _plan()
-    data['files'] = [{'name': expected.name, 'path': str(expected),
+    data['files'] = [{'name': expected.name, 'path': str(expected), 'size': expected.stat().st_size,
                       'sha256': hashlib.sha256(expected.read_bytes()).hexdigest()}]
     mutations = []
 
@@ -158,7 +158,7 @@ def test_partial_draft_with_wrong_existing_bytes_is_not_modified(tmp_path):
                 return json.dumps({'login': 'release-owner'})
             return json.dumps({'tag_name': data['tag'], 'draft': True,
                                'prerelease': False, 'author': {'login': 'release-owner'},
-                               'assets': [{'name': expected.name}]})
+                               'assets': [{'name': expected.name, 'size': expected.stat().st_size}]})
         if args[:2] == ('release', 'download'):
             directory = Path(args[args.index('--dir') + 1])
             (directory / expected.name).write_bytes(b'tampered')

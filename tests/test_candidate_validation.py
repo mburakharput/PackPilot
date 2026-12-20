@@ -6,10 +6,8 @@ from candidate_validation import preflight, verify_candidate, CandidateValidatio
 
 
 def fake_pe(path):
-    content = bytearray(192)
-    content[:2] = b'MZ'
-    content[0x3c:0x40] = (128).to_bytes(4, 'little')
-    content[128:132] = b'PE\x00\x00'
+    from tests.pe_structure_fixture import structured_pe
+    content = bytearray(structured_pe())
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(content)
 
@@ -87,7 +85,8 @@ def test_hash_changes_when_content_changes(tmp_path):
 
 
 def test_build_routes_share_candidate_validator():
-    code = (Path(__file__).resolve().parents[1] / 'generic_exe.py').read_text('utf-8')
+    code = '\n'.join((Path(__file__).resolve().parents[1] / name).read_text('utf-8')
+                     for name in ('generic_exe.py','packpilot_core/adapters/planned_builder.py','packpilot_core/adapters/python_builder.py'))
     assert "verify_candidate(artifact, 'python')" in code
     assert 'verify_candidate(folder, adapter, output_kind=kind)' in code
     assert "'web-build-candidate': [source / 'out', source / 'dist', source / 'build', source / '.next']" in code
@@ -96,7 +95,7 @@ def test_build_routes_share_candidate_validator():
 def test_compact_progress_and_journal_actions_follow_current_layout():
     """Protect the current layout rather than an obsolete status-bar location."""
     code = '\n'.join((Path(__file__).resolve().parents[1] / name).read_text('utf-8')
-                     for name in ('operation_journal_setup.py', 'main.py'))
+                     for name in ('operation_journal_setup.py', 'main.py', 'packpilot_core/ui/journal_progress_mixin.py'))
     assert 'progress_title_row.addWidget(self.progress_stage_count, 0, Qt.AlignRight)' in code
     assert 'self.statusBar().hide()' in code
     assert "self.log_toggle = QPushButton('Ayrıntılı günlük')" in code

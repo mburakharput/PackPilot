@@ -1,4 +1,5 @@
 """Remote source metadata is used as suggestions, never signed evidence."""
+from ui_contract_sources import WINDOW_MIXINS
 from legacy_card_expectations import legacy_card
 
 from pathlib import Path
@@ -48,7 +49,7 @@ def test_remotely_unknown_version_stays_unknown(monkeypatch):
 def test_inspection_worker_uses_actual_source_mode_and_has_request_guard():
     main = "\n".join(
         (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', 'expert_profile_actions.py')
+        for filename in ('main.py', *WINDOW_MIXINS, 'expert_profile_actions.py')
     )
     worker = (Path(__file__).resolve().parents[1] / 'source_inspection_worker.py').read_text(encoding='utf-8')
     assert 'inspect_profile(context[2], mode=context[1], include_icon=True)' in worker

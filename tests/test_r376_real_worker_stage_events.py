@@ -1,4 +1,5 @@
 """r376: display-only stage lifecycle is driven by actual worker markers."""
+from ui_contract_sources import read_builder_sources
 from pathlib import Path
 from workflow_substep_journal import SubstepLedger, observe_all_stage_events
 
@@ -49,7 +50,7 @@ def test_package_found_does_not_imply_integrity_success():
 
 
 def test_real_producers_emit_test_start_before_recipe_execution():
-    src = Path(__file__).resolve().parents[1].joinpath('generic_exe.py').read_text(encoding='utf-8')
+    src = read_builder_sources(__file__)
     assert "PROJECT_TESTS_STARTED=project-recipe" in src
     assert "PROJECT_TESTS_STARTED=managed-prebuild" in src
     electron = Path(__file__).resolve().parents[1].joinpath('next_electron_adapter.py').read_text(encoding='utf-8')

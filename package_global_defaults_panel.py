@@ -38,12 +38,18 @@ def install(host, tabs):
     browse=QPushButton('Simge dosyası seç…')
     browse.clicked.connect(lambda: controls['icon'].setText(QFileDialog.getOpenFileName(host,'Simge seç',str(Path.home()),'ICO (*.ico)')[0] or controls['icon'].text()))
     form.addRow('',browse)
-    from delivery_mode_policy import LABELS, saved_mode, store_mode
+    from delivery_mode_policy import LABELS, mode_description, saved_mode, store_mode
     delivery_choice = QComboBox()
     delivery_choice.setObjectName('packageDeliveryGlobalDefault')
     for caption, code in LABELS:
         delivery_choice.addItem(caption, code)
     form.addRow('Üretim yöntemi', delivery_choice)
+    delivery_hint = QLabel(mode_description(delivery_choice.currentData()))
+    delivery_hint.setObjectName('packageDeliveryGlobalDefaultHint')
+    delivery_hint.setWordWrap(True)
+    form.addRow('', delivery_hint)
+    delivery_choice.currentIndexChanged.connect(
+        lambda _idx: delivery_hint.setText(mode_description(delivery_choice.currentData() or 'auto')))
     area.addLayout(form)
     def collect():
         return {key: widget.currentData() if isinstance(widget,QComboBox) else widget.text().strip()

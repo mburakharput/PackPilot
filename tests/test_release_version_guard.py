@@ -43,6 +43,30 @@ def test_unavailable_release_history_fails_closed():
         require_newer('rundows', '1.2.3', api=api)
 
 
+@pytest.mark.parametrize('previous_prefix', ['PackPilot-v', 'registered-source-v'])
+def test_history_checks_both_receipt_and_registry_prefixes(monkeypatch, previous_prefix):
+    from types import SimpleNamespace
+    from release_version_guard import require_first_release, require_plan_newer
+
+    monkeypatch.setattr('release_version_guard.layout', lambda *_: SimpleNamespace(
+        tag='registered-source-v0.0.0', release_repository='owner/releases'))
+    data = dict(app='registered-source', version='1.3.28', tag='PackPilot-v1.3.28',
+                repository='owner/releases')
+    history = [dict(tag_name=previous_prefix + '1.3.28.1', draft=False, prerelease=False)]
+    api = lambda *_: json.dumps(history)
+    with pytest.raises(ValueError, match='ileri olmalı'):
+        require_plan_newer(data, api=api)
+    with pytest.raises(ValueError, match='yayın geçmişi var'):
+        require_first_release(data['app'], repository=data['repository'], api=api,
+                              target_prefix='PackPilot-v')
+
+    history[0]['tag_name'] = 'OtherPackPilot-v9.9.9'
+    assert require_plan_newer(data, api=api)['latest_stable'] is None
+    data['tag'] = 'PackPilot-v1.3.27'
+    with pytest.raises(ValueError, match='paket sürümüyle'):
+        require_plan_newer(data, api=lambda *_: pytest.fail('Unexpected remote call'))
+
+
 def test_final_publication_rechecks_version_before_github_mutation():
     plan = {'app': 'rundows', 'repository': 'mburakharput/uygulama-guncellemeleri',
             'tag': 'RunDows-v1.2.3', 'files': [{'path': 'candidate.exe'}],

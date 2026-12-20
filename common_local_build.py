@@ -1,5 +1,6 @@
 """Local reviewed build commands. No signing, Actions or publication."""
 from project_registry import registry_path
+from core_workflow_evidence import process_succeeded
 import subprocess
 import sys
 from pathlib import Path
@@ -76,9 +77,9 @@ def execute(source, app, version, output, *, authorized=False, runner=None):
     test_command = [*command, '--test-only']
     executor = runner or subprocess.run
     test_result = executor(test_command, cwd=str(source), check=False)
-    if test_result.returncode:
+    if not process_succeeded(test_result.returncode):
         raise RuntimeError('Kaynak testleri başarısız; genel derleme başlatılmadı')
     result = executor(command, cwd=str(source), check=False)
-    if result.returncode:
+    if not process_succeeded(result.returncode):
         raise RuntimeError('Yerel derleme başarısız')
     return result

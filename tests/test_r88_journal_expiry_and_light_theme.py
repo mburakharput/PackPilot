@@ -1,10 +1,11 @@
 """R88 journal lifecycle and theme contract, usable without PySide6."""
 from pathlib import Path
+from ui_contract_sources import read_contract_module
 
 ROOT = Path(__file__).resolve().parents[1]
 
 def source(name):
-    return (ROOT / name).read_text(encoding='utf-8')
+    return read_contract_module(__file__, name)
 
 def test_release_journal_survives_other_operations_30_second_expiry():
     assert 'self._journal_auto_hide_ms = 30_000' in source('operation_journal_setup.py')

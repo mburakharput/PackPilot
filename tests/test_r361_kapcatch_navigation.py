@@ -1,4 +1,5 @@
 """r361: Kapcatch-like GitHub source scan unlocks navigation without extra click."""
+from ui_contract_sources import read_window_sources
 import ast
 from pathlib import Path
 
@@ -36,7 +37,7 @@ def test_source_inspection_completion_not_tied_to_manual_check_marker():
 
 
 def test_automatic_mode_retains_plan_if_source_or_configuration_not_ready():
-    text = (ROOT / 'main.py').read_text('utf-8')
+    text = read_window_sources(__file__)
     first = text.index('    def _automatic_source_ready(')
     last = text.index('    def _continue_automatic_build(', first)
     method = text[first:last]

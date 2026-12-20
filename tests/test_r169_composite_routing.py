@@ -1,8 +1,9 @@
+from ui_contract_sources import read_builder_sources, read_window_sources
 from pathlib import Path
 
 
 def test_composites_require_source_owned_recipe():
-    source = Path(__file__).resolve().parents[1].joinpath('generic_exe.py').read_text(encoding='utf-8')
+    source = read_builder_sources(__file__)
     assert "if profile.get('composite') and not (test_only or custom_recipe or payload_recipe):" in source
     assert 'kapcatch_windows_build' not in source
     assert 'legacy_suite_compatibility' not in source
@@ -16,7 +17,7 @@ def test_expert_preview_no_longer_names_one_app():
 
 
 def test_registered_source_actions_use_expert_shared_inspection():
-    source = Path(__file__).resolve().parents[1].joinpath('main.py').read_text(encoding='utf-8')
+    source = read_window_sources(__file__)
     check = source.split('    def _check_registered_source(self):', 1)[1].split('    def ', 1)[0]
     start = source.split('    def _start(self):', 1)[1].split('    def ', 1)[0]
     assert 'workflow.py' not in check

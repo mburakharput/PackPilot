@@ -1,7 +1,8 @@
+from ui_contract_sources import WINDOW_MIXINS
 from pathlib import Path
 SRC = "\n".join(
     (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', 'main_page_builders.py', 'source_tool_controls.py')
+    for filename in ('main.py', *WINDOW_MIXINS, 'main_page_builders.py', 'source_tool_controls.py')
 )
 
 def test_publisher_in_settings_not_source_form():

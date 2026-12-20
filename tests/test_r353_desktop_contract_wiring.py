@@ -30,7 +30,7 @@ def test_generic_expert_delta_uses_signed_entry_not_generic_setup():
 
 
 def test_automatic_delta_uses_identical_signed_entry():
-    node = _method('main.py', '_start_automatic_stages')
+    node = _method('packpilot_core/ui/automatic_mode_mixin.py', '_start_automatic_stages')
     assert '_launch_signed_delta_contract' in _calls(node)
 
 

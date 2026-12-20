@@ -82,4 +82,4 @@ def test_expert_cli_requires_receipt_but_automatic_preserves_inline_tests():
     assert 'require_test_evidence=True)' in main.read_text(encoding='utf-8')
     assert "command.append('--require-test-evidence')" in main.read_text(encoding='utf-8')
     assert "parser.add_argument('--require-test-evidence'" in generic.read_text(encoding='utf-8')
-    assert 'if getattr(args, \'require_test_evidence\', False):' in generic.read_text(encoding='utf-8')
+    assert "elif getattr(args, 'require_test_evidence', False) and not getattr(args, '_rust_original_test_gate_verified', False):" in generic.read_text(encoding='utf-8')

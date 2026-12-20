@@ -3,6 +3,9 @@
 This is a policy check, not a workflow runner or an authorization boundary.
 It must run on reviewed workflow source from a pinned commit, before dispatch.
 """
+import sys as _pp_sys; from pathlib import Path as _pp_Path
+_pp_mod = str(_pp_Path(__file__).resolve().parent / 'packpilot_core' / 'modules')
+if _pp_mod not in _pp_sys.path: _pp_sys.path.insert(0, _pp_mod)
 import argparse
 import json
 from pathlib import Path

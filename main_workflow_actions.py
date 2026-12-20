@@ -314,7 +314,11 @@ class MainWorkflowActionsMixin:
         # metadata remains read-only and unchanged.
         values['name'] = str(package_values.get('name') or values['name']).strip()
         values['publisher'] = str(package_values.get('publisher') or values['publisher']).strip()
-        unsupported = validate_settings(load(self), adapter=adapter)
+        from delivery_mode_policy import saved_mode
+        from package_customization_panel import _app_id as _delivery_app_id
+        selected_delivery_mode = saved_mode(self.config, _delivery_app_id(self))
+        is_portable_delivery = selected_delivery_mode == 'portable_exe'
+        unsupported = [] if is_portable_delivery else validate_settings(load(self), adapter=adapter)
         if unsupported:
             QMessageBox.warning(self, 'Paket yapılandırması',
                 'Seçilen seçenekler mevcut derleme tarifine uygulanamıyor. Paket Yapılandırması aşamasında varsayılanlara dönün veya desteklenen ayarları seçin:\n\n' + '\n'.join(unsupported))
@@ -335,13 +339,16 @@ class MainWorkflowActionsMixin:
         # A valid source-bound Test Merkezi receipt is required by the backend;
         # navigation stays unrestricted, and build-time artifact checks remain separate.
         preview = (f"Uygulama: {values['name']}\nHedef sürüm: {target_version}\n"
-                   f"Kaynak: {source_path}\nÇıktı biçimi: {fmt.currentText()}\n"
-                   f"Hedef: {output_path}\n\n"
+                   f"Kaynak: {source_path}\n"
+                   + ('Üretim yöntemi: Yalnızca Çalıştırılabilir EXE (Portable)\n'
+                      if is_portable_delivery else f"Çıktı biçimi: {fmt.currentText()}\n")
+                   + f"Hedef: {output_path}\n\n"
                    'Kaynak testleri önceki Test Merkezi kanıtından doğrulanır; '
                    'derleme ve paket kontrolleri ayrıca çalışır. '
-                   'Bu işlem imza veya GitHub yayını yapmaz.\n\n'
+                   + ('Kurulum paketi (Inno Setup/MSI/NSIS), delta yama ve GitHub yayını uygulanmayacaktır.\n\n'
+                      if is_portable_delivery else 'Bu işlem imza veya GitHub yayını yapmaz.\n\n')
                    + ('Çok bileşenli Windows derleme tarifi uygulanır. Bağımlılıklar geçici çalışma alanında hazırlanır.\n\n'
-                      if windows_suite else '')
+                      if windows_suite and not is_portable_delivery else '')
                    + 'Paketi hazırlamak için onaylıyor musunuz?')
         if not automatic and QMessageBox.question(self, 'Paketleme ön izlemesi', preview,
                                 QMessageBox.Yes | QMessageBox.No,
@@ -371,12 +378,10 @@ class MainWorkflowActionsMixin:
         app_id = field(values['app_id'] or (registered.get('app_id') or context[0]
                        if registered.get('source_type') == 'local' else ''))
         recipe = QComboBox()
-        # The CLI --recipe selector expects a concrete .NET project path.
-        # Electron/Node script hints belong to Stage 2 and must not be passed
-        # as an unrelated .NET recipe override.
+        # Only source file recipes are passed to the CLI selector.
         recipe_path = values['recipe'] if values['recipe'].lower().endswith(
-            ('.csproj', '.fsproj', '.vbproj')) else ''
-        recipe.addItem('Kaynakta algılanan .NET projesi' if recipe_path else 'Otomatik seçim', recipe_path)
+            ('.spec', '.csproj', '.fsproj', '.vbproj')) else ''
+        recipe.addItem('Kaynak derleme tarifi' if recipe_path else 'Otomatik seçim', recipe_path)
         self._start_generic_package(
             source, entry, name, folder, windowed, fmt,
             version, publisher, icon, recipe, url, app_id,
@@ -391,11 +396,16 @@ class MainWorkflowActionsMixin:
             return
         # The generic entry point and Automatic Mode also honour package intent.
         # Never silently discard an unsupported installer override.
+        from delivery_mode_policy import saved_mode
+        from package_customization_panel import _app_id
+        mode_code = saved_mode(self.config, _app_id(self))
+        is_portable_exe = mode_code == 'portable_exe'
+        effective_format = 'portable' if is_portable_exe else package_format.currentData()
         from package_customization_panel import load
         from package_customization_rules import validate_settings
         from source_package_adapter import supported_customization_adapter
         adapter = supported_customization_adapter(getattr(self, '_expert_source_detected_profile', {}))
-        rejected = validate_settings(load(self), adapter=adapter if require_test_evidence else 'inno')
+        rejected = [] if is_portable_exe else validate_settings(load(self), adapter=adapter if require_test_evidence else 'inno')
         if rejected:
             QMessageBox.warning(self, 'Paket yapılandırması',
                 'Seçili uygulamanın paket tercihlerinden bazıları bu derleme motorunda henüz uygulanamıyor.\n'
@@ -422,7 +432,7 @@ class MainWorkflowActionsMixin:
         selected_recipe = recipe_choice.currentData() if recipe_choice is not None else None
         windows_suite = source.property('windowsSuite')
         custom_recipe = None
-        if local and Path(raw).is_dir() and not windows_suite and package_format.currentData() in ('setup', 'auto'):
+        if local and Path(raw).is_dir() and not windows_suite and effective_format in ('setup', 'auto'):
             try:
                 from project_roots import resolve_project_root
                 from source_windows_recipe import discover
@@ -434,10 +444,21 @@ class MainWorkflowActionsMixin:
             try:
                 from source_candidates import discover_candidates
                 options = discover_candidates(raw)
-                if len(options['python_entries']) > 1 and not entry.text().strip():
+                specs = options.get('python_specs', [])
+                if len(specs) > 1 and not selected_recipe:
+                    from PySide6.QtWidgets import QInputDialog
+                    selected_recipe, accepted = QInputDialog.getItem(
+                        self, 'PyInstaller tarifi seç', 'Derleme tarifi', specs, 0, False)
+                    if not accepted:
+                        return
+                if (len(options['python_entries']) > 1 and not entry.text().strip()
+                        and not (selected_recipe or '').lower().endswith('.spec')):
                     QMessageBox.warning(self, 'Giriş dosyası seçimi gerekli',
                                         'Birden fazla Python başlangıç dosyası bulundu: ' +
                                         ', '.join(options['python_entries']))
+                    return
+                if len(options.get('rust_recipes', [])) > 1 and not selected_recipe:
+                    QMessageBox.warning(self, 'Derleme tarifi seçimi gerekli', 'Birden fazla Cargo bin hedefi var. Birini seçin.')
                     return
                 if len(options['dotnet_projects']) > 1 and not selected_recipe:
                     QMessageBox.warning(self, 'Derleme tarifi seçimi gerekli',
@@ -476,9 +497,6 @@ class MainWorkflowActionsMixin:
             except (OSError, ValueError) as exc:
                 QMessageBox.warning(self, 'Proje kimliği gerekli', str(exc))
                 return
-        from delivery_mode_policy import saved_mode
-        from package_customization_panel import _app_id
-        mode_code = saved_mode(self.config, _app_id(self))
         if mode_code == 'delta':
             self._launch_signed_delta_contract(
                 app_id=(persistent_id.text().strip() if persistent_id is not None else '') or _app_id(self),
@@ -494,24 +512,25 @@ class MainWorkflowActionsMixin:
         command = [sys.executable, str(ROOT / 'generic_exe.py'), *source_args,
                    '--name', filename, '--output', destination, '--authorized',
                    '--use-suite-source-identity',
-                   '--package-format', package_format.currentData(), '--delivery-mode', mode_code,
+                   '--package-format', effective_format, '--delivery-mode', mode_code,
                    '--version', version.text().strip(), '--publisher', publisher.text().strip()]
         # A precise, non-secret installer preference contract is validated in
         # the isolated source work copy before expensive project tests/builds.
         from package_customization_panel import load as load_package_profile
         from package_customization_rules import DEFAULTS
-        request = load_package_profile(self)
-        selected = {key: request[key] for key in DEFAULTS
-                    if key in request and request[key] != DEFAULTS[key]}
-        if selected:
-            command.extend(['--customization-json', json.dumps(selected, ensure_ascii=False)])
-        approved_setup = getattr(self, '_expert_approved_setup', None)
-        if require_test_evidence and approved_setup:
-            command.extend(['--approved-setup', str(approved_setup[1]),
-                            '--approved-setup-sha256', approved_setup[2]])
+        if not is_portable_exe:
+            request = load_package_profile(self)
+            selected = {key: request[key] for key in DEFAULTS
+                        if key in request and request[key] != DEFAULTS[key]}
+            if selected:
+                command.extend(['--customization-json', json.dumps(selected, ensure_ascii=False)])
+            approved_setup = getattr(self, '_expert_approved_setup', None)
+            if require_test_evidence and approved_setup:
+                command.extend(['--approved-setup', str(approved_setup[1]),
+                                '--approved-setup-sha256', approved_setup[2]])
         # An explicit first-use enrollment prompt is shared by every source project.
         # Do not rely on the catalog or on an application-specific build recipe.
-        if local and package_format.currentData() in ('setup', 'auto'):
+        if local and not is_portable_exe and effective_format in ('setup', 'auto'):
             try:
                 from source_signing_bridge import needs_public_key, signing_app_id, bound_public_hex
                 if needs_public_key(raw):
@@ -546,7 +565,8 @@ class MainWorkflowActionsMixin:
             command.extend(['--expected-commit', source.property('expectedCommit')])
         if source.property('sourceComponent') is not None:
             command.extend(['--component', source.property('sourceComponent')])
-        if package_format.currentData() == 'setup' or source.property('managedAutomatic') or windows_suite or custom_recipe:
+        if (not is_portable_exe and (effective_format == 'setup' or source.property('managedAutomatic')
+                                     or windows_suite or custom_recipe)):
             command.extend(['--managed-jobs', str(Path.home() / '.package-pilotage' / 'Jobs')])
         else:
             command.extend(['--source-recipe-jobs', str(Path.home() / '.package-pilotage' / 'Jobs')])

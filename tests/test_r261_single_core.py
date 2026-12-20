@@ -16,7 +16,7 @@ def test_one_implementation_identity_and_variants():
 
 
 def test_transport_uses_canonical_entrypoint():
-    root = Path(core.__file__).parent
+    root = Path(__file__).resolve().parents[1]
     for name in ('github_repository_preview.py', 'archive_metadata.py',
                  'source_manifest_readers.py'):
         text = (root / name).read_text(encoding='utf-8')

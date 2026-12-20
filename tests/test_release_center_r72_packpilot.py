@@ -1,10 +1,11 @@
 """Release Center r72 visual and navigation contract, without Qt."""
 import ast
 from pathlib import Path
+from ui_contract_sources import read_contract_module
 ROOT = Path(__file__).resolve().parents[1]
 
 def source(name):
-    return (ROOT / name).read_text(encoding='utf-8')
+    return read_contract_module(__file__, name)
 
 def test_release_source_stays_within_center():
     text = source('release_center_panel.py')
@@ -15,7 +16,8 @@ def test_release_source_stays_within_center():
     assert 'self.host._start_automatic_stages(release=True,' in text
     # A verified GitHub draft may now be resumed explicitly. The source
     # upload flow must still never trigger final publication by itself.
-    source_flow = text.split('    def _make_source_tab(', 1)[1]
+    source_flow = "\n".join(ast.get_source_segment(text, n) for n in ast.walk(tree)
+                            if isinstance(n, ast.FunctionDef) and n.name != "_resume_selected_draft")
     assert "self.host._publish_release_job()" not in source_flow
     assert 'self.source_release_app' in text
     assert 'self.source_release_github' in text
@@ -45,3 +47,25 @@ def test_no_bypass_of_publish_security():
     assert "self._open_existing_release_preparation()" in text
     assert "'import-package'" in source("main.py")
     assert 'self.verify_artifact_button.setEnabled(False)' in text
+def test_qt_picker_path_reuses_only_the_inspected_windows_setup(monkeypatch):
+    import os
+    import pytest
+    from unittest.mock import Mock
+    from release_center_panel import ReleaseCenterPanel, QMessageBox
+    if os.name != 'nt':
+        pytest.skip('Windows path separators')
+    panel = Mock()
+    panel.host.thread = None
+    panel.host._release_preparation_context = {}
+    panel._artifact_active_path = r'C:\Packages\MediAsist.exe'
+    panel._artifact_result = {'name': 'MediAsist.exe', 'sha256': 'a' * 64}
+    warning = Mock()
+    monkeypatch.setattr(QMessageBox, 'warning', warning)
+    panel.artifact_path.text.return_value = 'C:/Packages/MediAsist.exe'
+    ReleaseCenterPanel._open_existing_release_preparation(panel)
+    panel.host._open_release_preparation.assert_called_once()
+    assert panel.host._release_preparation_context['artifact'] == panel._artifact_active_path
+    panel.artifact_path.text.return_value = 'C:/Other/MediAsist.exe'
+    ReleaseCenterPanel._open_existing_release_preparation(panel)
+    warning.assert_called_once()
+    panel.host._open_release_preparation.assert_called_once()

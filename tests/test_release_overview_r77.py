@@ -103,7 +103,7 @@ def test_setup_inspection_uses_common_journal_and_verified_release_steps(monkeyp
         window._open_release_center()
         panel = window.release_center_panel
         panel.home_buttons[1].click()
-        assert len(panel.artifact_flow_dots) == 8
+        assert len(panel.artifact_flow_dots) == 4
         panel.artifact_path.setText(str(artifact))
         panel._inspect_artifact()
         qtbot.waitUntil(lambda: window._release_read_worker is None)
@@ -111,13 +111,13 @@ def test_setup_inspection_uses_common_journal_and_verified_release_steps(monkeyp
         assert panel._artifact_result['sha256'] == hashlib.sha256(payload).hexdigest()
         context = {'artifact': str(artifact), 'artifact_sha256': panel._artifact_result['sha256']}
         panel.update_artifact_release_step(context, 'universal-draft', stage=5)
-        assert panel.artifact_flow_dots[5].property('activeStep')
+        assert panel.artifact_flow_dots[2].property('activeStep')
         panel.update_artifact_release_step(context, 'universal-draft', result=0, verified=True)
-        assert panel.artifact_flow_dots[6].property('activeStep')
+        assert panel.artifact_flow_dots[3].property('activeStep')
         panel.update_artifact_release_step(context, 'universal-publish', result=0, verified=False)
-        assert panel.artifact_flow_dots[6].property('activeStep')
+        assert panel.artifact_flow_dots[3].property('activeStep')
         panel.update_artifact_release_step(context, 'universal-publish', result=0, verified=True)
-        assert panel.artifact_flow_dots[7].property('activeStep')
+        assert panel.artifact_flow_dots[3].property('activeStep')
     finally:
         close_window_safely(window, QApplication.instance())
 

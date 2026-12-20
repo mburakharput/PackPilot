@@ -1,4 +1,5 @@
 """Read-only contracts for reachable repository verification in PR source page."""
+from ui_contract_sources import read_release_sources
 import ast
 from pathlib import Path
 
@@ -6,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_source_pr_page_exposes_app_selection_next_to_verify():
-    src = (ROOT / 'release_center_panel.py').read_text(encoding='utf-8')
+    src = read_release_sources(__file__)
     tree = ast.parse(src)
     assert tree
     assert "self.source_app_choice = QComboBox()" in src

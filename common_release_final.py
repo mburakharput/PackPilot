@@ -75,12 +75,16 @@ def _publish_verified_plan(data, *, api, first_release=False, manifest_app='', p
             progress(5)
         return {**verify(data, draft=False, api=api), 'first_release': first_release,
                 'reconciled': True}
+    if progress:
+        print('EXPERT_RELEASE_CHECK=draft', flush=True)
     recheck(data)
     require_plan_newer(data, api=api)
     require_public_target(data, api=api)
     if first_release:
+        from common_release_layout import tag_prefix
         from release_version_guard import require_first_release
-        require_first_release(data['app'], api=api, repository=data['repository'], manifest_app=manifest_app)
+        require_first_release(data['app'], api=api, repository=data['repository'], manifest_app=manifest_app,
+                              target_prefix=tag_prefix(data['tag'], data['version']))
     if progress:
         progress(4)
     api('release', 'edit', data['tag'], '--repo', data['repository'], '--draft=false')

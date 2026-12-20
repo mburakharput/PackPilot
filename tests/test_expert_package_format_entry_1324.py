@@ -6,7 +6,8 @@ ROOT = Path(__file__).resolve().parents[1]
 STAGES = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
 MAIN = "\n".join(
     (ROOT / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', 'generic_package_page.py', 'main_workflow_actions.py')
+    for filename in ('main.py', 'generic_package_page.py', 'main_workflow_actions.py',
+                     'packpilot_core/ui/expert_source_mixin.py')
 )
 
 
@@ -37,7 +38,7 @@ def test_output_modes_live_in_stage_five_without_legacy_form_navigation():
 def test_source_detection_and_backend_security_remain_attached():
     for expected in ('preview_project_type', 'discover_candidates', 'preview_fields',
                      'inspect_preparation', 'packaging_contract',
-                     "'--package-format', package_format.currentData()"):
+                     "'--package-format', effective_format"):
         assert expected in MAIN
     assert 'self._launch(command,' in MAIN
 

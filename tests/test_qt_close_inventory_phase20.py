@@ -25,9 +25,11 @@ def test_tracks_source_inspections_and_all_release_workers():
     window = SimpleNamespace(
         _inspection_threads_lock=lock,
         _inspection_threads={Inspection(True), Inspection(False)},
+        _engineering_task_worker=Worker(True),
         release_center_panel=SimpleNamespace(
             _source_pr_list_worker=Worker(True),
             _source_profile_worker=Worker(True),
+            _security_audit_worker=Worker(True),
             _private_repo_check_worker=Worker(False)),
         recovery_panel=SimpleNamespace(_logo_workers=[Worker(True), Worker(False)]),
         thread=Worker(True),
@@ -35,8 +37,10 @@ def test_tracks_source_inspections_and_all_release_workers():
     active = active_close_blockers(window)
     assert active == [
         'source-inspection(1)',
+        'window._engineering_task_worker',
         'release._source_profile_worker',
         'release._source_pr_list_worker',
+        'release._security_audit_worker',
         'recovery._logo_workers[0]',
         'window.thread',
     ]

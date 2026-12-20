@@ -4,6 +4,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from rust_electron_adapter import try_selected as is_rust_electron
 from release_flow import kind_for
 from path_safety import resolve_existing
 
@@ -326,11 +327,26 @@ def _workspace_members(root):
     return members
 
 
-def _discover_node_projects(source):
+def _discover_node_projects(source, *, technology=None):
     root = resolve_existing(source)
     projects = []
+    frontend = None
     candidates = [root / folder for folder in _NODE_PROJECT_FOLDERS]
     candidates.extend(_workspace_members(root))
+    # Tauri's frontend is owned by its Cargo configuration, not by a fixed
+    # folder name. A nested product (desktop-next, apps/foo, etc.) must not
+    # lose its declared JS tests merely because its folder is unfamiliar.
+    from rust_windows_adapter import _tauri_manifest, tauri_frontend_root
+    from technology_detection import detect_project
+    if (technology if technology is not None else detect_project(root).get('primary')) == 'rust':
+        cfg = _tauri_manifest(root)
+        if cfg:
+            # A crate selected on its own may have no frontend package.
+            # Never inspect the parent outside the approved source tree.
+            candidate = cfg.parent.parent if cfg.parent.name == 'src-tauri' else cfg.parent
+            if candidate.is_relative_to(root):
+                frontend = tauri_frontend_root(root, cfg)
+                candidates.append(frontend)
     for parent in sorted(set(candidates)):
         if not parent.is_dir() or parent.is_symlink() or parent.is_junction():
             continue
@@ -347,6 +363,12 @@ def _discover_node_projects(source):
             raise ValueError('Node scripts alanı hatalı: ' + parent.relative_to(root).as_posix())
         scripts = data.get('scripts', {})
         if _node_quality_scripts(scripts):
+            if parent == frontend:
+                from path_safety import reject_reparse_path
+                locks = [parent / name for name in ('package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lock', 'bun.lockb') if (parent / name).is_file()]
+                if len(locks) != 1:
+                    raise ValueError('Tauri frontend testleri için tek kilit dosyası gerekli.')
+                reject_reparse_path(locks[0])
             projects.append((parent, package, scripts))
     return projects
 
@@ -499,7 +521,7 @@ def describe(source, app, version):
     declared = discover_project_tests(source, app)
     if declared is not None:
         return declared
-    node_projects = _discover_node_projects(source)
+    node_projects = _discover_node_projects(source, technology=technology.get('primary', 'unknown'))
     suites = [name for name in ('tests', 'update_tests') if (source / name).is_dir()]
     nested_suites, nested_files = _nested_python_tests(source)
     suites.extend(nested_suites)
@@ -549,6 +571,16 @@ def describe(source, app, version):
                         [[os.path.normcase(sys.executable), '-m', 'pytest', '-v', suite] for suite in suites])
         files += python_suite_files + python_extra_files + inventory
         files += [source / name for name in ('requirements.txt', 'requirements-test.txt', 'requirements-dev.txt', 'pytest.ini', 'pyproject.toml', 'setup.cfg', 'conftest.py') if (source / name).is_file()]
+    elif technology.get('primary') == 'rust' or (technology.get('primary') == 'electron' and is_rust_electron(source)):
+        from rust_windows_adapter import test_inputs
+        command, files = test_inputs(source)
+        commands = [command]
+        mode = 'cargo-tests'
+        if node_projects:
+            node_commands, node_files = _node_project_stages(source, node_projects)
+            commands = [*node_commands, *commands]
+            files += node_files
+            mode = 'cargo-node-tests'
     elif node_projects:
         commands, files = _node_project_stages(source, node_projects)
         if len(node_projects) == 1:
@@ -565,10 +597,8 @@ def describe(source, app, version):
                        for part in path.relative_to(source).parts)
             and not path.is_symlink()
         )
-        test_projects = [path for path in projects if
-                         'test' in path.stem.casefold()
-                         or any(part.casefold() in ('test', 'tests')
-                                for part in path.relative_to(source).parts[:-1])]
+        from source_candidates import is_dotnet_test_project
+        test_projects = [path for path in projects if is_dotnet_test_project(source, path)]
         if not test_projects:
             raise NoTestRecipe('Tek bir doğrulanabilir .NET test projesi gerekli')
         if len(test_projects) != 1:
@@ -621,19 +651,6 @@ def describe(source, app, version):
                       if path.is_file() and not path.is_symlink()]
         else:
             raise NoTestRecipe('Java projesi için tek bir Maven veya Gradle test tarifi gerekli')
-    elif 'rust' in technology['root_technologies']:
-        manifest = source / 'Cargo.toml'
-        if manifest.is_symlink() or not manifest.is_file():
-            raise NoTestRecipe('Rust için Cargo.toml bulunamadı')
-        mode = 'cargo-tests'
-        commands = [['cargo', 'test', '--locked'] if (source / 'Cargo.lock').is_file()
-                    else ['cargo', 'test']]
-        files = [manifest]
-        files += [source / name for name in ('Cargo.lock', 'rust-toolchain.toml', 'rust-toolchain')
-                  if (source / name).is_file()]
-        files += [path for base in ('src', 'tests') if (source / base).is_dir()
-                  for path in (source / base).rglob('*.rs')
-                  if not path.is_symlink() and not any(part in {'.git', 'target'} for part in path.relative_to(source).parts)]
     elif 'go' in technology['root_technologies']:
         manifest = source / 'go.mod'
         if manifest.is_symlink() or not manifest.is_file():

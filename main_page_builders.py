@@ -84,6 +84,19 @@ class MainPageBuildersMixin:
             'Kaynak klasörünüz korunur; işlem yalıtılmış bir kopyada yürütülür.')
         self.automatic_source_path.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         picker_layout.addWidget(self.automatic_source_path, 1)
+        self.automatic_source_clear_button = QPushButton('Kaldır')
+        self.automatic_source_clear_button.setObjectName('automaticSourceClearButton')
+        self.automatic_source_clear_button.setProperty('skipButtonStandardization', True)
+        self.automatic_source_clear_button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.automatic_source_clear_button.setMinimumWidth(0)
+        self.automatic_source_clear_button.setFixedSize(92, 44)
+        self.automatic_source_clear_button.setStyleSheet('min-width: 0px; padding: 0px 10px;')
+        self.automatic_source_clear_button.setToolTip('Seçili yerel kaynak dosyasını veya klasörünü kaldır')
+        self.automatic_source_clear_button.setVisible(False)
+        self.automatic_source_clear_button.clicked.connect(self._clear_local_source)
+        self.automatic_source_path.textChanged.connect(
+            lambda txt: self.automatic_source_clear_button.setVisible(bool(txt.strip())))
+        picker_layout.addWidget(self.automatic_source_clear_button)
         picker_layout.addWidget(self.automatic_source_browse)
         source_row.addWidget(self.automatic_local_picker, 1, 0, 1, 3)
         # One visible selector. Its menu offers files/archives and folders.
@@ -215,6 +228,38 @@ class MainPageBuildersMixin:
         target_version_layout.setContentsMargins(0, 0, 0, 0)
         target_version_layout.addLayout(version_row)
 
+        self.automatic_package_correction = QFrame(content)
+        self.automatic_package_correction.setObjectName('automaticPackageCorrection')
+        correction_layout = QVBoxLayout(self.automatic_package_correction)
+        self.automatic_package_issue = QLabel()
+        self.automatic_package_issue.setTextFormat(Qt.PlainText)
+        self.automatic_package_issue.setWordWrap(True)
+        correction_layout.addWidget(self.automatic_package_issue)
+        self.automatic_package_identity_form = QFormLayout()
+        self.automatic_package_identity_form.setRowWrapPolicy(QFormLayout.WrapLongRows)
+        self.automatic_package_identity_form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        correction_layout.addLayout(self.automatic_package_identity_form)
+        self.automatic_package_identity_inputs = {}
+        for key, label in (('name', 'Uygulama adı'), ('publisher', 'Yayıncı')):
+            field = QLineEdit()
+            field.setAccessibleName(label)
+            field.setMaxLength(256)
+            self.automatic_package_identity_inputs[key] = field
+            self.automatic_package_identity_form.addRow(label, field)
+        self.automatic_package_output = QLineEdit()
+        self.automatic_package_output.setMinimumWidth(0)
+        self.automatic_package_output.setAccessibleName('Çıktı klasörü')
+        self.automatic_package_identity_form.addRow('Çıktı klasörü', self.automatic_package_output)
+        self.automatic_package_output_browse = QPushButton('Klasör seç…')
+        self.automatic_package_output_browse.clicked.connect(self._choose_automatic_package_output)
+        correction_layout.addWidget(self.automatic_package_output_browse, 0, Qt.AlignLeft)
+        self.automatic_package_continue = QPushButton('Devam et')
+        self.automatic_package_continue.setObjectName('automaticPackageContinue')
+        self.automatic_package_continue.clicked.connect(self._continue_automatic_package_correction)
+        correction_layout.addWidget(self.automatic_package_continue, 0, Qt.AlignLeft)
+        self.automatic_package_correction.hide()
+        target_version_layout.addWidget(self.automatic_package_correction)
+
         self.automatic_local_profile_card = QFrame(content)
         self.automatic_local_profile_card.setObjectName('automaticLocalProfileCard')
         local_profile_layout = QVBoxLayout(self.automatic_local_profile_card)
@@ -310,7 +355,7 @@ class MainPageBuildersMixin:
         layout.addWidget(self.automatic_local_profile_card)
 
         # The same per-application delivery preference is read by Expert mode.
-        from delivery_mode_policy import LABELS, saved_mode, store_mode
+        from delivery_mode_policy import LABELS, mode_description, saved_mode, store_mode
         mode_row = QHBoxLayout()
         mode_label = QLabel('Üretim yöntemi')
         self.automatic_delivery_mode = QComboBox(content)
@@ -321,15 +366,62 @@ class MainPageBuildersMixin:
         self.automatic_delivery_mode.setMaximumWidth(520)
         self.automatic_delivery_mode.setToolTip('İstenen yöntem uygun değilse işlem durdurulur; başka çıktı sessizce üretilmez.')
         self.automatic_delivery_mode.setCurrentIndex(max(0, self.automatic_delivery_mode.findData(saved_mode(self.config))))
+        self.automatic_delivery_mode_hint = QLabel(mode_description(self.automatic_delivery_mode.currentData() or 'auto'), content)
+        self.automatic_delivery_mode_hint.setObjectName('automaticDeliveryModeHint')
+        self.automatic_delivery_mode_hint.setWordWrap(True)
+        self.automatic_portable_preview = QLabel(content)
+        self.automatic_portable_preview.setObjectName('automaticPortablePreview')
+        self.automatic_portable_preview.setWordWrap(True)
+        self.automatic_portable_preview.setTextFormat(Qt.PlainText)
+        self.automatic_portable_preview.hide()
+
+        def refresh_automatic_delivery_preview():
+            selected_code = self.automatic_delivery_mode.currentData() or 'auto'
+            self.automatic_delivery_mode_hint.setText(mode_description(selected_code))
+            self.automatic_delivery_mode_hint.setVisible(selected_code != 'auto')
+            if selected_code != 'portable_exe':
+                self.automatic_portable_preview.hide()
+                return
+            from portable_exe_support import describe_portable_preview
+            detected = getattr(self, '_expert_source_detected_profile', {}) or {}
+            context = self._expert_profile_context() if callable(getattr(self, '_expert_profile_context', None)) else ('', '', '')
+            from output_paths import configured_output_root
+            out_dir = str(configured_output_root() or '')
+            info = describe_portable_preview(
+                technology=detected.get('technology', 'Belirlenmedi'),
+                recipe=detected.get('recipe') or detected.get('_discovered_build_plan') or '',
+                app_name=detected.get('name', ''),
+                version=(self.automatic_version_input.text().strip() if hasattr(self, 'automatic_version_input') else '') or detected.get('version', ''),
+                output_dir=out_dir,
+                source_path=context[2] if len(context) >= 3 and context[1] == 'computer' else '',
+                test_plan=detected.get('_discovered_test_plan') or '',
+            )
+            self.automatic_portable_preview.setText(
+                f"Algılanan teknoloji: {info['technology']}\n"
+                f"Derleme hedefi: {info['build_target']}\n"
+                f"EXE adı: {info['exe_name']}\n"
+                f"Çıktı türü: {info['output_type']}\n"
+                f"Gerekli bağımlılıklar: {info['dependencies']}\n"
+                f"Hedef klasör: {info['output_dir']}\n"
+                f"Uygulanacak testler: {info['tests']}"
+            )
+            self.automatic_portable_preview.show()
+
+        self._refresh_automatic_delivery_preview = refresh_automatic_delivery_preview
+
         def update_delivery_mode(_index):
             from package_customization_panel import _app_id
             app = _app_id(self)
             store_mode(self.config, self.automatic_delivery_mode.currentData(), app or None)
             self._save_config()
+            refresh_automatic_delivery_preview()
         self.automatic_delivery_mode.currentIndexChanged.connect(update_delivery_mode)
         mode_row.addWidget(mode_label)
         mode_row.addWidget(self.automatic_delivery_mode, 1)
         layout.addLayout(mode_row)
+        layout.addWidget(self.automatic_delivery_mode_hint)
+        layout.addWidget(self.automatic_portable_preview)
+        refresh_automatic_delivery_preview()
         self.automatic_action_grid = QWidget()
         self.automatic_action_grid.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         actions = QGridLayout(self.automatic_action_grid)
@@ -699,10 +791,15 @@ class MainPageBuildersMixin:
             # GitHub and local sources use the exact same full-width frame.
             # Clicking anywhere on the local field opens the unified file/folder
             # picker; dropping an entry updates the very same field.
+            local_source_widget = QWidget()
+            local_source_row = QHBoxLayout(local_source_widget)
+            local_source_row.setContentsMargins(0, 0, 0, 0)
+            local_source_row.setSpacing(6)
             self.expert_source_path = AutomaticSourceDropField()
             self.expert_source_path.setObjectName('expertSourceDropField')
             self.expert_source_path.setReadOnly(True)
-            self.expert_source_path.setFixedSize(source_control_width, 44)
+            self.expert_source_path.setFixedHeight(44)
+            self.expert_source_path.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
             self.expert_source_path.setAcceptDrops(True)
             self.expert_source_path.setPlaceholderText(SOURCE_PLACEHOLDER)
             self.expert_source_path.setCursor(Qt.PointingHandCursor)
@@ -710,8 +807,23 @@ class MainPageBuildersMixin:
             self.expert_source_path.sourcePickerRequested.connect(
                 lambda: self._choose_unified_local_source(independent=True))
             self.expert_source_path.sourceDropped.connect(self._accept_expert_local_source)
-            self.expert_source_local_group = self.expert_source_path
-            source_area_layout.addWidget(self.expert_source_path)
+            local_source_row.addWidget(self.expert_source_path, 1)
+            self.expert_source_clear_button = QPushButton('Kaldır')
+            self.expert_source_clear_button.setObjectName('expertSourceClearButton')
+            self.expert_source_clear_button.setProperty('skipButtonStandardization', True)
+            self.expert_source_clear_button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+            self.expert_source_clear_button.setMinimumWidth(0)
+            self.expert_source_clear_button.setFixedSize(92, 44)
+            self.expert_source_clear_button.setStyleSheet('min-width: 0px; padding: 0px 10px;')
+            self.expert_source_clear_button.setToolTip('Seçili yerel kaynak dosyasını veya klasörünü kaldır')
+            self.expert_source_clear_button.setVisible(False)
+            self.expert_source_clear_button.clicked.connect(self._clear_local_source)
+            self.expert_source_path.textChanged.connect(
+                lambda txt: self.expert_source_clear_button.setVisible(bool(txt.strip())))
+            local_source_row.addWidget(self.expert_source_clear_button)
+            local_source_widget.setFixedSize(source_control_width, 44)
+            self.expert_source_local_group = local_source_widget
+            source_area_layout.addWidget(local_source_widget)
             self.expert_source_area_stack = source_area_layout
             source_area.setFixedWidth(source_control_width)
             source_area.setFixedHeight(44)
@@ -993,6 +1105,13 @@ class MainPageBuildersMixin:
         self.tools_report.setReadOnly(True)
         self.tools_report.setPlaceholderText('Araç durumunu görmek için kontrolü başlatın. Sonuçlar burada görünür.')
         tools_layout.addWidget(self.tools_report, 1)
+        from packpilot_core.ui.engineering_center_panel import install_engineering_center
+        install_engineering_center(
+            self,
+            tools_layout,
+            root_dir=ROOT,
+            cache_dir=Path.home() / '.package-pilotage' / 'build-cache',
+        )
         self.tools_tab = tools_scroll
         tools_scroll.setWidget(tools_body)
         tabs.addTab(tools_scroll, 'Gerekli Araçlar')

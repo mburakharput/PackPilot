@@ -1,9 +1,10 @@
 """Contract checks for compact auto-follow and independently verified build output."""
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 from operation_result_summary import stage_summary, automatic_result_text
 
 ROOT = Path(__file__).resolve().parents[1]
-MAIN = (ROOT / 'main.py').read_text(encoding='utf-8') + '\n' + (Path(__file__).resolve().parents[1] / 'operation_journal_setup.py').read_text(encoding='utf-8')
+MAIN = read_window_sources(__file__) + '\n' + (Path(__file__).resolve().parents[1] / 'operation_journal_setup.py').read_text(encoding='utf-8')
 SHA = 'a' * 64
 PLAN = ['Kaynakları hazırla', 'Proje türünü tanı', 'Testleri çalıştır',
         'Windows EXE oluşturuluyor', 'Paket bütünlüğünü ve kanıtları doğrula']

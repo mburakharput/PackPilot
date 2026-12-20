@@ -42,11 +42,20 @@ def test_source_or_output_cannot_be_missing(job):
         validate(job)
 
 
-def test_retesting_invalidates_old_build_signature_and_release(job):
-    for stage in ('source', 'test', 'build', 'sign', 'draft', 'publish', 'remote_verify'):
+def test_retesting_invalidates_old_build_and_signature(job):
+    for stage in ('source', 'test', 'build', 'sign'):
         record(job, stage, {'old': True})
     invalidate(job, 'test')
     assert set(state(job)['steps']) == {'source'}
+
+
+def test_retesting_cannot_erase_remote_release_history(job):
+    for stage in ('source', 'test', 'build', 'sign', 'draft', 'publish', 'remote_verify'):
+        record(job, stage, {'old': True})
+    before = state(job)
+    with pytest.raises(ValueError, match='Uzak yayın'):
+        invalidate(job, 'test')
+    assert state(job) == before
 
 
 def test_cleanup_cannot_use_unsaved_or_draft_proof(job):

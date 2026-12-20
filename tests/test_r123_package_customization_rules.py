@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def test_new_stage_follows_project_configuration_without_changing_existing_handlers():
-    tree = ast.parse((Path(__file__).resolve().parents[1] / 'expert_stage_layout.py').read_text(encoding='utf-8'))
+    tree = ast.parse((Path(__file__).resolve().parents[1] / 'packpilot_core/ui/stage_chrome.py').read_text(encoding='utf-8'))
     literal = next(node.value for node in tree.body if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id=='STAGES' for t in node.targets))
     stages = ast.literal_eval(literal)
     routes = [route for _, route, _, _ in stages]

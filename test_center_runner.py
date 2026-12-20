@@ -1,4 +1,4 @@
-"""Real, cancellable pytest runs and durable reports; no publication actions."""
+﻿"""Real, cancellable pytest runs and durable reports; no publication actions."""
 import ast
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -24,6 +24,86 @@ EXCLUDED = {'.git', '.venv', 'venv', 'node_modules', '__pycache__', 'fixtures', 
 def redact(text):
     text = re.sub(r'(?i)\b(?:gh[pousr]_[A-Za-z0-9_]{12,}|github_pat_[A-Za-z0-9_]{12,})', '[gizlendi]', str(text))
     return re.sub(r'''(?i)((?:password|secret|access_token|api_key|authorization)\s*[:=]\s*)[^\s,;"'<>]+''', r'\1[gizlendi]', text)
+
+
+_COLLECTED = re.compile(r'(?:^|\s)collected (\d+) items?')
+_RESULT = re.compile(r'^(\S+::\S.*?) (PASSED|FAILED|SKIPPED|ERROR|XFAIL|XPASS)\b')
+_RUNNING = re.compile(r'^(\S+::\S.*?)\s*$')
+
+
+class ProgressTracker:
+    """Turn pytest -v output into real counters; no total means no percentage."""
+
+    def __init__(self):
+        self.total = None
+        self.counts = {'passed': 0, 'failed': 0, 'errors': 0, 'skipped': 0}
+        self.current = ''
+
+    @property
+    def done(self):
+        return sum(self.counts.values())
+
+    def feed(self, line):
+        line = line.strip()
+        found = _COLLECTED.search(line)
+        if found:
+            self.total = int(found.group(1))
+            return self.snapshot()
+        result = _RESULT.match(line)
+        if result:
+            self.current = result.group(1)
+            outcome = result.group(2)
+            key = ('failed' if outcome == 'FAILED' else 'errors' if outcome == 'ERROR' else
+                   'skipped' if outcome in ('SKIPPED', 'XFAIL') else 'passed')
+            self.counts[key] += 1
+            return self.snapshot()
+        return None
+
+    def snapshot(self):
+        percent = None if not self.total else min(100, int(self.done * 100 / self.total))
+        remaining = None if self.total is None else max(0, self.total - self.done)
+        return {'total': self.total, 'done': self.done, 'remaining': remaining, 'percent': percent,
+                'current': self.current, **self.counts}
+
+
+def completed_nodeids(journal):
+    """Node ids that finished (any verdict) in an interrupted run's journal."""
+    done = []
+    try:
+        for line in Path(journal).read_text(encoding='utf-8', errors='replace').splitlines():
+            match = _RESULT.match(line.strip())
+            if match and match.group(2) != 'ERROR':
+                done.append(match.group(1))
+    except OSError:
+        return []
+    return done
+
+
+def failed_nodeids(cases, allowed_files):
+    """Rebuild pytest node ids of failed/error cases from JUnit classnames."""
+    result = []
+    files = sorted(allowed_files, key=len, reverse=True)
+    for case in cases or ():
+        if case.get('status') not in ('failed', 'errors'):
+            continue
+        dotted = case.get('class', '')
+        for path in files:
+            module = path[:-3].replace('/', '.')
+            if dotted == module or dotted.startswith(module + '.'):
+                parts = [p for p in dotted[len(module):].split('.') if p]
+                result.append('::'.join([path, *parts, case['name']]))
+                break
+    return result
+
+
+def test_sources_digest(root, selected_files):
+    """Fingerprint the exact selected test sources used by a run."""
+    root = Path(root).absolute()
+    manifest = {}
+    for relative in sorted(set(selected_files)):
+        path = root / relative
+        manifest[relative] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
 
 
 def category(path):
@@ -68,7 +148,7 @@ def discover_tests(root):
     from local_source_prepare import _path_has_link_component
     root = Path(root).absolute()
     if _path_has_link_component(root) or not root.is_dir():
-        raise ValueError('PackPilot test kaynak klasörü bulunamadı veya bağlantı içeriyor.')
+        raise ValueError('PackPilot test kaynak klasÃ¶rÃ¼ bulunamadÄ± veya baÄŸlantÄ± iÃ§eriyor.')
     found = []
     for current, dirs, files in os.walk(root, followlinks=False):
         folder = Path(current)
@@ -83,17 +163,17 @@ def discover_tests(root):
             relative = path.relative_to(root).as_posix()
             found.append({'path': relative, 'scope': category(relative)})
             if len(found) > 4000:
-                raise ValueError('Test dosyası sayısı güvenli sınırı aşıyor.')
+                raise ValueError('Test dosyasÄ± sayÄ±sÄ± gÃ¼venli sÄ±nÄ±rÄ± aÅŸÄ±yor.')
     return sorted(found, key=lambda row: row['path'])
 
 
 def parse_junit(path):
     path = Path(path)
     if not path.is_file() or path.stat().st_size > 32 * 1024 * 1024:
-        raise ValueError('JUnit sonucu yok veya boyut sınırını aşıyor.')
+        raise ValueError('JUnit sonucu yok veya boyut sÄ±nÄ±rÄ±nÄ± aÅŸÄ±yor.')
     raw = path.read_text(encoding='utf-8')
     if re.search(r'<!\s*(DOCTYPE|ENTITY)', raw, re.I):
-        raise ValueError('Güvensiz XML test raporu.')
+        raise ValueError('GÃ¼vensiz XML test raporu.')
     root = ET.fromstring(raw)
     counts = dict.fromkeys(COUNT_KEYS, 0)
     cases = []
@@ -113,7 +193,7 @@ def parse_junit(path):
             status = 'xpass'
         counts[status] += 1
         environment_blocked = status == 'skipped' and any(word in reason.casefold() for word in (
-            'privilege', 'unavailable', 'not installed', 'environment', 'ortam', 'yetki', 'erişim'))
+            'privilege', 'unavailable', 'not installed', 'environment', 'ortam', 'yetki', 'eriÅŸim'))
         if environment_blocked:
             counts['blocked'] += 1  # Subset of skipped; never added to total again.
         try:
@@ -128,23 +208,23 @@ def parse_junit(path):
 
 def report_markdown(report):
     lines = ['# PackPilot Test Merkezi', '', f"Durum: {report['status']}",
-             f"Başlangıç: {report['started_at']}", f"Kapsam: {report['scope']}",
-             f"Süre: {report.get('seconds', 0):.2f} saniye", '', '## Doğrulanmış sonuçlar', '']
+             f"BaÅŸlangÄ±Ã§: {report['started_at']}", f"Kapsam: {report['scope']}",
+             f"SÃ¼re: {report.get('seconds', 0):.2f} saniye", '', '## DoÄŸrulanmÄ±ÅŸ sonuÃ§lar', '']
     counts = report.get('counts')
     if counts is None:
-        lines.append('JUnit sonucu üretilemedi; başarı/başarısızlık sayıları bilinmiyor.')
+        lines.append('JUnit sonucu Ã¼retilemedi; baÅŸarÄ±/baÅŸarÄ±sÄ±zlÄ±k sayÄ±larÄ± bilinmiyor.')
     else:
         lines.extend(f'- {key}: {counts[key]}' for key in COUNT_KEYS)
-        lines.append('- blocked, skipped içindeki ortam engelleridir; toplamda ikinci kez sayılmaz.')
+        lines.append('- blocked, skipped iÃ§indeki ortam engelleridir; toplamda ikinci kez sayÄ±lmaz.')
     if report.get('reason'):
-        lines.extend(['', 'Açıklama: ' + report['reason']])
+        lines.extend(['', 'AÃ§Ä±klama: ' + report['reason']])
     lines.extend(['', '## Komut ve ortam', '', '```json',
                   json.dumps({'command': report.get('command'), 'environment': report.get('environment')},
-                             ensure_ascii=False, indent=2), '```', '', '## Başarısız / atlanan testler', ''])
+                             ensure_ascii=False, indent=2), '```', '', '## BaÅŸarÄ±sÄ±z / atlanan testler', ''])
     for case in report.get('cases', []):
         if case['status'] != 'passed':
-            lines.append(f"- {case['status']}: {case['class']}::{case['name']} — {case['reason']}")
-    lines.extend(['', 'Statik test sonucu; gerçek kurulum, güvenilir imza veya yayın onayı değildir.'])
+            lines.append(f"- {case['status']}: {case['class']}::{case['name']} â€” {case['reason']}")
+    lines.extend(['', 'Statik test sonucu; gerÃ§ek kurulum, gÃ¼venilir imza veya yayÄ±n onayÄ± deÄŸildir.'])
     return '\n'.join(lines)
 
 
@@ -158,26 +238,55 @@ class RunRequest:
     authorized: bool = False
     source_information: dict = field(default_factory=dict)
     continue_on_failure: bool = False
+    nodeids: tuple = ()
+    deselect: tuple = ()
+    expected_test_sources_sha256: str = ''
 
 
 class RegressionRunner:
-    def __init__(self, *, on_log=lambda text: None, on_result=lambda data: None):
-        self.on_log, self.on_result = on_log, on_result
+    def __init__(self, *, on_log=lambda text: None, on_result=lambda data: None, on_progress=lambda data: None):
+        self.on_log, self.on_result, self.on_progress = on_log, on_result, on_progress
         self.cancelled = threading.Event()
         self.thread = None
         self.process = None
 
     def start(self, request):
-        if not request.authorized:
-            raise ValueError('Testleri başlatma isteği gerekli.')
-        if self.thread is not None and self.thread.is_alive():
-            raise ValueError('Bir test çalışması zaten sürüyor.')
-        if request.scope not in SCOPES or not 1 <= request.timeout <= 7200:
-            raise ValueError('Test kapsamı veya süre sınırı geçersiz.')
-        self.cancelled.clear()
-        self.process = None
+        self._prepare(request)
         self.thread = threading.Thread(target=self._run, args=(request,), daemon=True, name='packpilot-pytest')
         self.thread.start()
+
+    def run_blocking(self, request):
+        """Execute on the caller's worker thread (used by the Qt worker adapter)."""
+        self._prepare(request)
+        self.run_prepared(request)
+
+    def prepare(self, request):
+        """Validate and reset run state before a Qt worker is started."""
+        self._prepare(request)
+
+    def run_prepared(self, request):
+        """Execute a request prepared by the GUI thread; preserve early cancellation."""
+        self.thread = threading.current_thread()
+        try:
+            self._run(request)
+        finally:
+            self.thread = None
+
+    def _prepare(self, request):
+        self.validate_request(request)
+        self.cancelled.clear()
+        self.process = None
+
+    def validate_request(self, request):
+        if not request.authorized:
+            raise ValueError('Testleri baÅŸlatma isteÄŸi gerekli.')
+        if self.thread is not None and self.thread.is_alive():
+            raise ValueError('Bir test Ã§alÄ±ÅŸmasÄ± zaten sÃ¼rÃ¼yor.')
+        if request.scope not in SCOPES or not 1 <= request.timeout <= 7200:
+            raise ValueError('Test kapsamÄ± veya sÃ¼re sÄ±nÄ±rÄ± geÃ§ersiz.')
+        if (request.expected_test_sources_sha256
+                and not re.fullmatch(r'[a-f0-9]{64}', request.expected_test_sources_sha256)):
+            raise ValueError('Devam kaydÄ±nÄ±n kaynak Ã¶zeti geÃ§ersiz.')
 
     def stop(self):
         self.cancelled.set()
@@ -208,7 +317,7 @@ class RegressionRunner:
             from local_source_prepare import _path_has_link_component
             history = Path(request.history_root).absolute()
             if _path_has_link_component(history):
-                raise ValueError('Test geçmişi yolu bağlantı içeremez.')
+                raise ValueError('Test geÃ§miÅŸi yolu baÄŸlantÄ± iÃ§eremez.')
             history.mkdir(parents=True, exist_ok=True)
             folder = history / run_id
             folder.mkdir()
@@ -217,10 +326,10 @@ class RegressionRunner:
             selected = tuple(request.selected) or tuple(row['path'] for row in available
                 if request.scope == 'full' or row['scope'] == request.scope)
             if not selected or any(path not in allowed for path in selected):
-                raise ValueError('Çalıştırılabilir test bulunamadı veya test seçimi güncel kaynakla eşleşmiyor.')
+                raise ValueError('Ã‡alÄ±ÅŸtÄ±rÄ±labilir test bulunamadÄ± veya test seÃ§imi gÃ¼ncel kaynakla eÅŸleÅŸmiyor.')
             python = sys.executable if not getattr(sys, 'frozen', False) else shutil.which('python')
             if not python:
-                raise ValueError('Testler için Python ve pytest kurulumu gerekli.')
+                raise ValueError('Testler iÃ§in Python ve pytest kurulumu gerekli.')
             root = Path(request.source_root).absolute()
             junit = folder / 'junit.xml'
             temporary = folder / 'temporary'
@@ -244,10 +353,20 @@ class RegressionRunner:
             environment['PYTHONPATH'] = os.pathsep.join(dict.fromkeys(paths))
             for key in ('HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'SSH_AUTH_SOCK'):
                 environment.pop(key, None)
-            command = [python, '-m', 'pytest', '-q', '-p', 'no:cacheprovider',
+            command = [python, '-m', 'pytest', '-v', '-p', 'no:cacheprovider',
                 '-p', 'packpilot_test_isolation', '-o', 'addopts=', '--tb=short',
                 '--junitxml=' + str(junit), '--basetemp=' + str(temporary / 'pytest'),
                 *[str(root / path) for path in selected]]
+            for nodeid in request.nodeids:
+                if nodeid.split('::', 1)[0] not in allowed or not re.fullmatch(r'[^\x00-\x1f]+', nodeid):
+                    raise ValueError('Test dÃ¼ÄŸÃ¼mÃ¼ seÃ§ili kaynakla eÅŸleÅŸmiyor.')
+            if request.nodeids:
+                command = command[:command.index(str(root / selected[0]))] + [
+                    str(root / n.split('::', 1)[0]) + ('::' + n.split('::', 1)[1]) for n in request.nodeids]
+            for nodeid in request.deselect:
+                if nodeid.split('::', 1)[0] not in allowed:
+                    raise ValueError('Devam kaydÄ± seÃ§ili kaynakla eÅŸleÅŸmiyor.')
+                command += ['--deselect', nodeid]
             # Independent Test Center: opt-in full diagnostics, unlike build gates.
             if not request.continue_on_failure:
                 command.append('--maxfail=1')
@@ -260,8 +379,10 @@ class RegressionRunner:
                     environment['PYTEST_QT_API'] = 'pyside6'
             report['command'] = command
             report['selected_files'] = list(selected)
-            manifest = {path: hashlib.sha256((root / path).read_bytes()).hexdigest() for path in selected}
-            report['test_sources_sha256'] = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
+            report['test_sources_sha256'] = test_sources_digest(root, selected)
+            if (request.expected_test_sources_sha256
+                    and report['test_sources_sha256'] != request.expected_test_sources_sha256):
+                raise ValueError('Kesilen çalışmanın test içeriği değişmiş; devam isteği geçersiz.')
             report['source_root'] = str(root)
             if getattr(sys, 'frozen', False):
                 # A frozen app cannot assume its external Python has pytest, Qt,
@@ -272,13 +393,13 @@ class RegressionRunner:
                     capture_output=True, text=True, encoding='utf-8', errors='replace',
                     timeout=15, env=environment, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
                 if check.returncode:
-                    raise ValueError('Harici test Python ortamı denetlenemedi.')
+                    raise ValueError('Harici test Python ortamÄ± denetlenemedi.')
                 try:
                     modules = json.loads(check.stdout.strip())
                 except (ValueError, TypeError):
-                    raise ValueError('Harici Python bağımlılık denetimi geçersiz sonuç döndürdü.')
+                    raise ValueError('Harici Python baÄŸÄ±mlÄ±lÄ±k denetimi geÃ§ersiz sonuÃ§ dÃ¶ndÃ¼rdÃ¼.')
                 if not modules.get('pytest'):
-                    raise ValueError('Harici Python ortamında pytest kurulu değil.')
+                    raise ValueError('Harici Python ortamÄ±nda pytest kurulu deÄŸil.')
                 qt_required = any(
                     b'qtbot' in (root / path).read_bytes()[:2 * 1024 * 1024]
                     or b'pytestqt' in (root / path).read_bytes()[:2 * 1024 * 1024]
@@ -286,12 +407,12 @@ class RegressionRunner:
                 if qt_required:
                     missing = [module for module in ('pytestqt', 'PySide6') if not modules.get(module)]
                     if missing:
-                        raise ValueError('Qt testleri için harici Python ortamında eksik: ' + ', '.join(missing))
+                        raise ValueError('Qt testleri iÃ§in harici Python ortamÄ±nda eksik: ' + ', '.join(missing))
                     command[4:4] = ['-p', 'pytestqt.plugin']
                     environment['PYTEST_QT_API'] = 'pyside6'
                     report['command'] = command
             if self.cancelled.is_set():
-                report['status'], report['reason'] = 'cancelled', 'Çalışma başlamadan durduruldu.'
+                report['status'], report['reason'] = 'cancelled', 'Ã‡alÄ±ÅŸma baÅŸlamadan durduruldu.'
                 return
             self.process = subprocess.Popen(command, cwd=root, env=environment, stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace',
@@ -306,8 +427,10 @@ class RegressionRunner:
                         timed_out.set()
                         self._kill(process)
                         return
-            threading.Thread(target=watch, daemon=True, name='packpilot-pytest-stop').start()
+            watcher = threading.Thread(target=watch, daemon=True, name='packpilot-pytest-stop')
+            watcher.start()
             size = 0
+            tracker = ProgressTracker()
             with (folder / 'journal.log').open('w', encoding='utf-8') as log:
                 for raw in process.stdout:
                     line = redact(raw[:16384])
@@ -316,18 +439,33 @@ class RegressionRunner:
                         log.write(line)
                         log.flush()
                         self.on_log(line)
+                    snapshot = tracker.feed(line)
+                    if snapshot is not None:
+                        self.on_progress(snapshot)
             process.stdout.close()
             report['returncode'] = process.wait()
+            # Do not report the Qt worker finished while its bounded process-tree
+            # termination helper may still be running taskkill.
+            watcher.join(timeout=11)
             report['status'] = ('cancelled' if self.cancelled.is_set() else 'timeout' if timed_out.is_set()
                                 else 'completed' if report['returncode'] == 0 else 'failed')
+            if request.expected_test_sources_sha256:
+                try:
+                    unchanged = test_sources_digest(root, selected) == request.expected_test_sources_sha256
+                except OSError:
+                    unchanged = False
+                if not unchanged:
+                    report['status'] = 'blocked'
+                    report['reason'] = ('Test kaynakları koşu sırasında değişti; devam koşusunun sonucu '
+                                        'güvenilir kabul edilmedi.')
             if junit.is_file():
                 report['counts'], report['cases'] = parse_junit(junit)
                 junit.write_text(redact(junit.read_text(encoding='utf-8')), encoding='utf-8')
             elif report['status'] not in ('cancelled', 'timeout'):
                 report['status'] = 'blocked'
-                report['reason'] = 'pytest sonuç raporu üretmedi; günlükte ortam veya toplama hatasını inceleyin.'
+                report['reason'] = 'pytest sonuÃ§ raporu Ã¼retmedi; gÃ¼nlÃ¼kte ortam veya toplama hatasÄ±nÄ± inceleyin.'
             if report.get('returncode') == 5:
-                report['status'], report['reason'] = 'blocked', 'Seçilen kapsamda test toplanmadı.'
+                report['status'], report['reason'] = 'blocked', 'SeÃ§ilen kapsamda test toplanmadÄ±.'
         except Exception as exc:
             report['reason'] = redact(type(exc).__name__ + ': ' + str(exc))[:2000]
             if self.process is not None and self.process.poll() is None:

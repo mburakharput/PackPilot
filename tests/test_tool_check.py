@@ -54,3 +54,18 @@ def test_dotnet_sdk_is_detected_from_installed_sdk_directory(tmp_path):
                     env={}, is_file=lambda p: p.is_file())
     assert r['dotnet_sdk']['installed']
     assert r['dotnet_sdk']['versions'] == ['8.0.408']
+
+
+def test_every_user_approved_install_package_has_a_read_only_status_entry():
+    from tool_install import PACKAGES
+    status = check_tools(which=lambda name: None, env={}, is_file=lambda path: False)
+    assert set(PACKAGES) <= set(status)
+
+
+def test_wix_v3_pair_is_reported_as_available_installer_tool():
+    found = {'candle.exe': 'C:/WiX/bin/candle.exe', 'light.exe': 'C:/WiX/bin/light.exe'}
+    status = check_tools(which=lambda name: found.get(name), env={}, is_file=lambda path: True)
+    assert status['candle']['installed'] is True
+    assert status['light']['installed'] is True
+    assert status['wix']['installed'] is True
+    assert status['wix']['detail'] == 'WiX v3 candle/light pair'

@@ -1,3 +1,4 @@
+from ui_contract_sources import WINDOW_MIXINS
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -28,7 +29,7 @@ def test_dashboard_icons_match_sidebar_routes():
 def test_compact_update_footer_has_safe_check_and_success_tick():
     main = "\n".join(
         (ROOT / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', 'main_navigation_workspace.py')
+        for filename in ('main.py', *WINDOW_MIXINS, 'main_navigation_workspace.py')
     )
     assert "self.sidebar_update_button = QPushButton('')" in main
     assert 'self.sidebar_update_button.setFixedSize(30, 30)' in main

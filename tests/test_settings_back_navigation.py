@@ -1,9 +1,10 @@
 """Settings navigation remains safe and explicit even without Qt on CI."""
+from ui_contract_sources import read_window_sources
 import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TREE = ast.parse((ROOT / 'main.py').read_text(encoding='utf-8'))
+TREE = ast.parse(read_window_sources(__file__))
 
 
 def _method(name):
@@ -21,7 +22,7 @@ def test_settings_footer_contains_back_button():
 
 
 def test_back_warns_before_discarding_changes():
-    source = ast.get_source_segment((ROOT / 'main.py').read_text(encoding='utf-8'), _method('_close_settings'))
+    source = ast.get_source_segment(read_window_sources(__file__), _method('_close_settings'))
     assert 'self._settings_form_values()' in source
     assert 'QMessageBox.question(' in source
     assert 'QMessageBox.No' in source
@@ -29,12 +30,12 @@ def test_back_warns_before_discarding_changes():
 
 
 def test_settings_save_refreshes_snapshot():
-    source = ast.get_source_segment((ROOT / 'main.py').read_text(encoding='utf-8'), _method('_save_settings'))
+    source = ast.get_source_segment(read_window_sources(__file__), _method('_save_settings'))
     assert 'self._save_config()' in source
     assert 'self._settings_snapshot = self._settings_form_values()' in source
 
 
 def test_reopening_active_settings_preserves_unsaved_fields():
-    source = ast.get_source_segment((ROOT / 'main.py').read_text(encoding='utf-8'), _method('_open_settings'))
+    source = ast.get_source_segment(read_window_sources(__file__), _method('_open_settings'))
     assert 'if self.stage_stack.currentWidget() is self.settings_page:' in source
     assert "self._mark_primary_navigation('settings')" in source

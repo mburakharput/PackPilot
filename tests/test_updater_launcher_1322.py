@@ -14,10 +14,8 @@ def helper(tmp_path):
     public = key.public_key()
     (tmp_path / 'trusted.pub').write_bytes(public.public_bytes(serialization.Encoding.PEM,
                                                              serialization.PublicFormat.SubjectPublicKeyInfo))
-    payload = bytearray(256)
-    payload[:2] = b'MZ'
-    payload[60:64] = (128).to_bytes(4, 'little')
-    payload[128:132] = b'PE\x00\x00'
+    from tests.pe_structure_fixture import structured_pe
+    payload = bytearray(structured_pe())
     executable = tmp_path / 'Package-Pilotage-Updater.exe'
     executable.write_bytes(payload)
     signature = executable.with_name(executable.name + '.sig')

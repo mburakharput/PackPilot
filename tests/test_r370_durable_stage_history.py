@@ -96,12 +96,13 @@ def test_waiting_user_decision_survives_restart_without_approval(tmp_path):
     persist_presentation(ledger,tmp_path)
     restored=SubstepLedger()
     assert restore_presentation(restored,tmp_path,identity)
-    assert restored.rows('expert-release')[1]['status']=='İşlem bekleniyor'
-    assert restored.rows('expert-release')[3]['status']=='İşlem bekleniyor'
+    assert restored.rows('expert-release')[2]['status']=='İşlem bekleniyor'
+    assert restored.rows('expert-release')[3]['status']=='Bekliyor'
 
 
 def test_durable_history_is_not_authorization_receipt():
     source=Path(__file__).resolve().parents[1]
-    text=(source/'workflow_substep_journal.py').read_text()
+    text=(source/'workflow_substep_journal.py').read_text(encoding='utf-8')
     assert 'authority' in text and 'display-only' in text
-    assert 'persist_presentation' in (source/'worker_event_handlers.py').read_text() or 'store_host_journal' in (source/'worker_event_handlers.py').read_text()
+    handlers = (source/'worker_event_handlers.py').read_text(encoding='utf-8')
+    assert 'persist_presentation' in handlers or 'store_host_journal' in handlers

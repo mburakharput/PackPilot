@@ -1,5 +1,6 @@
 """r326: GitHub draft/published view and continuation safety contracts."""
 from pathlib import Path
+from ui_contract_sources import read_contract_module
 import ast
 import sys
 
@@ -43,7 +44,7 @@ def test_empty_list_and_invalid_filter():
 
 
 def test_gui_keeps_fixed_primary_table_and_filtered_details():
-    source = (ROOT / 'release_center_panel.py').read_text(encoding='utf-8')
+    source = read_contract_module(__file__, 'release_center_panel.py')
     ast.parse(source)
     assert 'self.versions_table = selected[\'table\']' not in source
     assert '_show_filtered_version_details' in source
@@ -52,10 +53,10 @@ def test_gui_keeps_fixed_primary_table_and_filtered_details():
 
 
 def test_draft_publication_never_bypasses_ownership_or_user_consent():
-    source = (ROOT / 'release_center_panel.py').read_text(encoding='utf-8')
+    source = read_contract_module(__file__, 'release_center_panel.py')
     method = source.split('    def _resume_selected_draft(', 1)[1].split('    def _render_versions(', 1)[0]
     assert 'matching_jobs(jobs, record, state)' in method
-    assert 'require_candidate(candidate, app=app)' in method
+    assert "require_reviewed_candidate(candidate, app=app, version=record['version'])" in method
     assert 'QMessageBox.question(' in method
     assert 'self.host._publish_release_job()' in method
     assert 'self.host._verify_release_draft()' in method

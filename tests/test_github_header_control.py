@@ -1,8 +1,9 @@
 """GitHub status refresh stays asynchronous with the consolidated top bar."""
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 
 SRC = ("\n".join((
-    Path(__file__).resolve().parents[1].joinpath('main.py').read_text(encoding='utf-8'),
+    read_window_sources(__file__),
     Path(__file__).resolve().parents[1].joinpath('main_window_chrome.py').read_text(encoding='utf-8'),
 )))
 

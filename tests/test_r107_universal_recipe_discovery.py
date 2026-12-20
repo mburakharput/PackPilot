@@ -1,4 +1,5 @@
 """Source-owned Windows recipes must work without any catalog registration."""
+from ui_contract_sources import read_builder_sources
 import hashlib
 import json
 from pathlib import Path
@@ -63,8 +64,8 @@ def test_approved_recipe_tampering_rejected_before_process_launch(tmp_path):
 
 
 def test_composite_sources_use_generic_route_before_legacy_special_cases():
-    code = (Path(__file__).resolve().parents[1] / 'generic_exe.py').read_text(encoding='utf-8')
-    assert "if args.package_format in ('setup', 'auto') else None" in code
+    code = read_builder_sources(__file__)
+    assert "if args.package_format in ('setup', 'auto') and not is_portable_mode else None" in code
     assert "if not (reviewed_suite or test_only)" not in code
     assert "if profile.get('composite') and not (test_only or custom_recipe or payload_recipe):" in code
     assert "windows_suite = bool(profile.get('composite'))" not in code

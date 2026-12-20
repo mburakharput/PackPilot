@@ -1,4 +1,7 @@
 """Background signing worker entrypoint; paths only, no private material in logs."""
+import sys as _pp_sys; from pathlib import Path as _pp_Path
+_pp_mod = str(_pp_Path(__file__).resolve().parent / 'packpilot_core' / 'modules')
+if _pp_mod not in _pp_sys.path: _pp_sys.path.insert(0, _pp_mod)
 import argparse
 import hashlib
 import json
@@ -41,7 +44,7 @@ def main(argv=None):
         if args.expected_sha256:
             if len(args.expected_sha256) != 64 or any(x not in '0123456789abcdef' for x in args.expected_sha256):
                 raise SigningError('Beklenen paket özeti geçersiz')
-            if hashlib.sha256(Path(args.artifact).read_bytes()).hexdigest() != args.expected_sha256:
+            if __import__('build_receipt').sha256(args.artifact) != args.expected_sha256:
                 raise SigningError('İmzalanacak paket, doğrulanmış derleme çıktısından farklı')
         if args.external_journal:
             print(stage_message(5), flush=True)

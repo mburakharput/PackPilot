@@ -29,9 +29,9 @@ def test_footer_no_fake_success_when_unobserved():
 
 
 def test_source_stage_journal_is_bound_to_live_worker_events():
-    panel = (ROOT / 'release_center_panel.py').read_text(encoding='utf-8')
+    panel = (ROOT / 'packpilot_core/ui/release_center_source_mixin.py').read_text(encoding='utf-8')
     worker = (ROOT / 'worker_event_handlers.py').read_text(encoding='utf-8')
-    main = (ROOT / 'main.py').read_text(encoding='utf-8')
+    main = (ROOT / 'packpilot_core/ui/journal_progress_mixin.py').read_text(encoding='utf-8')
     assert 'def observe_source_pr_worker_step(' in panel
     assert 'def source_pr_preview_verified(' in panel
     assert 'def source_pr_draft_verified(' in panel
@@ -43,7 +43,7 @@ def test_source_stage_journal_is_bound_to_live_worker_events():
 
 
 def test_compact_repo_verification_stacks_and_does_not_expand_buttons():
-    panel = (ROOT / 'release_center_panel.py').read_text(encoding='utf-8')
+    panel = (ROOT / 'packpilot_core/ui/release_center_source_mixin.py').read_text(encoding='utf-8') + (ROOT / 'packpilot_core/ui/release_center_tabs_mixin.py').read_text(encoding='utf-8')
     assert 'self.source_target_row.setDirection(direction)' in panel
     assert "self.source_repo_verify_button.setProperty('skipButtonStandardization', True)" in panel
     assert 'self.source_repo_verify_button.setFixedWidth(106)' in panel
@@ -51,7 +51,7 @@ def test_compact_repo_verification_stacks_and_does_not_expand_buttons():
 
 
 def test_validated_dots_only_not_ui_clicks():
-    panel = (ROOT / 'release_center_panel.py').read_text(encoding='utf-8')
+    panel = (ROOT / 'packpilot_core/ui/release_center_source_mixin.py').read_text(encoding='utf-8')
     assert "dot.setProperty('verifiedStep', index in getattr(self, '_source_flow_verified', set()))" in panel
     assert 'self._source_flow_verified.add(2)' in panel
     assert 'self._source_flow_verified.add(3)' in panel

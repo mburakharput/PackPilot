@@ -1,10 +1,11 @@
 """Release UI contract: unified shortcuts, system status and safe updater."""
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 def test_topbar_replaces_duplicate_settings_with_status():
-    main = ((ROOT / 'main.py').read_text(encoding='utf-8') + '\n'
+    main = (read_window_sources(__file__) + '\n'
             + (ROOT / 'main_window_chrome.py').read_text(encoding='utf-8'))
     assert "self.system_status_button = QPushButton('Sistem Durumu')" in main
     assert 'heading_row.addWidget(self.system_status_button)' in main
@@ -14,7 +15,7 @@ def test_topbar_replaces_duplicate_settings_with_status():
     assert 'self.theme_toggle.clicked.connect(self._toggle_theme)' in main
 
 def test_sidebar_update_checks_existing_signed_update_panel():
-    main = ((ROOT / 'main.py').read_text(encoding='utf-8') + '\n'
+    main = (read_window_sources(__file__) + '\n'
             + (ROOT / 'main_page_builders.py').read_text(encoding='utf-8') + '\n'
             + (ROOT / 'main_navigation_workspace.py').read_text(encoding='utf-8'))
     assert "self.sidebar_version_label = QLabel('Sürüm ' + self._installed_version())" in main
@@ -32,7 +33,7 @@ def test_dashboard_navigation_icons_match_destinations():
     assert "('Uzman Modu', 'Yedi aşamayı ayrıntılı yönetin.', 'manual', '#755CE3', 'manual')" in dashboard
     assert "('Yayın Merkezi', 'release-center', host._open_release_center)" in dashboard
     assert "('İşlem Geçmişi', 'history', host._open_history_page)" in dashboard
-    assert "self.dashboard_page.refresh_navigation_icons(dark)" in (ROOT / 'main.py').read_text(encoding='utf-8')
+    assert "self.dashboard_page.refresh_navigation_icons(dark)" in read_window_sources(__file__)
 
 def test_settings_mark_is_refined_and_theme_aware():
     icons = (ROOT / 'navigation_icons.py').read_text(encoding='utf-8')

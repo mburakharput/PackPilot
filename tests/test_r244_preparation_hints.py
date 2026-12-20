@@ -41,6 +41,6 @@ def test_component_isolation_for_preparation_hints():
 
 def test_three_modes_share_same_preparation_hints():
     root = Path(__file__).resolve().parents[1]
-    for name in ('main.py', 'expert_profile_actions.py', 'release_center_panel.py'):
+    for name in ('packpilot_core/ui/automatic_mode_mixin.py', 'expert_profile_actions.py', 'packpilot_core/ui/release_center_source_mixin.py'):
         text = (root / name).read_text(encoding='utf-8')
         assert 'preparation_hint_text(information)' in text

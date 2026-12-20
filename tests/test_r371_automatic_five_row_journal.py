@@ -23,11 +23,26 @@ def test_release_five_rows_and_pending_decisions_do_not_approve_publication():
     ledger = SubstepLedger()
     view = compact_snapshot(ledger, 'expert-release')
     assert len(view['rows']) == MAX_VISIBLE_SUBSTEPS
-    assert [row['status'] for row in view['rows']] == ['Bekliyor', 'İşlem bekleniyor', 'Bekliyor', 'İşlem bekleniyor', 'Bekliyor']
+    assert [row['status'] for row in view['rows']] == ['Bekliyor'] * 5
     ledger.set('expert-release', 'mode', 'İşlem bekleniyor', 'İlk yayın/güncelleme')
     view = compact_snapshot(ledger, 'expert-release')
-    assert view['rows'][1]['status'] == 'İşlem bekleniyor'
-    assert view['rows'][3]['status'] == 'İşlem bekleniyor'
+    assert view['rows'][2]['status'] == 'İşlem bekleniyor'
+    assert view['rows'][3]['status'] == 'Bekliyor'
+
+
+def test_upload_only_highlights_the_draft_in_both_journals():
+    ledger = SubstepLedger()
+    route = 'expert-release'
+    for event in ('EXPERT_RELEASE_STAGE=draft:1', 'EXPERT_RELEASE_STAGE=draft:2',
+                  'EXPERT_RELEASE_CHECK=target', 'EXPERT_RELEASE_STAGE=draft:3',
+                  'EXPERT_RELEASE_STAGE=draft:4'):
+        observe_all_stage_events(ledger, event)
+    expected = ['Tamamlandı', 'Çalışıyor', 'Bekliyor', 'Bekliyor', 'Bekliyor']
+    assert [r['status'] for r in ledger.rows(route)] == expected
+    assert [r['status'] for r in compact_snapshot(ledger, route)['rows']] == expected
+    observe_all_stage_events(ledger, 'UNIVERSAL_RELEASE_VERIFIED={"draft":true,"verified":true}')
+    assert [r['status'] for r in ledger.rows(route)] == [
+        'Tamamlandı', 'Tamamlandı', 'Bekliyor', 'Bekliyor', 'Bekliyor']
 
 
 def test_key_already_exists_is_not_shown_as_key_generation():
@@ -72,7 +87,7 @@ def test_new_operation_focus_and_github_local_sources():
 def test_real_desktop_integration_uses_shared_ledger_and_five_row_view():
     root = Path(__file__).resolve().parents[1]
     worker = (root / 'worker_event_handlers.py').read_text(encoding='utf-8')
-    main = (root / 'main.py').read_text(encoding='utf-8')
+    main = (root / 'packpilot_core/ui/journal_progress_mixin.py').read_text(encoding='utf-8')
     starter = (root / 'worker_operation_start.py').read_text(encoding='utf-8')
     assert 'record_automatic_event(self, message)' in worker
     assert 'compact_snapshot(' in main

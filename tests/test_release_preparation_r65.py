@@ -90,6 +90,14 @@ def test_expert_release_button_automatically_uses_previous_output(tmp_path, monk
             return QDialog.Rejected
 
     monkeypatch.setattr(release_preparation_dialog, 'ReleasePreparationDialog', InspectDialog)
+    from PySide6.QtCore import QTimer
+    def reject_unexpected_modal():
+        dialog = app.activeModalWidget()
+        if isinstance(dialog, QDialog):
+            dialog.reject()
+    watchdog = QTimer()
+    watchdog.timeout.connect(reject_unexpected_modal)
+    watchdog.start(1000)
     window = main.MainWindow()
     try:
         window.expert_package_output_folder.setText(str(tmp_path))
@@ -101,5 +109,6 @@ def test_expert_release_button_automatically_uses_previous_output(tmp_path, monk
         assert 'güncelleyici sözleşmesi' in seen[0][0]['problem']
         assert seen[0][1]['artifact'] == str(exe)
     finally:
+        watchdog.stop()
         window.close()
         app.processEvents()

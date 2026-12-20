@@ -24,10 +24,8 @@ def managed_context(tmp_path):
 
 def make_artifact(tmp_path, context):
     artifact = tmp_path / 'Example-1.2.3-Portable-x64.exe'
-    pe = bytearray(256)
-    pe[:2] = b'MZ'
-    pe[60:64] = (128).to_bytes(4, 'little')
-    pe[128:132] = b'PE\x00\x00'
+    from tests.pe_structure_fixture import structured_pe
+    pe = bytearray(structured_pe())
     artifact.write_bytes(pe)
     receipt = {'schema': 2, 'artifact': artifact.name, 'sha256': sha256(artifact),
                'source_sha256': context['sha256'], 'version': '1.2.3',

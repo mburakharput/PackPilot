@@ -4,11 +4,11 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, QEventLoop
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
-                               QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QProgressDialog)
+                               QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QProgressDialog, QApplication, QPlainTextEdit)
 
 
 def ask_publication_approval(host, update_approval):
-    from PySide6.QtWidgets import QInputDialog, QMessageBox
+    from PySide6.QtWidgets import QMessageBox
     from common_release_final import first_release_approval
 
     from workflow_substep_journal import publication_choice
@@ -32,13 +32,55 @@ def ask_publication_approval(host, update_approval):
     description = ('GitHub geçmişinde bu uygulamanın yayımlanmış sürümü olmamalı.' if first_release
                    else 'Önceki kararlı sürümün imzası kontrol edilecek.')
     publication_choice(host, 'İşlem bekleniyor', 'Son yayın onayı bekleniyor', key='approval')
-    typed, ok = QInputDialog.getText(host, 'Son yayın onayı',
-        description + '\n\nYayımlamak için bu onayı aynen gir:\n' + expected)
+    dialog = PublicationApprovalDialog(host, description, expected)
+    ok = dialog.exec() == QDialog.Accepted
+    typed = dialog.input.text()
     if not ok or typed != expected:
-        publication_choice(host, 'İşlem bekleniyor', 'Son yayın onayı verilmedi', key='approval')
+        publication_choice(host, 'Durduruldu', 'Son yayın onayı verilmedi', key='approval')
         return None, False
     publication_choice(host, 'Tamamlandı', 'Son yayın onayı açıkça verildi', key='approval')
     return typed, first_release
+
+
+class PublicationApprovalDialog(QDialog):
+    """Copy the exact target-bound token; acceptance remains a separate action."""
+    def __init__(self, host, description, expected):
+        super().__init__(host)
+        self.setWindowTitle('Son yayın onayı')
+        self.resize(650, 250)
+        layout = QVBoxLayout(self)
+        label = QLabel(description + '\n\nYayımlamak için aşağıdaki onayı aynen gir:')
+        label.setTextFormat(Qt.PlainText)
+        label.setWordWrap(True)
+        layout.addWidget(label)
+        row = QHBoxLayout()
+        text = QPlainTextEdit(expected)
+        text.setReadOnly(True)
+        text.setAccessibleName('Yayın onay metni')
+        text.setMaximumHeight(95)
+        row.addWidget(text, 1)
+        copy = QPushButton('Kopyala')
+        copy.setAccessibleName('Yayın onay metnini kopyala')
+        def copy_expected():
+            QApplication.clipboard().setText(expected)
+            copy.setText('Kopyalandı')
+        copy.clicked.connect(copy_expected)
+        row.addWidget(copy)
+        layout.addLayout(row)
+        self.input = QLineEdit()
+        self.input.setAccessibleName('Yayın onayını gir')
+        self.input.setPlaceholderText('Onay metnini buraya yapıştırın')
+        layout.addWidget(self.input)
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        ok = buttons.button(QDialogButtonBox.Ok)
+        ok.setText('Tamam')
+        ok.setEnabled(False)
+        buttons.button(QDialogButtonBox.Cancel).setText('İptal')
+        self.input.textChanged.connect(lambda value: ok.setEnabled(value == expected))
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        self.input.setFocus()
 
 
 class ReleasePreparationDialog(QDialog):
@@ -240,10 +282,10 @@ def inspect_release_key(path):
 
 def provision_release_trust(root, settings, package, *, key_directory=None, private_key=None, api=None):
     from automatic_signing import PINNED_UPDATE_PUBLIC_KEYS
-    from common_release_layout import layout
+    from common_release_layout import tag_prefix
     from local_source_prepare import _path_has_link_component
     from recovery_storage import write
-    from release_version_guard import require_first_release
+    from release_version_guard import ExistingReleaseError, require_first_release, require_plan_newer
     from signing_manager import enroll_key, inspect_key, key_status
     from signing_onboarding import provision_missing_key
     from universal_release import load_profile, package_evidence, trusted_public
@@ -252,6 +294,9 @@ def provision_release_trust(root, settings, package, *, key_directory=None, priv
     if any(checked[field] != package[field] for field in ('app', 'version', 'sha256', 'destination')):
         raise ValueError('Onaylanan paket veya yayın hedefi değişti.')
     app, version, target = checked['app'], checked['version'], checked['destination']
+    # package_evidence has resolved this destination from the Setup receipt.
+    # Preserve its exact prefix when templating the already verified version.
+    prefix = tag_prefix(target.tag, version)
     from project_registry import load as load_projects
     registered = next((item for item in load_projects(registry_path())
                        if item['id'] == app and item['enabled']), None)
@@ -283,10 +328,46 @@ def provision_release_trust(root, settings, package, *, key_directory=None, priv
     app_id = receipt['delivery'].get('app_id')
     if not app_id:
         raise ValueError('Kalıcı Setup uygulama kimliği gerekli.')
-    if not embedded_pin:
-        require_first_release(app, repository=target.release_repository, manifest_app=product,
-                              **({'api': api} if api is not None else {}))
     record = key_status(settings, app)
+    if not embedded_pin:
+        options = {'api': api} if api is not None else {}
+        try:
+            require_first_release(app, repository=target.release_repository, manifest_app=product,
+                                  target_prefix=prefix, **options)
+        except ExistingReleaseError:
+            if checked.get('updater_contract') != 'mediasist':
+                raise
+            from hashlib import sha256
+            from tempfile import TemporaryDirectory
+            from release_remote_integrity import gh
+            from release_signing_continuity import verify_previous
+            from recovery_storage import read
+            policy_path = job / 'source' / 'release-config.json'
+            if _path_has_link_component(policy_path):
+                raise ValueError('MediAsist güncelleme yapılandırması doğrulanamadı.')
+            from release_config_binding import effective_config, verify_fields
+            from release_center_profiles import configured_mapping
+            policy = effective_config(job / 'source', receipt.get('release_config_binding'))
+            mapping = configured_mapping(Path.home() / '.package-pilotage' / 'release-center.json')
+            verify_fields(policy, target.release_repository, mapping.get('default_repository_id'))
+            if (policy.get('asset_prefix') != 'MediAsist' or policy.get('tag_prefix') != prefix
+                    or not re.fullmatch('[a-fA-F0-9]{64}', str(policy.get('signing_public_key', '')))):
+                raise ValueError('MediAsist güncelleme hedefi veya açık anahtarı doğrulanamadı.')
+            plan = dict(app=app, version=version, repository=target.release_repository, tag=target.tag)
+            require_plan_newer(plan, **options)
+            key_path = private_key or (record or {}).get('path')
+            if not key_path:
+                raise ReleaseKeySelectionError('MediAsist için mevcut Ed25519 özel anahtarını seçin.')
+            key = inspect_release_key(key_path)
+            embedded_pin = sha256(bytes.fromhex(policy['signing_public_key'])).hexdigest()
+            if key['fingerprint'] != embedded_pin:
+                raise ReleaseKeySelectionError('Seçilen anahtar MediAsist güncelleyicisinin açık anahtarıyla eşleşmiyor.')
+            product = 'MediAsist'
+            with TemporaryDirectory() as temporary:
+                public_check = Path(temporary) / 'public.pem'
+                public_check.write_bytes(key['public_pem'])
+                verify_previous(plan, public_check, manifest_app=product,
+                                manifest_pattern='MediAsist-{version}-manifest.json', api=api or gh)
     if private_key:
         key = inspect_release_key(private_key)
         if embedded_pin and key['fingerprint'] != embedded_pin:
@@ -300,8 +381,11 @@ def provision_release_trust(root, settings, package, *, key_directory=None, priv
     else:
         record, _ = provision_missing_key(settings, app, key_directory=key_directory)
     manifest_stem = product if re.fullmatch(r'[A-Za-z0-9_.-]{1,100}', product) else app
+    from release_center_profiles import configured_mapping
+    selected_id = configured_mapping(Path.home() / '.package-pilotage' / 'release-center.json').get('default_repository_id')
     entry = {'app_id': app_id, 'repository': target.release_repository,
-             'release_tag': layout(app, '0.0.0').tag[:-5] + '{version}',
+             **({'repository_id': selected_id} if selected_id is not None else {}),
+             'release_tag': prefix + '{version}',
              'manifest_app': product, 'manifest_name_pattern': manifest_stem + '-{version}-manifest.json',
              'trusted_fingerprint': record['fingerprint']}
     folder.mkdir(parents=True, exist_ok=True)
@@ -330,7 +414,8 @@ def provision_and_start_draft(host, root, settings, package, context, *, after_b
     title = 'Derleme başarılı · Yayın imzası gerekli' if after_build else 'Yayın imzası gerekli'
     message = (f'{package["artifact"].name}\n{target.release_repository} · {target.tag}\n\n'
                'Anahtar doğrulandıktan sonra aynı Setup ve imzalı manifest GitHub taslağına yüklenecek.')
-    existing_policy = package['app'] == 'packpilot' or package['app'] in PINNED_UPDATE_PUBLIC_KEYS
+    existing_policy = (package['app'] == 'packpilot' or package['app'] in PINNED_UPDATE_PUBLIC_KEYS
+                       or package.get('updater_contract') == 'mediasist')
     if existing_policy:
         message += '\n\nUygulamanın güncelleyicisine ait mevcut özel anahtarı seçin.'
     allow_create = not record and not ready and not context.get('key') and not existing_policy
@@ -427,6 +512,107 @@ def choose_signing_action(host, title, message, registered, allow_create):
                  if button is not None and button is clicked), None)
 
 
+def offer_updater_contract_binding(host, package, *, reg_path=None):
+    """Offer explicit operator approval to bind a known updater asset contract
+    when a registered application's app_id changed (e.g. technology migration)
+    and its updater contract is not yet bound.
+
+    Never auto-approves, never hardcodes an application, and never bypasses
+    Ed25519 public-key verification.
+    """
+    if not isinstance(package, dict):
+        return package
+    app_slug = package.get('app')
+    app_id = package.get('app_id')
+    if (not app_slug or not app_id
+            or package.get('updater_contract') is not None
+            or 'güncelleyici sözleşmesi' not in str(package.get('problem') or '')):
+        return package
+
+    from common_updater_compatibility import ASSET_PREFIX, TAG_PREFIX, required_assets
+    from project_registry import load, registry_path, save_project
+    from release_from_result import inspect_setup
+    from PySide6.QtWidgets import QInputDialog, QMessageBox
+
+    path = Path(reg_path) if reg_path is not None else registry_path()
+    try:
+        records = load(path)
+    except (OSError, ValueError):
+        return package
+    project = next((p for p in records if p['id'] == app_slug and p.get('enabled')), None)
+    if project is None or not project.get('repository'):
+        return package
+
+    contracts = sorted(ASSET_PREFIX.keys())
+    labels = [f'{ASSET_PREFIX[c]} ({c})' for c in contracts]
+    default_idx = 0
+    norm_name = ''.join(ch for ch in str(project.get('name') or '').casefold() if ch.isalnum())
+    for idx, c in enumerate(contracts):
+        norm_c = ''.join(ch for ch in ASSET_PREFIX[c].casefold() if ch.isalnum())
+        if norm_name and norm_name == norm_c:
+            default_idx = idx
+            break
+
+    chosen_label, ok = QInputDialog.getItem(
+        host,
+        'Güncelleyici sözleşmesi eşleştir',
+        (f"'{project['name']}' (app_id: {app_id}) için doğrulanmış bir güncelleyici "
+         f"sözleşmesi kayıtlı değil.\n\n"
+         f"Uygulamanın güncelleyicisi aşağıdaki bilinen yayın düzenlerinden biriyle "
+         f"uyumluysa seçin (Ed25519 imza doğrulaması ayrıca zorunlu olarak çalışır):"),
+        labels,
+        default_idx,
+        False,
+    )
+    if not ok or chosen_label not in labels:
+        return package
+    chosen_contract = contracts[labels.index(chosen_label)]
+
+    version = str(package.get('version') or '1.0.0')
+    try:
+        expected_assets = required_assets(chosen_contract, version)
+    except ValueError:
+        expected_assets = (
+            f'{ASSET_PREFIX[chosen_contract]}-{version}-Setup-x64.exe',
+            f'{ASSET_PREFIX[chosen_contract]}-{version}-manifest.json',
+            f'{ASSET_PREFIX[chosen_contract]}-{version}-manifest.json.sig',
+        )
+    expected_tag = f'{TAG_PREFIX[chosen_contract]}{version}'
+
+    confirm_text = (
+        f"Aşağıdaki güncelleyici sözleşmesini bu uygulama kaydına bağlamak istiyor musunuz?\n\n"
+        f"Uygulama: {project['name']} ({app_slug})\n"
+        f"Kaynak depo: {project['repository']}\n"
+        f"Kalıcı app_id: {app_id}\n"
+        f"Sözleşme: {ASSET_PREFIX[chosen_contract]} ({chosen_contract})\n"
+        f"Beklenen etiket: {expected_tag}\n"
+        f"Beklenen dosyalar:\n  • " + '\n  • '.join(expected_assets) + "\n\n"
+        f"Not: Bu onay yalnızca yayın etiket/dosya adını bağlar. app_id veya depo "
+        f"değişirse geçersiz sayılır ve Ed25519 açık anahtar doğrulamasını atlamaz."
+    )
+    if QMessageBox.question(
+        host,
+        'Güncelleyici sözleşmesi onayı',
+        confirm_text,
+        QMessageBox.Yes | QMessageBox.No,
+        QMessageBox.No,
+    ) != QMessageBox.Yes:
+        return package
+
+    binding = {
+        'approved': True,
+        'contract': chosen_contract,
+        'app_id': app_id,
+        'repository': project['repository'],
+    }
+    try:
+        save_project(path, {**project, 'updater_binding': binding}, replace=True)
+        return inspect_setup(package['artifact'])
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        QMessageBox.warning(host, 'Sözleşme kaydedilemedi', str(exc))
+        return package
+
+
 def open_preparation(host, root, settings, categories, *, automatic=False, automatic_app=None, resume=None):
     from release_from_result import inspect_setup, recent_setup
     from signing_manager import key_status
@@ -454,7 +640,8 @@ def open_preparation(host, root, settings, categories, *, automatic=False, autom
         QMessageBox.warning(host, 'Paket doğrulanamadı', str(exc))
         return
     inspected = context.get('inspected_artifact_sha256')
-    if inspected is not None and inspected != package['sha256']:
+    if (not (resume and resume.get('selected_draft')) and
+            inspected is not None and inspected != package['sha256']):
         QMessageBox.warning(host, 'Paket değişti', 'Dosya özeti değişti. Dosyayı yeniden inceleyin.')
         return
     if resume and (package['sha256'] != resume.get('sha256') or package['app'] != resume.get('app')):
@@ -463,8 +650,26 @@ def open_preparation(host, root, settings, categories, *, automatic=False, autom
     if context.get('artifact') != str(package['artifact']):
         context = {'artifact': str(package['artifact'])}
         host._release_preparation_context = context
+    if not (resume and resume.get('selected_draft')):
+        package = offer_updater_contract_binding(host, package)
     target = package['destination']
     target_key = (target.release_repository, target.tag) if target else None
+    if resume and resume.get('selected_draft'):
+        expected_draft = resume['selected_draft']
+        from pending_release import draft_key
+        links = host.config.get('release_draft_links', {})
+        saved = links.get(draft_key(package['app'], package['sha256']), links.get(package['app'], {}))
+        if (not package.get('managed_job') or not package.get('universal_available')
+                or package['version'] != expected_draft['version']
+                or target_key != (expected_draft['repository'], expected_draft['tag'])
+                or not isinstance(saved, dict)
+                or (saved.get('sha256'), saved.get('repository'), saved.get('tag'), saved.get('approval_text'))
+                   != (package['sha256'], *target_key, expected_draft['approval_text'])):
+            QMessageBox.warning(host, 'Taslak eşleşmedi', 'Seçili taslak ve doğrulanmış yerel paket eşleşmiyor. Yayın başlatılmadı.')
+            return
+        # Discard stale preparation state; an explicit draft resume is manual.
+        context = {'artifact': str(package['artifact'])}
+        host._release_preparation_context = context
     if (context.get('artifact_sha256') is not None
             and (context['artifact_sha256'], context.get('target')) != (package['sha256'], target_key)):
         for key in ('universal_approval', 'draft_verified', 'draft_artifact', 'published',
@@ -481,6 +686,12 @@ def open_preparation(host, root, settings, categories, *, automatic=False, autom
                 and isinstance(saved_draft.get('approval_text'), str)):
             context.setdefault('universal_approval', saved_draft['approval_text'])
     context.update(resolve_release_trust(root, host.config, package['app'], settings=settings))
+    if resume and resume.get('selected_draft') and not (
+            context.get('universal_approval') and context.get('profile') and context.get('key')):
+        QMessageBox.warning(host, 'Yayın güveni gerekli',
+                            'Bu taslağın kayıtlı yayın onayı veya güvenilir imza anahtarı bulunamadı. '
+                            'Mevcut güven kaydını geri yükleyin; taslak yeniden oluşturulmadı.')
+        return
     if not context.get('source'):
         recent = [item['source'] for item in host.config.get('recent_package_sources', ())
                   if item.get('name') == package['name'] and Path(item.get('source', '')).is_absolute()
@@ -698,7 +909,7 @@ def check_update_available(host, package, context):
         destination=package['destination'], delivery=read(package['receipt'])['delivery'],
         setup_name=package['artifact'].name)
     data = {'app': package['app'], 'version': package['version'],
-            'repository': package['destination'].release_repository}
+            'repository': package['destination'].release_repository, 'tag': package['destination'].tag}
     try:
         inspect_in_background(host, lambda: verify_previous(
             data, context['key'], manifest_app=profile['manifest_app'],
@@ -725,6 +936,88 @@ def check_update_available(host, package, context):
     return True
 
 
+def offer_trust_profile_app_id_migration(host, package, context, *, reg_path=None):
+    """When a registered application's app_id was explicitly migrated (e.g.
+    technology migration) and its existing release-profile.json still records
+    the previous app_id, offer explicit operator approval to update ONLY the
+    app_id field in release-profile.json while keeping the Ed25519 fingerprint,
+    repository and tag contract intact.
+
+    Returns True if no migration is needed or the operator explicitly approved
+    updating release-profile.json; returns False if the operator declined or
+    verification failed.
+    """
+    profile_raw = (context or {}).get('profile')
+    app_slug = (package or {}).get('app')
+    new_app_id = (package or {}).get('app_id')
+    if not profile_raw or not app_slug or not new_app_id:
+        return True
+
+    from common_application_identity import declared_app_id
+    from local_source_prepare import _path_has_link_component
+    from project_registry import load, registry_path
+    from recovery_storage import read, write
+    from PySide6.QtWidgets import QMessageBox
+
+    profile_path = Path(profile_raw)
+    if _path_has_link_component(profile_path) or not profile_path.is_file() or profile_path.stat().st_size > 1024 * 1024:
+        return True
+    try:
+        data = read(profile_path)
+    except (OSError, ValueError):
+        return True
+    applications = data.get('applications') if isinstance(data, dict) and data.get('schema') == 1 else None
+    entry = applications.get(app_slug) if isinstance(applications, dict) else None
+    if not isinstance(entry, dict):
+        return True
+    old_app_id = entry.get('app_id')
+    if not isinstance(old_app_id, str) or not old_app_id or old_app_id == new_app_id:
+        return True
+
+    # Cross-check: ONLY allow migrating the trust profile if the registered
+    # project itself has ALREADY been explicitly migrated to new_app_id.
+    reg = Path(reg_path) if reg_path is not None else registry_path()
+    try:
+        records = load(reg)
+    except (OSError, ValueError):
+        return True
+    project = next((p for p in records if p['id'] == app_slug and p.get('enabled')), None)
+    if project is None or declared_app_id(project) != new_app_id:
+        return True
+
+    fingerprint = str(entry.get('trusted_fingerprint') or '')
+    repo = str(entry.get('repository') or '')
+    tag_tpl = str(entry.get('release_tag') or '')
+    confirm_text = (
+        f"Mevcut yayın güven profili eski uygulama kimliğini (app_id) içeriyor.\n\n"
+        f"Uygulama: {project['name']} ({app_slug})\n"
+        f"Güven profili: {profile_path}\n"
+        f"Eski app_id (profildeki): {old_app_id}\n"
+        f"Yeni app_id (kayıtlı uygulama ve Setup): {new_app_id}\n"
+        f"Korunan Ed25519 parmak izi: {fingerprint[:16]}…\n"
+        f"Korunan yayın deposu / etiket: {repo} · {tag_tpl}\n\n"
+        f"Yalnızca güven profilindeki app_id alanını yeni kimlikle güncellemek "
+        f"istiyor musunuz? İmza anahtarı ve parmak izi değiştirilmez."
+    )
+    if QMessageBox.question(
+        host,
+        'Güven profili kimlik (app_id) güncellemesi',
+        confirm_text,
+        QMessageBox.Yes | QMessageBox.No,
+        QMessageBox.No,
+    ) != QMessageBox.Yes:
+        return False
+
+    updated_apps = {**applications, app_slug: {**entry, 'app_id': new_app_id}}
+    updated_data = {**data, 'applications': updated_apps}
+    try:
+        write(profile_path, updated_data)
+    except (OSError, ValueError) as exc:
+        QMessageBox.warning(host, 'Güven profili güncellenemedi', str(exc))
+        return False
+    return True
+
+
 def start_universal(host, root, settings, package, context, step, *,
                     after_build=False, automatic_first_release=None, draft_approved=False,
                     signing_choice=None):
@@ -732,6 +1025,9 @@ def start_universal(host, root, settings, package, context, step, *,
 
     if signing_choice is None and not all(context.get(k) for k in ('profile', 'key')):
         raise ValueError('Doğrulanmış güven profili ve bağımsız yayın açık anahtarını seçin.')
+    if step == 'universal-draft' and context.get('profile'):
+        if not offer_trust_profile_app_id_migration(host, package, context):
+            return False
     target = package['destination']
     args = ['--artifact', str(package['artifact']), '--staging',
             str(Path(settings).parent / '.package-pilotage' / 'Release-Staging'),

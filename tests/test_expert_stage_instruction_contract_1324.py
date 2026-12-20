@@ -4,6 +4,7 @@ import ast
 
 ROOT = Path(__file__).resolve().parents[1]
 CODE = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+CODE += '\n' + (ROOT / 'packpilot_core/ui/stage_chrome.py').read_text(encoding='utf-8')
 TREE = ast.parse(CODE)
 
 
@@ -30,8 +31,8 @@ def test_stage_instructions_are_placed_before_actions_and_shared_by_all():
 
 def test_no_duplicate_source_selector_in_packaging_guidance():
     assert "'expert-package': (" in CODE
-    section = CODE.split("'expert-package': (",1)[1].split("'expert-sign': (",1)[0]
-    assert 'Önceki aşamalardaki kaynak ve proje bilgilerini kullanarak' in section
+    section = CODE.split('STAGE_GUIDANCE =', 1)[1].split("'expert-package': (",1)[1].split("'expert-sign': (",1)[0]
+    assert 'SHA-256 özetini, mimarisini ve makbuzlarını inceleyin' in section
     assert 'Kaynak seç' not in section
 
 

@@ -3,6 +3,9 @@
 This does not authenticate GitHub itself, dispatch a workflow or sign a release.
 The expected SHA-256 must come from an independently trusted source.
 """
+import sys as _pp_sys; from pathlib import Path as _pp_Path
+_pp_mod = str(_pp_Path(__file__).resolve().parent / 'packpilot_core' / 'modules')
+if _pp_mod not in _pp_sys.path: _pp_sys.path.insert(0, _pp_mod)
 import hashlib
 import json
 import re

@@ -10,6 +10,7 @@ import importlib.abc
 import importlib.machinery
 import io
 import json
+import os
 from pathlib import Path
 import re
 import stat
@@ -20,6 +21,12 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives import serialization
 
 SCHEMA = 1
+PACKAGE_SCHEMA = 2
+# Never offer a schema-2 snapshot to the existing flat 1.3.24 Setup.
+# A new full Setup with this bootstrap is required before enabling it.
+PACKAGE_MIN_RUNTIME = '1.3.25'
+PACKAGE_ROOTS = ('packpilot_core',)
+MAX_EXPANDED = 64 * 1024 * 1024
 MAX_ARCHIVE = 32 * 1024 * 1024
 MAX_FILES = 1200
 MAX_FILE = 2 * 1024 * 1024
@@ -37,18 +44,101 @@ def _sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def _valid_modules(files):
+def _module_name(name):
+    if name.endswith('/__init__.py'):
+        return name[:-len('/__init__.py')].replace('/', '.')
+    return name.removesuffix('.py').replace('/', '.')
+
+
+def _valid_code_path(name, schema):
+    if not isinstance(name, str) or len(name) > 240:
+        return False
+    parts = name.split('/')
+    if not MODULE.fullmatch(parts[-1]):
+        return False
+    # Windows device names and immutable bootstrap names must not be aliased.
+    reserved = {'con', 'prn', 'aux', 'nul', *(f'com{i}' for i in range(1, 10)),
+                *(f'lpt{i}' for i in range(1, 10))}
+    if any(part.split('.')[0].casefold() in reserved for part in parts):
+        return False
+    if len(parts) == 1:
+        return (name.casefold() not in {item.casefold() for item in EXCLUDED}
+                and name[:-3].casefold() not in PACKAGE_ROOTS)
+    return (schema == PACKAGE_SCHEMA and parts[0] in PACKAGE_ROOTS
+            and len(parts) <= 8
+            and all(re.fullmatch(r'[a-zA-Z_][a-zA-Z0-9_]*', part) and part != '__pycache__'
+                    for part in parts[:-1]))
+
+
+def _valid_modules(files, schema=SCHEMA):
     if not isinstance(files, dict) or not 1 <= len(files) <= MAX_FILES:
         raise ValueError('Kod paketi dosya listesi geçersiz')
-    seen = set()
+    seen, modules, directories = set(), set(), {}
     for name, digest in files.items():
-        if not isinstance(name, str) or not MODULE.fullmatch(name) or name in EXCLUDED:
+        if not _valid_code_path(name, schema):
             raise ValueError('Kod paketi yolu geçersiz')
-        if name.casefold() in seen or not isinstance(digest, str) or not SHA.fullmatch(digest):
+        module = _module_name(name).casefold()
+        if (name.casefold() in seen or module in modules
+                or not isinstance(digest, str) or not SHA.fullmatch(digest)):
             raise ValueError('Kod paketi dosya özeti veya adı geçersiz')
         seen.add(name.casefold())
+        modules.add(module)
+        parts = name.split('/')
+        for index in range(1, len(parts)):
+            directory = '/'.join(parts[:index])
+            previous = directories.setdefault(directory.casefold(), directory)
+            if previous != directory or directory + '/__init__.py' not in files:
+                raise ValueError('Kod paketi dizini belirsiz veya __init__.py eksik')
     if 'main.py' not in files:
         raise ValueError('Kod paketinde main.py bulunmalı')
+    if schema == PACKAGE_SCHEMA and not directories:
+        raise ValueError('Şema 2 için paket dizini gerekli')
+
+
+def package_python_files(source):
+    """Inventory only explicitly owned regular Python packages, without imports.
+
+    Shared by the publisher, source ZIP and frozen runtime builder. Unknown
+    package roots are not silently promoted into the signed code namespace.
+    """
+    from secure_update import no_links
+    source = no_links(Path(source))
+    found = []
+    for item in source.iterdir():
+        if item.name.casefold() in {name + '.py' for name in PACKAGE_ROOTS}:
+            raise ValueError('Ayrılmış Python paket adı kök modülüyle çakışıyor')
+        if item.name.casefold() in PACKAGE_ROOTS and item.name not in PACKAGE_ROOTS:
+            raise ValueError('Paket kökü harf büyüklüğü geçersiz')
+    def walk_error(exc):
+        raise exc
+
+    for name in PACKAGE_ROOTS:
+        root = no_links(source / name)
+        if not root.exists():
+            continue
+        if not root.is_dir():
+            raise ValueError('Python paket kökü klasör olmalı')
+        for current, dirs, files in os.walk(root, followlinks=False, onerror=walk_error):
+            folder = no_links(Path(current))
+            for directory in dirs[:]:
+                child = no_links(folder / directory)
+                if not child.is_dir():
+                    raise ValueError('Python paket dizini geçersiz')
+                if directory == '__pycache__':
+                    dirs.remove(directory)
+            if '__init__.py' not in files:
+                raise ValueError('Python paketinde __init__.py eksik')
+            for filename in sorted(files):
+                file = no_links(folder / filename)
+                relative = file.relative_to(source).as_posix()
+                if not _valid_code_path(relative, PACKAGE_SCHEMA) or not file.is_file():
+                    raise ValueError('Python paket dosyası geçersiz: ' + relative)
+                found.append(file)
+    if found:
+        # Reuse the manifest's collision and hierarchy rules before copying.
+        _valid_modules({'main.py': '0' * 64, **{
+            path.relative_to(source).as_posix(): '0' * 64 for path in found}}, PACKAGE_SCHEMA)
+    return tuple(sorted(found))
 
 
 def _inventory(zipped, files):
@@ -56,6 +146,8 @@ def _inventory(zipped, files):
         entries = archive.infolist()
         if len(entries) != len(files) or {x.filename for x in entries} != set(files):
             raise ValueError('Kod ZIP dosya listesiyle eşleşmiyor')
+        if sum(entry.file_size for entry in entries) > MAX_EXPANDED:
+            raise ValueError('Kod ZIP açılmış boyut sınırı aşıldı')
         found = {}
         for entry in entries:
             mode = stat.S_IFMT(entry.external_attr >> 16)
@@ -69,18 +161,24 @@ def _inventory(zipped, files):
                 compile(blob, entry.filename, 'exec')
             except (SyntaxError, ValueError) as exc:
                 raise ValueError('Kod ZIP Python derlemesi geçersiz') from exc
-            found[entry.filename.removesuffix('.py')] = blob
+            found[_module_name(entry.filename)] = blob
         return found
 
 
 def verify_code_overlay(root, policy_path, *, min_version=None):
     """Validate entire external code snapshot. Never fall back on bad signatures."""
-    from secure_update import load_policy, no_links, version_tuple
+    from secure_update import no_links
     root = no_links(Path(root))
     directory = root.joinpath(*OVERLAY_PARTS)
-    if not directory.exists() and not directory.is_symlink():
+    if not directory.exists() and not directory.is_symlink() and not directory.is_junction():
         return None
-    no_links(directory)
+    return verify_code_directory(directory, policy_path, min_version=min_version)
+
+
+def verify_code_directory(directory, policy_path, *, min_version=None):
+    """Verify the same signed snapshot format in an arbitrary output folder."""
+    from secure_update import load_policy, no_links, version_tuple
+    directory = no_links(Path(directory))
     if not directory.is_dir():
         raise ValueError('Kod güncelleme klasörü geçersiz')
     locations = [directory / name for name in ('manifest.json', 'manifest.sig', 'code.zip')]
@@ -101,43 +199,65 @@ def verify_code_overlay(root, policy_path, *, min_version=None):
     except (ValueError, UnicodeError) as exc:
         raise ValueError('Kod güncelleme manifesti okunamadı') from exc
     expected = {'schema', 'kind', 'app', 'version', 'runtime_base', 'archive_sha256', 'archive_size', 'files'}
-    if not isinstance(doc, dict) or set(doc) != expected or type(doc['schema']) is not int or doc['schema'] != SCHEMA or doc['kind'] != 'python-code':
+    if not isinstance(doc, dict) or set(doc) != expected or type(doc['schema']) is not int or doc['schema'] not in (SCHEMA, PACKAGE_SCHEMA) or doc['kind'] != 'python-code':
         raise ValueError('Kod güncelleme manifest şeması geçersiz')
     if doc['app'] != policy['app'] or not isinstance(doc['version'], str) or not isinstance(doc['runtime_base'], str):
         raise ValueError('Kod güncelleme uygulama/sürüm kimliği geçersiz')
     version_tuple(doc['version'])
     version_tuple(doc['runtime_base'])
-    if min_version is not None and (doc['runtime_base'] != min_version or version_tuple(doc['version']) <= version_tuple(min_version)):
+    if (doc['schema'] == PACKAGE_SCHEMA
+            and version_tuple(doc['runtime_base']) < version_tuple(PACKAGE_MIN_RUNTIME)):
+        raise ValueError('Şema 2 için yeni Setup tabanı gerekli')
+    if (version_tuple(doc['version']) <= version_tuple(doc['runtime_base'])
+            or (min_version is not None and doc['runtime_base'] != min_version)):
         raise ValueError('Kod güncellemesi mevcut sabit başlatıcı sürümüyle uyumsuz')
     if (type(doc['archive_size']) is not int or doc['archive_size'] != len(archive)
             or not SHA.fullmatch(str(doc['archive_sha256'])) or _sha(archive) != doc['archive_sha256']):
         raise ValueError('Kod güncelleme ZIP SHA-256 doğrulaması başarısız')
-    _valid_modules(doc['files'])
+    _valid_modules(doc['files'], doc['schema'])
     return doc, _inventory(archive, doc['files'])
 
 
 class _CodeLoader(importlib.abc.Loader):
-    def __init__(self, name, source, root):
+    def __init__(self, name, source, root, *, package=False):
         self.name, self.source, self.root = name, source, root
+        self.package = package
 
     def create_module(self, spec):
         return None
 
     def exec_module(self, module):
-        filename = str(self.root / (self.name + '.py'))
+        relative = self.name.replace('.', '/')
+        relative += '/__init__.py' if self.package else '.py'
+        filename = str(self.root / relative)
         module.__file__ = filename
         exec(compile(self.source, filename, 'exec'), module.__dict__)
 
 
 class _CodeFinder(importlib.abc.MetaPathFinder):
-    def __init__(self, sources, root):
+    def __init__(self, sources, root, *, packages=()):
         self.sources, self.root = sources, Path(root)
+        self.packages = frozenset(packages)
+        self.package_roots = frozenset(name.split('.')[0] for name in packages)
 
     def find_spec(self, fullname, path=None, target=None):
-        if path is not None or fullname not in self.sources:
+        resolved_name = fullname
+        if fullname not in self.sources:
+            if path is None and ('packpilot_core.modules.' + fullname) in self.sources:
+                resolved_name = 'packpilot_core.modules.' + fullname
+            else:
+                if fullname.split('.')[0] in self.package_roots:
+                    # Do not mix a complete signed package with stale frozen or
+                    # on-disk submodules omitted from that signed inventory.
+                    raise ModuleNotFoundError(fullname, name=fullname)
+                return None
+        if path is not None and resolved_name.split('.')[0] not in self.package_roots:
             return None
-        return importlib.machinery.ModuleSpec(fullname, _CodeLoader(fullname, self.sources[fullname], self.root),
-                                             origin=str(self.root / (fullname + '.py')))
+        package = resolved_name in self.packages
+        relative = resolved_name.replace('.', '/') + ('/__init__.py' if package else '.py')
+        return importlib.machinery.ModuleSpec(
+            fullname, _CodeLoader(fullname, self.sources[resolved_name], self.root, package=package),
+            origin=str(self.root / relative), is_package=package)
 
 
 def install_code_overlay(root, policy_path, *, min_version=None):
@@ -145,34 +265,67 @@ def install_code_overlay(root, policy_path, *, min_version=None):
     if verified is None:
         return None
     doc, sources = verified
-    if any(name in sys.modules for name in sources):
+    packages = {_module_name(name) for name in doc['files'] if name.endswith('/__init__.py')}
+    roots = {name.split('.')[0] for name in packages}
+    if any(name in sources or name.split('.')[0] in roots for name in sys.modules):
         raise ValueError('Kod güncellemesi çok geç yüklendi; uygulama modülleri zaten içe aktarılmış')
     if any(isinstance(f, _CodeFinder) for f in sys.meta_path):
         raise ValueError('Kod güncellemesi zaten etkin')
-    finder = _CodeFinder(sources, root)
+    finder = _CodeFinder(sources, root, packages=packages)
     sys.meta_path.insert(0, finder)
     return doc['version']
 
 
-def create_code_archive(source, output, policy_path, signing_key, *, runtime_base, version):
+def verified_child_source(name):
+    """Resolve an existing CLI script from the active verified snapshot.
+
+    None means no overlay is active. Missing code in an active snapshot is
+    an error, never permission to execute a stale on-disk script instead.
+    """
+    finders = [finder for finder in sys.meta_path if isinstance(finder, _CodeFinder)]
+    if not finders:
+        return None
+    if len(finders) != 1:
+        raise ValueError('İç işlem imzalı kod paketinde bulunamadı')
+    finder = finders[0]
+    key = name if name in finder.sources else ('packpilot_core.modules.' + name)
+    if key not in finder.sources or key in finder.packages:
+        raise ValueError('İç işlem imzalı kod paketinde bulunamadı')
+    return finder.sources[key]
+
+
+def create_code_archive(source, output, policy_path, signing_key, *, runtime_base, version, schema=SCHEMA):
     """Offline publisher: emit complete signed code snapshot, never publish/install."""
     from secure_update import load_policy, no_links, version_tuple
     source, output = no_links(Path(source)), no_links(Path(output))
     policy, public = load_policy(policy_path)
     if version_tuple(version) <= version_tuple(runtime_base):
         raise ValueError('Hedef sürüm sabit başlatıcı sürümünden yeni olmalı')
+    if type(schema) is not int or schema not in (SCHEMA, PACKAGE_SCHEMA):
+        raise ValueError('Kod paketi şeması geçersiz')
+    package_files = package_python_files(source)
+    if schema == PACKAGE_SCHEMA and version_tuple(runtime_base) < version_tuple(PACKAGE_MIN_RUNTIME):
+        raise ValueError('Şema 2 için yeni Setup tabanı gerekli')
+    if package_files and schema != PACKAGE_SCHEMA:
+        raise ValueError('Paketli kaynak için yeni Setup tabanı ve açık şema 2 seçimi gerekli')
     blobs = {}
-    for file in sorted(source.glob('*.py')):
+    total = 0
+    for file in [*sorted(source.glob('*.py')), *package_files]:
         no_links(file)
-        if file.name in EXCLUDED or file.name.startswith('test_'):
+        name = file.relative_to(source).as_posix()
+        if name in EXCLUDED or (file.parent == source and file.name.startswith('test_')):
             continue
-        if not MODULE.fullmatch(file.name) or file.stat().st_size > MAX_FILE:
+        if (not _valid_code_path(name, schema) or not file.is_file()
+                or file.stat().st_size > MAX_FILE):
             raise ValueError('Kod dosyası veya boyutu geçersiz')
-        blobs[file.name] = file.read_bytes()
-        compile(blobs[file.name], file.name, 'exec')
-    if any(name in EXCLUDED for name in blobs):
-        raise ValueError('Sabit yükleyici kod paketine alınamaz')
-    _valid_modules({name: _sha(blob) for name, blob in blobs.items()})
+        blobs[name] = file.read_bytes()
+        total += len(blobs[name])
+        if len(blobs[name]) > MAX_FILE or total > MAX_EXPANDED or len(blobs) > MAX_FILES:
+            raise ValueError('Kod dosyası veya paket boyut sınırı aşıldı')
+        compile(blobs[name], name, 'exec')
+    if sum(map(len, blobs.values())) > MAX_EXPANDED:
+        raise ValueError('Kod paketi açılmış boyut sınırı aşıldı')
+    _valid_modules({name: _sha(blob) for name, blob in blobs.items()}, schema)
     archive_buffer = io.BytesIO()
     with zipfile.ZipFile(archive_buffer, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zipped:
         for name, blob in sorted(blobs.items()):
@@ -190,10 +343,12 @@ def create_code_archive(source, output, policy_path, signing_key, *, runtime_bas
     pub = private.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
     if pub != public.public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw):
         raise ValueError('İmza anahtarı uygulamanın güvenilir anahtarıyla eşleşmiyor')
-    doc = {'schema': SCHEMA, 'kind': 'python-code', 'app': policy['app'], 'version': version,
+    doc = {'schema': schema, 'kind': 'python-code', 'app': policy['app'], 'version': version,
            'runtime_base': runtime_base, 'archive_sha256': _sha(archive),
            'archive_size': len(archive), 'files': {name: _sha(blob) for name, blob in sorted(blobs.items())}}
     raw = (json.dumps(doc, ensure_ascii=False, sort_keys=True, separators=(',', ':')) + '\n').encode()
+    if len(raw) > 256 * 1024:
+        raise ValueError('Kod manifesti boyut sınırı aşıldı')
     if not output.exists():
         output.mkdir(parents=True)
     no_links(output)

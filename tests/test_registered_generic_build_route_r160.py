@@ -132,7 +132,13 @@ def test_registered_python_without_spec_refuses_ambiguous_or_unsafe_entries(tmp_
     (source / 'worker.py').write_text('print(2)\n')
     with pytest.raises(ValueError, match='Tek Python başlangıç'):
         _registered_generic_plan(source, 'example-app', '1.2.3', tmp_path / 'out', registry=registry)
-    (source / 'main.py').symlink_to(source / 'gui.py')
+    try:
+        (source / 'main.py').symlink_to(source / 'gui.py')
+    except OSError as exc:
+        if getattr(exc, "winerror", None) != 1314:
+            raise
+        import pytest as test_api
+        test_api.skip("Windows symlink privilege unavailable")
     with pytest.raises(ValueError, match='Dosya proje klasörünün içinde'):
         _registered_generic_plan(source, 'example-app', '1.2.3', tmp_path / 'out', registry=registry)
 

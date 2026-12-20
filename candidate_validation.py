@@ -4,6 +4,9 @@ This module does NOT execute downloaded code, sign a package, or authorize a rel
 A successful result is an integrity observation of an *existing* build output.
 """
 from __future__ import annotations
+import sys as _pp_sys; from pathlib import Path as _pp_Path
+_pp_mod = str(_pp_Path(__file__).resolve().parent / 'packpilot_core' / 'modules')
+if _pp_mod not in _pp_sys.path: _pp_sys.path.insert(0, _pp_mod)
 
 import hashlib
 import json
@@ -17,6 +20,8 @@ class CandidateValidationError(ValueError):
     """A candidate failed a prerequisite, output, or integrity requirement."""
 
 
+from rust_special_adapter import KINDS as RUST_SPECIAL_KINDS
+
 TECHNOLOGY_KINDS = {
     'python': ('python-executable-candidate',),
     'electron': ('electron-installer-candidate',),
@@ -25,6 +30,9 @@ TECHNOLOGY_KINDS = {
     'node': ('web-build-candidate',),
     'dotnet': ('dotnet-publish-directory-candidate',),
     'cpp': ('cpp-build-directory-candidate',),
+    'go': ('go-build-directory-candidate',),
+    'flutter': ('flutter-windows-directory-candidate',),
+    'rust': ('rust-windows-payload-candidate', 'rust-library-archive-candidate', 'rust-wasm-archive-candidate', *sorted(RUST_SPECIAL_KINDS)),
     'java': ('java-package-candidate',),
 }
 
@@ -88,7 +96,25 @@ def verify_candidate(root, technology: str, *, output_kind: str | None = None):
         relative = lambda p: p.relative_to(root).as_posix()
         if not files:
             raise CandidateValidationError('Paket çıktı klasörü boş.')
-        if technology in ('python', 'electron', 'electron-app', 'dotnet', 'cpp'):
+        if technology == 'rust' and output_kind in RUST_SPECIAL_KINDS:
+            from rust_special_adapter import verify
+            verify(root, files, output_kind)
+        elif technology == 'rust' and output_kind == 'rust-library-archive-candidate':
+            from rust_windows_adapter import verify_dll
+            libraries = [p for p in files if p.suffix.lower() == '.dll' and p.parent == root]
+            if not libraries:
+                raise CandidateValidationError('Rust DLL çıktısı bulunamadı.')
+            for library in libraries:
+                verify_dll(library)
+        elif technology == 'rust' and output_kind == 'rust-wasm-archive-candidate':
+            modules = [p for p in files if p.suffix.lower() == '.wasm' and p.parent == root]
+            if not modules:
+                raise CandidateValidationError('Rust WASM çıktısı bulunamadı.')
+            for module in modules:
+                with module.open('rb') as stream:
+                    if stream.read(8) != b'\x00asm\x01\x00\x00\x00':
+                        raise CandidateValidationError('Geçersiz WASM modülü.')
+        elif technology in ('python', 'electron', 'electron-app', 'dotnet', 'cpp', 'go', 'flutter', 'rust'):
             exes = [path for path in files if path.suffix.casefold() == '.exe']
             if not exes:
                 raise CandidateValidationError('Windows EXE çıktısı bulunamadı.')
@@ -99,7 +125,11 @@ def verify_candidate(root, technology: str, *, output_kind: str | None = None):
                 if len(exes) != 1:
                     raise CandidateValidationError('Tek bir Electron kurulum EXE dosyası doğrulanamadı.')
             for exe in exes:
-                verify_windows_pe(exe)
+                if technology == 'rust':
+                    from rust_windows_adapter import verify_native_binary
+                    verify_native_binary(exe)
+                else:
+                    verify_windows_pe(exe)
         elif technology == 'java':
             import zipfile
             jars = [path for path in files if path.suffix.casefold() in {'.jar', '.war'}]
@@ -158,7 +188,15 @@ def preflight(source, technology):
         'nextjs': ('package.json',),
         'node': ('package.json',),
         'dotnet': (),
+        'go': ('go.mod',),
+        'flutter': ('pubspec.yaml',),
+        'rust': ('Cargo.toml', 'src-tauri/Cargo.toml'),
     }[technology]
+    if technology == 'rust':
+        from rust_windows_adapter import plan
+        checked = plan(source, source.parent / '.packpilot-rust-preview')
+        return {'technology': technology, 'ready': bool(checked['steps']) and not checked['issues'],
+                'evidence': checked['recipe_candidates'], 'release_eligible': False, 'issues': checked['issues']}
     if technology == 'dotnet':
         matches = [p for p in source.glob('*.csproj') if p.is_file() and not p.is_symlink()]
         ok = len(matches) == 1

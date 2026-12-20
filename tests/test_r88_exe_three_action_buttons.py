@@ -1,8 +1,9 @@
 """The EXE page uses one evidence action and one inspection action."""
+from ui_contract_sources import read_release_sources
 from pathlib import Path
 import ast
 
-SOURCE = (Path(__file__).resolve().parents[1] / 'release_center_panel.py').read_text(encoding='utf-8')
+SOURCE = read_release_sources(__file__)
 
 def test_desktop_two_equal_action_buttons_without_wrapping():
     assert 'columns = 1 if self.width() < 665 else 2' in SOURCE
@@ -13,7 +14,7 @@ def test_desktop_two_equal_action_buttons_without_wrapping():
 
 def test_actual_buttons_keep_original_handlers_and_safety_gates():
     tree = ast.parse(SOURCE)
-    cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'ReleaseCenterPanel')
+    cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'ReleaseCenterTabsMixin')
     method = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == '_make_new_tab')
     text = ast.get_source_segment(SOURCE, method)
     assert 'review_button.clicked.connect(self._inspect_artifact)' in text

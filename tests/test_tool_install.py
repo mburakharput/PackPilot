@@ -6,7 +6,8 @@ from tool_install import PACKAGES, install_command
 
 
 def test_all_supported_tools_have_pinned_ids():
-    assert set(PACKAGES) == {'git', 'gh', 'python', 'node', 'iscc'}
+    assert {'git', 'gh', 'python', 'node', 'dotnet', 'iscc', 'rustup', 'go', 'cmake', 'ninja',
+            'meson', 'gradle', 'java', 'makensis', 'wix'} == set(PACKAGES)
     assert all('.' in package_id for _, package_id in PACKAGES.values())
 
 
@@ -33,3 +34,20 @@ def test_refuses_non_windows():
 def test_refuses_missing_winget():
     with pytest.raises(RuntimeError):
         install_command('git', platform='win32', which=lambda _: None)
+
+
+def test_install_reports_post_install_health_probe(monkeypatch, capsys):
+    import tool_install
+    monkeypatch.setattr(tool_install, 'install_command', lambda tool: ['winget', 'install', tool])
+    monkeypatch.setattr(tool_install.subprocess, 'call', lambda command: 0)
+    from packpilot_core.services import toolchain_center
+    monkeypatch.setattr(toolchain_center, 'probe_tool', lambda tool, run_health_check=True:
+        type('Probe', (), {'installed': True, 'healthy': True, 'version': '1.80.0', 'path': 'C:/sdk/rustup.exe'})())
+    assert tool_install.install('rustup', approved=True) == 0
+    assert 'KURULUM_DOGRULANDI=rustup v1.80.0' in capsys.readouterr().out
+
+
+def test_install_requires_explicit_user_approval():
+    import tool_install
+    with pytest.raises(RuntimeError, match='kullanıcı onayı gerekli'):
+        tool_install.install('rustup')

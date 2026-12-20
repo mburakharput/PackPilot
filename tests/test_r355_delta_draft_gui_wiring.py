@@ -1,4 +1,5 @@
 """r355: GUI draft routing, explicit approval, and app identity guard."""
+from ui_contract_sources import read_release_sources
 import ast
 import inspect
 from pathlib import Path
@@ -7,12 +8,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_release_center_has_separate_delta_draft_button():
-    tree = ast.parse((ROOT / 'release_center_panel.py').read_text(encoding='utf-8'))
-    panel = next(c for c in tree.body if isinstance(c, ast.ClassDef) and c.name == 'ReleaseCenterPanel')
+    tree = ast.parse(read_release_sources(__file__))
+    panel = next(c for c in tree.body if isinstance(c, ast.ClassDef) and c.name == 'ReleaseCenterSourceMixin')
     functions = {f.name: f for f in panel.body if isinstance(f, ast.FunctionDef)}
     # Assert route exists regardless of refactoring class name.
     assert '_create_contract_delta_draft' in functions
-    launch_code = ast.get_source_segment((ROOT / 'release_center_panel.py').read_text(encoding='utf-8'), functions['_create_contract_delta_draft'])
+    launch_code = ast.get_source_segment(read_release_sources(__file__), functions['_create_contract_delta_draft'])
     assert 'DeltaDraftDialog' in launch_code
     assert 'self.host._launch(dialog.command' in launch_code
     assert 'selected_application_id()' in launch_code

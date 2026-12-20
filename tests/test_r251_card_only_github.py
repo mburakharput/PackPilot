@@ -40,7 +40,7 @@ def _mock(monkeypatch, files, dirs=()):
 
 def test_card_does_not_request_release_or_recipe_or_ci(monkeypatch):
     calls = _mock(monkeypatch, {
-        'pyproject.toml': '[project]\nname="Demo"\nversion="2.4.0"\n',
+        'pyproject.toml': '[project]\nname="Demo"\nversion="2.4.0"\nauthors=[{name="Example Publisher"}]\n',
         'README.md': 'unrelated',
         '.github/workflows/release.yml': 'name: release',
         'installer/setup.iss': '[Setup]\nAppName=Demo\n',

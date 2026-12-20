@@ -1,3 +1,4 @@
+from ui_contract_sources import WINDOW_MIXINS
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,7 +29,7 @@ def test_metadata_wraps_full_values_without_elision():
 def test_sidebar_update_keeps_safe_handler_and_compact_status():
     code = "\n".join(
         (ROOT / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', 'main_navigation_workspace.py')
+        for filename in ('main.py', *WINDOW_MIXINS, 'main_navigation_workspace.py')
     )
     assert 'self.sidebar_update_indicator = self.sidebar_update_button' in code
     assert 'self.sidebar_update_button.setFixedSize(30, 30)' in code

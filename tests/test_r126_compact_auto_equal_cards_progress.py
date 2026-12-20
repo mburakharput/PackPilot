@@ -1,14 +1,17 @@
 """r126: source summary, uniform stage cards and aligned stage timeline."""
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 import ast
 
 ROOT = Path(__file__).resolve().parents[1]
-MAIN = (ROOT / 'main.py').read_text(encoding='utf-8')
+MAIN = read_window_sources(__file__)
 STAGES = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
 
 
 def _method(name):
-    for filename, owner in [('main.py', 'MainWindow'), ('main_page_builders.py', 'MainPageBuildersMixin'),
+    for filename, owner in [('packpilot_core/ui/automatic_mode_mixin.py', 'AutomaticModeMixin'),
+                 ('packpilot_core/ui/expert_source_mixin.py', 'ExpertSourceMixin'),
+                 ('main.py', 'MainWindow'), ('main_page_builders.py', 'MainPageBuildersMixin'),
                             ('generic_package_page.py', 'GenericPackagePageMixin')]:
         source = (ROOT / filename).read_text(encoding='utf-8')
         tree = ast.parse(source)

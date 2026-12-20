@@ -1,4 +1,7 @@
 """Managed local workflow CLI. External mutations always need explicit flags."""
+import sys as _pp_sys; from pathlib import Path as _pp_Path
+_pp_mod = str(_pp_Path(__file__).resolve().parent / 'packpilot_core' / 'modules')
+if _pp_mod not in _pp_sys.path: _pp_sys.path.insert(0, _pp_mod)
 import argparse
 import json
 import tempfile
@@ -7,7 +10,7 @@ from pathlib import Path
 
 def main(argv=None):
     p = argparse.ArgumentParser()
-    p.add_argument('action', choices=['source', 'test', 'build', 'sign', 'plan', 'draft', 'verify-draft', 'publish', 'audit', 'metadata', 'readiness', 'stage', 'migration-review', 'import-package'])
+    p.add_argument('action', choices=['source', 'test', 'build', 'sign', 'plan', 'draft', 'verify-draft', 'publish', 'audit', 'metadata', 'readiness', 'stage', 'migration-review', 'import-package', 'resume-review', 'drop-stale-evidence', 'recover-local-lock'])
     p.add_argument('--app')
     p.add_argument('--version')
     p.add_argument('--jobs', type=Path, default=Path(__file__).parent / 'Jobs')
@@ -27,12 +30,15 @@ def main(argv=None):
     p.add_argument('--receipt', type=Path)
     p.add_argument('--expected-version')
     p.add_argument('--trust-profile', type=Path, help='Bağımsız doğrulanmış uygulama güncelleme güven profili (salt okunur)')
+    p.add_argument('--marker-sha256')
+    p.add_argument('--confirm-processes-stopped', action='store_true')
     args = p.parse_args(argv)
     if args.action not in ('source', 'import-package') and not args.job:
         p.error('İş klasörü gerekli')
     from job_lock import locked
     from contextlib import nullcontext
-    with (locked(args.job) if args.job and args.action != 'source' else nullcontext()):
+    with (locked(args.job, operation=args.action) if args.job and args.action not in
+          ('source', 'resume-review', 'drop-stale-evidence', 'recover-local-lock') else nullcontext()):
         return _run(args, p)
 
 
@@ -49,7 +55,17 @@ def _run(args, p):
         if args.job:
             from common_job_workspace import validate
             validate(args.job, args.app, args.version)
-        if args.action == 'stage':
+        if args.action == 'resume-review':
+            from packpilot_core.services.job_review import review_managed_job
+            result = review_managed_job(args.job, app=args.app, version=args.version, trusted_key=args.trusted_key)
+        elif args.action == 'drop-stale-evidence':
+            from packpilot_core.services.job_review import drop_stale_evidence
+            result = drop_stale_evidence(args.job, app=args.app, version=args.version, trusted_key=args.trusted_key)
+        elif args.action == 'recover-local-lock':
+            from job_lock import recover_local
+            result = recover_local(args.job, args.marker_sha256,
+                                   processes_stopped=args.confirm_processes_stopped)
+        elif args.action == 'stage':
             from common_release_job import release_plan
             from common_job_stage import stage
             result = {'staged_job': str(stage(args.jobs, release_plan(args.job, args.additional))),

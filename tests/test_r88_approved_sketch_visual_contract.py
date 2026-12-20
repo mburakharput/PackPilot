@@ -1,4 +1,5 @@
 """Presentation-only contract for the approved compact Expert/Release sketch."""
+from ui_contract_sources import read_release_sources
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,7 +16,7 @@ def test_all_seven_expert_stage_captions_preserve_routes():
 
 
 def test_release_chooser_and_hubs_share_visual_headings():
-    source = (ROOT / 'release_center_panel.py').read_text(encoding='utf-8')
+    source = read_release_sources(__file__)
     for title in ('Yayın işlemini seçin', 'Yayınlar ve taslaklar', 'Uygulama ve depo yönetimi'):
         assert title in source
     # Verify each approved hub heading has its own styled, wrapping subtitle.

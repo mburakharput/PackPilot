@@ -11,7 +11,7 @@ def test_python_multiple_requires_selection(tmp_path):
     assert not plan_candidate(tmp_path, tmp_path / 'out', selected_recipe='../bad.spec')['steps']
 
 def test_dotnet_multiple_requires_selection(tmp_path):
-    for n in ('App.csproj','Tests.csproj'): (tmp_path/n).write_text('<Project Sdk="Microsoft.NET.Sdk"/>')
+    for n in ('App.csproj','OtherApp.csproj'): (tmp_path/n).write_text('<Project Sdk="Microsoft.NET.Sdk"/>')
     assert plan_candidate(tmp_path,tmp_path/'out')['selection_required']
     y=plan_candidate(tmp_path,tmp_path/'out',selected_recipe='App.csproj')
     assert y['engine']=='dotnet' and any('App.csproj' in v for v in y['steps'][0])

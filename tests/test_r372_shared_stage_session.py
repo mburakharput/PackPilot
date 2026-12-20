@@ -67,12 +67,14 @@ def test_approval_and_release_type_remain_distinct(monkeypatch):
     begin_automatic_session(host,'Yayın')
     assert mark_decision(host,'mode','İşlem bekleniyor','Tür seçilmeli')
     assert mark_decision(host,'mode','Tamamlandı','İlk yayın')
-    rows=compact_snapshot(host._automatic_live_ledger,'expert-release')['rows']
-    assert rows[1]['status']=='Tamamlandı'
-    assert rows[3]['status']=='İşlem bekleniyor'
+    rows={row['key']: row for row in compact_snapshot(host._automatic_live_ledger,'expert-release')['rows']}
+    assert rows['mode']['status']=='Tamamlandı'
+    assert rows['approval']['status']=='Bekliyor'
+    assert mark_decision(host,'approval','İşlem bekleniyor','Onay ekranı açıldı')
+    assert next(row['status'] for row in compact_snapshot(host._automatic_live_ledger,'expert-release')['rows'] if row['key']=='approval')=='İşlem bekleniyor'
     assert mark_decision(host,'approval','Tamamlandı','Kullanıcı onayı verildi')
-    rows=compact_snapshot(host._automatic_live_ledger,'expert-release')['rows']
-    assert rows[3]['status']=='Tamamlandı'
+    rows={row['key']: row for row in compact_snapshot(host._automatic_live_ledger,'expert-release')['rows']}
+    assert rows['approval']['status']=='Tamamlandı'
 
 
 def test_no_unsafe_success_from_unknown_output():
@@ -84,7 +86,7 @@ def test_no_unsafe_success_from_unknown_output():
 
 def test_dialog_routes_approval_to_approval_not_mode():
     dialog=Path(__file__).resolve().parents[1]/'release_preparation_dialog.py'
-    data=dialog.read_text()
+    data=dialog.read_text(encoding='utf-8')
     assert "key='approval'" in data
     assert 'publication_choice(host, \'Tamamlandı\', \'İlk yayın\'' in data
 

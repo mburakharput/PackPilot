@@ -1,7 +1,7 @@
 """Source-level regression checks for the existing bottom journal layout."""
 from pathlib import Path
 
-SRC = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8') + '\n' + (Path(__file__).resolve().parents[1] / 'operation_journal_setup.py').read_text(encoding='utf-8') + '\n' + (Path(__file__).resolve().parents[1] / 'main_page_builders.py').read_text(encoding='utf-8')
+SRC = (Path(__file__).resolve().parents[1] / 'packpilot_core/ui/journal_progress_mixin.py').read_text(encoding='utf-8') + '\n' + (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8') + '\n' + (Path(__file__).resolve().parents[1] / 'operation_journal_setup.py').read_text(encoding='utf-8') + '\n' + (Path(__file__).resolve().parents[1] / 'main_page_builders.py').read_text(encoding='utf-8')
 
 
 def test_progress_and_stage_list_share_one_embedded_journal():

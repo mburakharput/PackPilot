@@ -24,7 +24,7 @@ def force_stop_owned_tree(process):
                                 capture_output=True, timeout=12, check=False)
         if result.returncode != 0 and process.poll() is None:
             raise OSError('Alt süreç ağacı sonlandırılamadı: ' +
-                          result.stderr.decode(errors='replace').strip())
+                          result.stderr.decode('oem', errors='replace').strip())
     else:
         try:
             os.killpg(process.pid, signal.SIGKILL)

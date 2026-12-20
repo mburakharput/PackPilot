@@ -1,8 +1,9 @@
 """Source ZIP version is not rewritten by a previously saved release target."""
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MAIN = (ROOT / 'main.py').read_text(encoding='utf8')
+MAIN = read_window_sources(__file__)
 PROFILE = (ROOT / 'expert_profile_actions.py').read_text(encoding='utf8')
 STAGES = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf8')
 

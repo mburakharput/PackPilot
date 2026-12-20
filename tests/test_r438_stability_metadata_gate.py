@@ -6,19 +6,19 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def _safe_report_path(value):
-    """Accept only one root markdown file or a markdown file directly under docs/."""
+    """Accept one root report or a markdown file under approved report folders."""
     if not isinstance(value, str) or "\\" in value or "\x00" in value:
         return None
     relative = PurePosixPath(value)
     parts = relative.parts
-    if parts not in ((relative.name,), ("docs", relative.name)):
+    if parts not in ((relative.name,), ("docs", relative.name), ("evidence", relative.name)):
         return None
     if relative.is_absolute() or relative.name in ("", ".", "..") or not relative.name.endswith(".md"):
         return None
     if ":" in value or value.startswith("/") or "//" in value or "/./" in value or "/../" in value:
         return None
     file = ROOT.joinpath(*parts)
-    if file.is_symlink() or (len(parts) == 2 and (ROOT / "docs").is_symlink()):
+    if file.is_symlink() or (len(parts) == 2 and (ROOT / parts[0]).is_symlink()):
         return None
     if not file.is_file():
         return None

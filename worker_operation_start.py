@@ -28,6 +28,9 @@ def start_operation(self, command, description, *, worker_class, workflow_stages
                 and tuple(command) != self._ready_package_pending['command']):
             self._ready_package_pending = None
         self.result_ready_package_button.hide()
+        if hasattr(self, 'result_launch_button'):
+            self.result_launch_button.hide()
+        self._verified_result_exe = None
         self._required_project_file = None
         self._required_project_fields = ()
         self.result_input_button.hide()
@@ -136,6 +139,7 @@ def start_operation(self, command, description, *, worker_class, workflow_stages
             self._automatic_release_journal_waiting = None
             self.__dict__.pop('_automatic_release_journal_next_prefix', None)
         self._release_verified_completion = None
+        self._release_decision_journal_active = False
         self._release_journal_verification_failed = False
         self._automatic_release_journal_preparing = False
         self._workflow_stage_plan = tuple(workflow_stages or ())
@@ -252,9 +256,11 @@ def start_operation(self, command, description, *, worker_class, workflow_stages
         self.worker.line.connect(self._receive_worker_line, Qt.ConnectionType.QueuedConnection)
         self.worker.lines.connect(self._receive_worker_lines, Qt.ConnectionType.QueuedConnection)
         self.worker.completed.connect(self._receive_worker_result, Qt.ConnectionType.QueuedConnection)
-        self.worker.completed.connect(self.thread.quit)
+        # quit() is thread-safe. Invoke it directly from the worker so native
+        # QThread shutdown never depends on the GUI event loop processing a
+        # queued quit request (which can deadlock during orderly wait/close).
+        self.worker.completed.connect(self.thread.quit, Qt.ConnectionType.DirectConnection)
         self.thread.finished.connect(self.worker.deleteLater)
-        self.thread.finished.connect(self.thread.deleteLater)
         self.thread.finished.connect(self._clear_thread)
         if operation.kind == 'github_source_pr':
             from pr_freeze_diagnostics import StallMonitor

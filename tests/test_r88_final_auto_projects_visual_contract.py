@@ -1,12 +1,13 @@
 """Final visual layout constraints do not change handlers or publication gates."""
 import ast
 from pathlib import Path
+from ui_contract_sources import read_contract_module
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def source(filename):
-    return (ROOT / filename).read_text(encoding='utf-8')
+    return read_contract_module(__file__, filename)
 
 
 def test_automatic_source_choices_use_same_two_columns_without_offset():

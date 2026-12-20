@@ -1,4 +1,5 @@
 """r265: source failures must never disappear into a blank operation journal."""
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 import source_inspection_worker as worker
@@ -36,7 +37,7 @@ def test_network_timeout_tree_and_manifest_are_distinct():
 def test_expert_ui_records_source_result_and_shows_actual_reason():
     actions = (ROOT / 'expert_profile_actions.py').read_text(encoding='utf8')
     stage = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf8')
-    main = (ROOT / 'main.py').read_text(encoding='utf8')
+    main = read_window_sources(__file__)
     assert 'def _record_source_inspection_event' in actions
     assert "self._record_source_inspection_event('HATA · '" in actions
     assert "_expert_source_error_detail" in stage

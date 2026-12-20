@@ -43,6 +43,8 @@ def resolve_id(repository_id, *, run=subprocess.run, which=shutil.which):
     name = data.get('full_name')
     if not isinstance(name, str) or not NAME.fullmatch(name) or '..' in name:
         raise ValueError('GitHub depo adı geçersiz')
+    if type(data.get('private')) is not bool:
+        raise ValueError('GitHub depo görünürlüğü doğrulanamadı')
     if data.get('archived') or data.get('disabled'):
         raise ValueError('Arşivlenmiş veya devre dışı depoya yayın yapılamaz')
     return {'id': repository_id, 'repository': name, 'private': data.get('private') is True,

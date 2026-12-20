@@ -1,4 +1,7 @@
 """Publish a generic Setup only from independently verified project evidence."""
+import sys as _pp_sys; from pathlib import Path as _pp_Path
+_pp_mod = str(_pp_Path(__file__).resolve().parent / 'packpilot_core' / 'modules')
+if _pp_mod not in _pp_sys.path: _pp_sys.path.insert(0, _pp_mod)
 import argparse
 import hashlib
 import json
@@ -34,11 +37,19 @@ def load_profile(path, app, version, *, destination, delivery, setup_name):
     if not profile.get('app_id') or profile['app_id'] != delivery.get('app_id'):
         raise ValueError('Setup uygulama kimliği güven profiliyle eşleşmiyor.')
     repo = profile.get('repository')
-    if not isinstance(repo, str) or repo.casefold() != destination.release_repository.casefold():
+    if 'repository_id' in profile:
+        from release_config_binding import verify_fields
+        from release_center_profiles import configured_mapping
+        selected_id = configured_mapping(Path.home() / '.package-pilotage' / 'release-center.json').get('default_repository_id')
+        verify_fields(profile, destination.release_repository, selected_id)
+    elif not isinstance(repo, str) or repo.casefold() != destination.release_repository.casefold():
         raise ValueError('Güven profilinin GitHub yayın deposu eşleşmiyor.')
     tag_pattern = profile.get('release_tag')
-    if not isinstance(tag_pattern, str) or tag_pattern.replace('{version}', version) != destination.tag:
-        raise ValueError('Sürüm etiketi güven profiliyle eşleşmiyor.')
+    profile_tag = tag_pattern.replace('{version}', version) if isinstance(tag_pattern, str) else None
+    if profile_tag is None or profile_tag != destination.tag:
+        shown_profile_tag = ascii(profile_tag[:160]) if profile_tag is not None else 'tanımsız'
+        raise ValueError('Sürüm etiketi güven profiliyle eşleşmiyor. '
+                         f'Hedef: {ascii(destination.tag[:160])}; profil: {shown_profile_tag}.')
     pattern = profile.get('manifest_name_pattern')
     product = profile.get('manifest_app')
     if not isinstance(pattern, str) or not isinstance(product, str) or not product.strip():
@@ -77,6 +88,15 @@ def package_evidence(artifact):
                ('build', 'Derleme ve paket kaydı')) if step not in verified]
     if missing or not package['tested']:
         raise ValueError('Paketin mevcut iş kaydında eksik kanıt: ' + ', '.join(missing or ['proje testleri']))
+    binding = receipt.get('release_config_binding')
+    if binding is not None:
+        from release_config_binding import effective_config, verify_fields
+        from release_center_profiles import configured_mapping
+        policy = effective_config(job / 'source', binding)
+        selected_id = configured_mapping(Path.home() / '.package-pilotage' / 'release-center.json').get('default_repository_id')
+        verify_fields(policy, package['destination'].release_repository, selected_id)
+        if binding.get('payload_verified') is not True:
+            raise ValueError('Setup içindeki yayın yapılandırması doğrulanmadı; yayın engellendi.')
     return package, receipt, normalized, job
 
 
@@ -113,6 +133,21 @@ def validate_packpilot_update_profile(package, job, profile):
         raise ValueError('Yayın güveni PackPilot Setup içindeki güncelleme politikasıyla eşleşmiyor.')
 
 
+
+def validate_bound_update_key(receipt, job, profile):
+    binding = receipt.get('release_config_binding')
+    if binding is None:
+        return
+    from release_config_binding import effective_config
+    config = effective_config(job / 'source', binding)
+    if 'signing_public_key' not in config:
+        return
+    key = config['signing_public_key']
+    if (not isinstance(key, str) or not re.fullmatch(r'[0-9a-fA-F]{64}', key)
+            or key == '0' * 64 or hashlib.sha256(bytes.fromhex(key)).hexdigest() != profile['trusted_fingerprint']):
+        raise ValueError('Paketin güncelleyici açık anahtarı güven profiliyle eşleşmiyor.')
+
+
 def prepare(artifact, staging, config, profile_path, key_path, *, checked=None, progress=None):
     from universal_existing_package_review import verified_signing_key
     package, receipt, normalized, job = checked if checked is not None else package_evidence(artifact)
@@ -121,6 +156,8 @@ def prepare(artifact, staging, config, profile_path, key_path, *, checked=None, 
     profile = load_profile(profile_path, package['app'], package['version'], destination=target,
                            delivery=receipt['delivery'], setup_name=setup_name)
     validate_packpilot_update_profile(package, job, profile)
+    validate_bound_update_key(receipt, job, profile)
+    print('EXPERT_RELEASE_CHECK=target', flush=True)
     public = trusted_public(key_path, profile['trusted_fingerprint'])
     private = verified_signing_key(config, package['app'], profile['trusted_fingerprint'])
     if progress:
@@ -194,6 +231,7 @@ def recheck(data):
     profile = load_profile(data['trust_profile'], data['app'], data['version'], destination=target,
                            delivery=original['delivery'], setup_name=files[0]['name'])
     validate_packpilot_update_profile(package, job, profile)
+    validate_bound_update_key(original, job, profile)
     manifest, sig, checksum = [Path(f['path']) for f in files[1:]]
     if [p.name for p in (manifest, sig, checksum)] != [
             profile['manifest_name'], profile['manifest_name'] + '.sig', files[0]['name'] + '.sha256']:
@@ -245,6 +283,8 @@ def publish(data, *, approval, first_release=False, test_evidence=None,
         trusted_test_key=trusted_test_key, windows_test_override=windows_test_override)
     profile = read(data['trust_profile'])['applications'][data['app']]
     if progress:
+        print('EXPERT_RELEASE_CHECK=mode:' + ('first' if first_release else 'update'), flush=True)
+        print('EXPERT_RELEASE_CHECK=approval', flush=True)
         test_status = ('Windows testi için pakete bağlı açık atlama onayı doğrulandı.'
                        if windows_test['status'] == 'skipped-with-approval' else 'Bağımsız Windows test kanıtı doğrulandı.')
         progress(3, test_status, 'Yayın türü: ' + ('İlk yayın' if first_release else 'Mevcut sürümün güncellemesi'))

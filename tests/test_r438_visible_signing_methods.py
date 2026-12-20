@@ -1,10 +1,11 @@
 """Visible, explicit signing methods; independent of a Qt display server."""
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 import ast
 
 ROOT = Path(__file__).resolve().parents[1]
 STAGE = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
-MAIN = (ROOT / 'main.py').read_text(encoding='utf-8-sig')
+MAIN = read_window_sources(__file__)
 
 
 def test_three_methods_are_always_visible_on_sign_stage():

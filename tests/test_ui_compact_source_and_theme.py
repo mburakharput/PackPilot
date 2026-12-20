@@ -1,8 +1,9 @@
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ("\n".join((
-    (ROOT / "main.py").read_text(encoding="utf-8"),
+    read_window_sources(__file__),
     (ROOT / 'expert_stage_controls.py').read_text(encoding="utf-8"),
 )))
 WORKER = (ROOT / "worker_event_handlers.py").read_text(encoding="utf-8")

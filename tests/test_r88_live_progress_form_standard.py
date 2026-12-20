@@ -13,6 +13,10 @@ def test_pytest_emits_genuine_live_counter_with_reserved_work_segment(capsys):
     class Report:
         when = 'teardown'
         nodeid = 'tests/test_a.py::test_one'
+        # Pytest's TestReport exposes both properties; include them in this
+        # lightweight stand-in so the plugin is exercised against its contract.
+        failed = False
+        skipped = False
     pytest_progress.pytest_collection_finish(Session())
     pytest_progress.pytest_runtest_logreport(Report())
     lines = [line for line in capsys.readouterr().out.splitlines()

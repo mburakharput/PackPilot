@@ -1,4 +1,5 @@
 """r50: source selects the application; later stages inherit its identity."""
+from ui_contract_sources import WINDOW_MIXINS
 from pathlib import Path
 import ast
 
@@ -6,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STAGE = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
 MAIN = "\n".join(
     (ROOT / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', 'main_page_builders.py')
+    for filename in ('main.py', *WINDOW_MIXINS, 'main_page_builders.py')
 )
 
 def test_only_source_stage_has_application_combo():

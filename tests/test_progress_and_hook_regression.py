@@ -1,6 +1,9 @@
 """Regression checks for readable progress and project-local workflow.py builds."""
+from ui_contract_sources import WINDOW_MIXINS
 from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
 
 import generic_exe
 
@@ -36,7 +39,7 @@ def test_pytest_keeps_fixture_cleanup_markers_out_of_worker_progress(tmp_path):
 def test_compact_progress_is_a_real_percentage_not_indeterminate():
     text = "\n".join(
         (ROOT / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', 'main_workflow_actions.py', 'operation_journal_setup.py')
+        for filename in ('main.py', *WINDOW_MIXINS, 'main_workflow_actions.py', 'operation_journal_setup.py')
     )
     assert 'def _set_stage_percentage(self, completed, total, result=None):' in text
     assert 'PACKAGING_PROGRESS=' in text
@@ -323,3 +326,17 @@ def test_generated_qt_scenario_clicks_button_and_checks_result(tmp_path):
     case['expected']['labels']['status'] = 'İşlem hazır'
     path.write_text(json.dumps({'cases': [case]}), encoding='utf-8')
     assert generic_exe.python_project_checks([sys.executable], source, entry, os.environ.copy(), work, args)
+
+
+@pytest.mark.parametrize('binding', ['PySide6', 'PyQt6', 'PyQt5'])
+def test_qt_startup_probe_uses_the_project_binding(tmp_path, monkeypatch, binding):
+    import sys
+    import generic_exe
+
+    entry = tmp_path / 'main.py'
+    entry.write_text(f'from {binding}.QtWidgets import QApplication\n')
+    monkeypatch.setattr(generic_exe, 'run', lambda *args, **kwargs: None)
+    checks = generic_exe.python_startup_checks([sys.executable], tmp_path, entry, tmp_path, {})
+    assert checks['qt_window_probe']
+    probe = (tmp_path / 'pilotage_startup_probe.py').read_text(encoding='utf-8')
+    assert f'from {binding}.QtWidgets import QApplication, QWidget' in probe

@@ -21,6 +21,7 @@ def isolated_regression_network(monkeypatch):
 @pytest.fixture(autouse=True)
 def windows_symlink_capability(request, tmp_path):
     needs_link = ('symlink' in request.node.name or request.node.name in {
+        'test_package_scan_rejects_link', 'test_unsafe_source_link_denied',
         'test_empty_output_and_links_are_rejected', 'test_python_link_is_rejected'})
     if os.name != 'nt' or not needs_link:
         return

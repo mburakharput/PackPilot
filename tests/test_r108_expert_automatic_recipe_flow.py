@@ -1,4 +1,5 @@
 """Expert source selection discovers recipes; Test/Build needs no extra dialog."""
+from ui_contract_sources import read_builder_sources, read_window_sources
 import json
 from pathlib import Path
 from zipfile import ZipFile
@@ -76,14 +77,14 @@ def test_windows_zip_separators_normalize_without_hiding_unsafe_paths(tmp_path):
 
 
 def test_expert_test_click_launches_without_secondary_question():
-    code = (ROOT / 'main.py').read_text(encoding='utf-8')
+    code = read_window_sources(__file__)
     body = code.split('    def _run_expert_action(self, action):', 1)[1].split('    def _check_expert_source(', 1)[0]
     assert 'QMessageBox.question(' not in body
     assert "'--test-only', '--authorized'" in body
 
 
 def test_build_uses_source_snapshot_without_secondary_prompt():
-    code = (ROOT / 'generic_exe.py').read_text(encoding='utf-8')
+    code = read_builder_sources(__file__)
     assert 'approve(custom_recipe,' not in code
     assert 'if _source_fingerprint(current_files) != source_hash:' in code
     assert 'SOURCE_RECIPE_DISCOVERED=' in code

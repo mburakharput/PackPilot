@@ -1,11 +1,13 @@
 """Prevent Windows page geometry, control reparenting and encoding regressions."""
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 
-SOURCE = Path(__file__).resolve().parents[1].joinpath('main.py').read_text(encoding='utf-8')
+SOURCE = read_window_sources(__file__)
 
 
 def test_each_page_owns_scroll_area():
     stage = Path(__file__).resolve().parents[1].joinpath('expert_stage_layout.py').read_text(encoding='utf-8')
+    stage += (Path(__file__).resolve().parents[1] / 'packpilot_core/ui/stage_chrome.py').read_text(encoding='utf8')
     assert 'host.stage_stack.addWidget(page)' in stage
     assert 'page._scroll = scroll' in stage
     assert 'scroll.setWidget(panel)' in stage
@@ -39,5 +41,6 @@ def test_windows_python_output_is_utf8(monkeypatch, tmp_path):
 
 def test_sidebar_labels_short_and_full_titles_preserved():
     stage = Path(__file__).resolve().parents[1].joinpath('expert_stage_layout.py').read_text(encoding='utf-8')
+    stage += (Path(__file__).resolve().parents[1] / 'packpilot_core/ui/stage_chrome.py').read_text(encoding='utf8')
     assert "'expert-package', 'Paketleme Merkezi'" in stage
     assert 'self.current_stage_title.setText(self.stage_titles[index])' in SOURCE

@@ -1,14 +1,15 @@
 """Read-only UI contract of the approved Release Center / EXE publishing layout."""
+from ui_contract_sources import read_release_sources
 import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = (ROOT / 'release_center_panel.py').read_text('utf-8')
+SRC = read_release_sources(__file__)
 
 
 def method(name):
-    cls = next(n for n in ast.parse(SRC).body if isinstance(n, ast.ClassDef) and n.name == 'ReleaseCenterPanel')
-    fun = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == name)
+    owners = [c for c in ast.parse(SRC).body if isinstance(c, ast.ClassDef) and c.name.startswith('ReleaseCenter')]
+    fun = next(n for cls in owners for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == name)
     return ast.get_source_segment(SRC, fun)
 
 
@@ -31,7 +32,7 @@ def test_approved_exe_screen_preserves_existing_handlers_and_safety_gates():
                  and any(isinstance(target, ast.Name) and target.id == 'PACKAGE_RELEASE_STEPS'
                          for target in node.targets))
     assert len(ast.literal_eval(steps)) == 8
-    assert 'enumerate(PACKAGE_RELEASE_STEPS, 1)' in code
+    assert "('Paket seçimi', 'Paket doğrulama', 'Taslak', 'Yayın onayı')" in code
     for name in ('artifact_path', 'inspection', 'review_artifact_button',
                  'verify_artifact_button', 'artifact_step_label'):
         assert f'self.{name} =' in code
@@ -55,3 +56,24 @@ def test_compact_layout_and_light_dark_styles():
         assert key in css
     assert 'background: {surface}' in css
     assert 'color: {foreground}' in css
+def test_setup_drop_accepts_one_local_installer(tmp_path):
+    from PySide6.QtCore import QMimeData, QUrl
+    from source_drop_widgets import SetupDropField
+    exe = tmp_path / 'MediAsist Setup.EXE'
+    exe.touch()
+    other = tmp_path / 'source.zip'
+    other.touch()
+    mime = QMimeData()
+    mime.setUrls([QUrl.fromLocalFile(str(exe))])
+    assert SetupDropField.dropped_path(mime) == str(exe)
+    for paths in ([other], [tmp_path], [exe, other]):
+        mime.setUrls([QUrl.fromLocalFile(str(path)) for path in paths])
+        assert SetupDropField.dropped_path(mime) is None
+
+
+def test_package_entry_buttons_are_in_the_main_layout():
+    code = method('_make_new_tab')
+    for button in ('source', 'existing'):
+        assert f'layout.addWidget({button}, 0, Qt.AlignLeft)' in {line.strip() for line in code.splitlines()}
+        assert f'{button}.hide()' not in code
+        assert f'toggled.connect({button}.setVisible)' not in code

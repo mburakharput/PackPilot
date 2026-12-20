@@ -99,7 +99,8 @@ def test_recovery_does_not_sign_without_confirmed_abi(existing, monkeypatch):
 
 def test_source_has_explicit_resume_action_and_does_not_promote_release():
     root = Path(__file__).resolve().parents[1]
-    main = (root / 'main.py').read_text(encoding='utf-8-sig')
+    from ui_contract_sources import read_ui_contract
+    main = read_ui_contract(root)
     events = (root / 'worker_event_handlers.py').read_text(encoding='utf-8')
     assert "allow_unselected=True" in main
     assert "QFileDialog.getOpenFileName(" in main
@@ -192,7 +193,8 @@ def test_detached_recovery_refuses_mismatched_explicit_selection(existing, monke
 def test_primary_sign_action_still_enabled_without_selected_application():
     root = Path(__file__).resolve().parents[1]
     layout = (root / 'expert_stage_layout.py').read_text(encoding='utf-8')
-    entry = (root / 'main.py').read_text(encoding='utf-8-sig')
+    from ui_contract_sources import read_ui_contract
+    entry = read_ui_contract(root)
     assert 'button.setEnabled(host.thread is None)' in layout
     assert "if not selected_app:" in layout
     assert 'allow_unselected=True' in entry

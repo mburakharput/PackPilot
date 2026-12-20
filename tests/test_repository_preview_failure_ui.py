@@ -1,18 +1,19 @@
 """Regression contracts for the GitHub repository registration preview."""
+from ui_contract_sources import read_release_sources
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_unexpected_preview_worker_failure_is_reported_not_silenced():
-    source = (ROOT / 'release_center_panel.py').read_text(encoding='utf-8')
+    source = read_release_sources(__file__)
     block = source.split('class RepositoryPreviewWorker(QThread):', 1)[1].split('class VersionListWorker', 1)[0]
     assert 'except Exception:' in block
     assert "self.completed.emit({}, 'GitHub proje önizlemesi beklenmeyen bir hatayla durdu.')" in block
 
 
 def test_preview_has_bounded_ui_wait_and_refuses_late_unverified_registration():
-    source = (ROOT / 'release_center_panel.py').read_text(encoding='utf-8')
+    source = read_release_sources(__file__)
     assert 'self._preview_timer.start(55000)' in source
     assert 'self._preview_expired = True' in source
     assert 'self.register_source_button.setEnabled(False)' in source

@@ -6,12 +6,13 @@ from ui_contract_sources import read_ui_contract
 
 import ast
 from pathlib import Path
+from ui_contract_sources import read_contract_module
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def source(name):
-    return (ROOT / name).read_text(encoding='utf-8')
+    return read_contract_module(__file__, name)
 
 
 def test_release_center_retains_all_existing_pages_and_adds_task_chooser():
@@ -29,7 +30,7 @@ def test_artifact_hash_off_ui_and_evidence_gate_reused():
     tree = ast.parse(source('release_center_panel.py'))
     classes = {node.name: node for node in tree.body if isinstance(node, ast.ClassDef)}
     assert 'ArtifactInspectionWorker' in classes
-    ui = {node.name: node for node in classes['ReleaseCenterPanel'].body if isinstance(node, ast.FunctionDef)}
+    ui = {node.name: node for owner in classes.values() if owner.name.startswith('ReleaseCenter') for node in owner.body if isinstance(node, ast.FunctionDef)}
     assert {'_inspect_artifact', '_artifact_inspected', '_verify_artifact_evidence'} <= ui.keys()
     assert not any(isinstance(node, (ast.For, ast.While)) for node in ast.walk(ui['_inspect_artifact']))
     code = source('release_center_panel.py')

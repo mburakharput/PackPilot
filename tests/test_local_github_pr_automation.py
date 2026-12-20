@@ -1,3 +1,4 @@
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 import pytest
 from local_github_pr import changes, prepare_local_pr
@@ -39,7 +40,7 @@ def test_zip_source_preview_uses_the_selected_repository_representation(
         archive.writestr('wrapper/src/main.py', 'print("demo")')
     original = source.read_bytes()
     monkeypatch.setattr(pr, 'repositories', lambda: {'app': 'owner/source'})
-    monkeypatch.setattr(pr, 'verify_private_source_repository', lambda *a, **k: None)
+    monkeypatch.setattr(pr, 'verify_private_source_repository', lambda *a, **k: {'default_branch': 'main'})
 
     def run(*args, **kwargs):
         if args[:3] == ('gh', 'repo', 'clone'):
@@ -76,7 +77,7 @@ def test_zip_archive_cannot_hide_a_private_key_in_compressed_member(tmp_path):
 
 
 def test_ui_has_local_draft_pr_controls():
-    src = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+    src = read_window_sources(__file__)
     expert_controls = (Path(__file__).resolve().parents[1] / 'expert_stage_controls.py').read_text(encoding='utf-8')
     assert 'GitHub’da değişiklik taslağı aç' in expert_controls
     assert 'self.local_pr_upload_button.clicked.connect(lambda: self._local_to_github_pr(True))' in expert_controls

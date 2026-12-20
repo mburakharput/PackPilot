@@ -20,7 +20,7 @@ def test_source_has_no_prebundled_other_app_keys():
 
 def test_current_docs_and_metadata():
     assert not (ROOT / 'raporlar').exists()
-    assert (ROOT / 'TEKNIK_RAPOR.md').is_file()
+    assert (ROOT / 'docs' / 'TEKNIK_RAPOR.md').is_file()
     info = json.loads((ROOT / 'PACKAGE_INFO.json').read_text(encoding='utf-8'))
     # VERSION.txt is the installer's semantic version; development_revision is
     # tracked separately so self-package identity and version gates agree.

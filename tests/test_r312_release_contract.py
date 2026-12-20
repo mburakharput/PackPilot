@@ -37,14 +37,15 @@ def test_unsupported_registered_updater_never_offers_universal_release(tmp_path,
 
 def test_supported_registered_updater_retains_existing_layout(tmp_path, monkeypatch):
     path = _setup(tmp_path, 'RunDows-1.0.17-Setup-x64.exe')
-    from common_application_identity import ApplicationIdentity
-    monkeypatch.setattr('common_application_identity.find_identity',
-                        lambda *_: ApplicationIdentity('rundows', 'rundows', 'example/source', 'rundows'))
-    from types import SimpleNamespace
-    import common_release_layout
-    monkeypatch.setattr(common_release_layout, 'layout',
-                        lambda app, version: SimpleNamespace(release_repository='owner/releases', tag='RunDows-v' + version))
+    registry = [{
+        'id': 'rundows', 'app_id': 'rundows', 'source_type': 'github',
+        'repository': 'example/source', 'enabled': True,
+    }]
+    monkeypatch.setattr('project_registry.load', lambda _path: registry)
+    monkeypatch.setattr('github_sync.repositories', lambda: {'rundows': 'example/source'})
+    monkeypatch.setattr('common_release_layout.target_for', lambda *_: 'owner/releases')
     result = release_from_result.inspect_setup(path)
     assert result['problem'] == ''
-    assert result['destination'] is not None
+    assert result['destination'].release_repository == 'owner/releases'
+    assert result['destination'].tag == 'RunDows-v1.0.17'
     assert result['universal_available'] is True

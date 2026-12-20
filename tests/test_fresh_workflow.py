@@ -152,10 +152,8 @@ def test_delivered_windows_output_requires_fresh_receipt(tmp_path):
     artifact_dir = output / 'tekrar-001'
     artifact_dir.mkdir(parents=True)
     artifact = artifact_dir / 'RunDows-1.2.3-Setup-x64.exe'
-    payload = bytearray(128)
-    payload[:2] = b'MZ'
-    payload[0x3c:0x40] = (64).to_bytes(4, 'little')
-    payload[64:68] = b'PE\0\0'
+    from tests.pe_structure_fixture import structured_pe
+    payload = bytearray(structured_pe())
     artifact.write_bytes(payload)
     data = store_windows_candidate(artifact, 'rundows', '1.2.3')
 

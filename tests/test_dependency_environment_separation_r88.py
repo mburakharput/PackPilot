@@ -30,7 +30,7 @@ def test_generated_test_reports_are_not_packaging_source(tmp_path):
 
 
 def test_self_build_excludes_pytest_but_not_runtime_pe_validation():
-    source = (ROOT / 'generic_exe.py').read_text(encoding='utf-8')
+    source = (ROOT / 'packpilot_core/adapters/python_builder.py').read_text(encoding='utf-8')
     assert "if is_pilotage:" in source
     assert "('--exclude-module', module)" not in source  # constructed as separate args
     assert "command += ['--exclude-module', module]" in source

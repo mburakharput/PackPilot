@@ -22,25 +22,17 @@ def main(argv=None):
     parser.add_argument('--source', default=ROOT, type=Path)
     parser.add_argument('--policy', default=ROOT / 'update-policy.json', type=Path)
     parser.add_argument('--output', required=True, type=Path)
+    parser.add_argument('--package-aware-runtime', action='store_true',
+                        help='Şema 2: yalnız 1.3.25+ paket destekli yeni Setup tabanı için')
     args = parser.parse_args(argv)
-    from signed_code_overlay import create_code_archive, verify_code_overlay
+    from signed_code_overlay import create_code_archive, verify_code_directory, PACKAGE_SCHEMA, SCHEMA
     doc = create_code_archive(args.source, args.output, args.policy, args.private_key,
-                              runtime_base=args.runtime_base, version=args.version)
-    # Re-verify exactly what was written, using only the installed public key.
-    verified = verify_code_overlay(args.output.parent.parent, args.policy,
-                                   min_version=args.runtime_base) if (
-        args.output.name == 'active' and args.output.parent.name == 'code-updates') else None
-    if verified is None:
-        # Generic output folders are deliberately not considered installed.
-        import hashlib
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-        from secure_update import load_policy
-        _, public = load_policy(args.policy)
-        raw = (args.output / 'manifest.json').read_bytes()
-        public.verify((args.output / 'manifest.sig').read_bytes(), raw)
-        payload = (args.output / 'code.zip').read_bytes()
-        if hashlib.sha256(payload).hexdigest() != doc['archive_sha256']:
-            raise ValueError('Çıkışta kod paketi özeti uyuşmadı')
+                              runtime_base=args.runtime_base, version=args.version,
+                              schema=PACKAGE_SCHEMA if args.package_aware_runtime else SCHEMA)
+    # Same signature, schema, inventory, size and per-file validation as startup.
+    verified, _ = verify_code_directory(args.output, args.policy, min_version=args.runtime_base)
+    if verified != doc:
+        raise ValueError('Çıkış kod paketi makbuzuyla uyuşmuyor')
     print(f"CODE_UPDATE_VERIFIED=version={doc['version']};modules={len(doc['files'])};"
           f"bytes={doc['archive_size']};output={args.output}")
     print('CODE_UPDATE_INSTALL=disabled; explicit verified Windows transaction required')

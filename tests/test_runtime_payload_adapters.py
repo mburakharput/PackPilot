@@ -1,3 +1,4 @@
+from ui_contract_sources import read_builder_sources
 import json
 import pytest
 from pathlib import Path
@@ -57,7 +58,7 @@ def test_no_silent_success_without_runtime(tmp_path):
 
 
 def test_engine_wires_runtime_gate():
-    source = (Path(__file__).resolve().parents[1] / 'generic_exe.py').read_text('utf-8')
+    source = read_builder_sources(__file__)
     assert 'python_resources(source)' in source
     assert 'verify_runtime_payload(folder, adapter, source=source)' in source
 

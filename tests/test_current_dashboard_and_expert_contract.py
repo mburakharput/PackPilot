@@ -44,7 +44,7 @@ def test_dashboard_responsive_current_columns():
 def test_dashboard_return_restores_header():
     main = source('main.py')
     start = main.index('    def _open_dashboard(')
-    end = main.index('    def _dashboard_prepare_source(', start)
+    end = main.index('    def ', start + 5)
     assert 'self.section_navigation.show()' in main[start:end]
     assert 'self.section_settings_button.hide()' in source('main_navigation_workspace.py')
 
@@ -90,7 +90,7 @@ def test_history_and_settings_keep_operational_handlers():
     assert 'selection-background-color: {accent}' in theme
     assert 'QTableWidget#operationQueueTable::item:selected' in theme
     assert 'self._reflow_queue_groups()' in queue
-    main = source('main.py') + source('main_page_builders.py')
+    main = source('main.py') + source('main_page_builders.py') + source('packpilot_core/ui/settings_github_mixin.py')
     for text in ("self.config['journal_start_visible'] = bool(self.settings_journal_visibility.currentData())",
                  "self.config['default_start_category'] = self.settings_start_category.currentData()",
                  'self.app_update_panel = AppUpdatePanel(ROOT, updates_body)',
@@ -101,7 +101,7 @@ def test_history_and_settings_keep_operational_handlers():
 
 
 def test_compact_journal_contract_is_retained():
-    main = source('main.py') + source('operation_journal_setup.py')
+    main = source('main.py') + source('operation_journal_setup.py') + source('packpilot_core/ui/journal_progress_mixin.py')
     row = source('stage_status_label.py')
     metrics = source('journal_responsive_metrics.py')
     assert 'stage_viewport_height(len(stages))' in main
@@ -120,7 +120,7 @@ def test_test_center_routes_stay_separate_from_expert_project_tests():
     # Consolidated unique route checks from obsolete r225 source snapshot.
     navigation = source('navigation_controller.py')
     workspace = source('main_navigation_workspace.py')
-    expert = source('expert_stage_layout.py')
+    expert = source('packpilot_core/ui/stage_chrome.py')
     assert "(2, 'expert-test', 'Proje Testleri'" in expert
     for token in ("if group == 'test-center':",
                   'open_test_center_overview(self)',

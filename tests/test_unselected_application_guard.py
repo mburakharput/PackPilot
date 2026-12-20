@@ -7,7 +7,7 @@ SOURCE = (ROOT / 'main.py').read_text(encoding='utf-8')
 def _method(name):
     for filename in ('main.py', 'worker_operation_start.py', 'precheck_panel_actions.py',
                      'main_workflow_actions.py', 'release_workflow_actions.py',
-                     'worker_event_handlers.py', 'main_page_builders.py'):
+                     'worker_event_handlers.py', 'main_page_builders.py', 'packpilot_core/ui/automatic_mode_mixin.py', 'packpilot_core/ui/expert_source_mixin.py', 'packpilot_core/ui/settings_github_mixin.py', 'packpilot_core/ui/journal_progress_mixin.py'):
         source = (ROOT / filename).read_text(encoding='utf-8')
         marker = f'    def {name}('
         if marker in source:

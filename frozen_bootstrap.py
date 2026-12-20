@@ -12,6 +12,9 @@ def start():
     if not getattr(sys, 'frozen', False):
         raise RuntimeError('Sabit başlatıcı yalnızca kurulu PackPilot için kullanılır')
     runtime_root = Path(sys._MEIPASS)
+    core_modules = str(runtime_root / 'packpilot_core' / 'modules')
+    if core_modules not in sys.path:
+        sys.path.insert(0, core_modules)
     from signed_code_overlay import install_code_overlay
     from secure_update import load_policy
     # Frozen Setup embeds these identity files; the externally signed bundle

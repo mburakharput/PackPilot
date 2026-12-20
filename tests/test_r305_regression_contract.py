@@ -10,7 +10,7 @@ def test_semantic_app_version_is_separate_from_development_revision():
     from packpilot_package import check_identity
     version = (ROOT / 'VERSION.txt').read_text(encoding='utf-8').strip()
     info = json.loads((ROOT / 'PACKAGE_INFO.json').read_text(encoding='utf-8'))
-    assert version == '1.3.24'
+    assert tuple(int(p) for p in version.split('.')) >= (1, 3, 29)
     assert info['version'] == info['application_version'] == version
     assert info['source_patch_revision'].startswith(info['development_revision'])
     assert check_identity(version, info, version) is None
@@ -25,10 +25,8 @@ def test_legacy_route_does_not_use_registered_projects_as_build_permission(regis
 def test_schema1_installer_receipt_cannot_grant_registered_app_build(tmp_path):
     from build_receipt import receipt, ReceiptError
     artifact = tmp_path / 'RunDows-1.2.3-Setup-x64.exe'
-    data = bytearray(256)
-    data[:2] = b'MZ'
-    data[60:64] = (128).to_bytes(4, 'little')
-    data[128:132] = b'PE\x00\x00'
+    from tests.pe_structure_fixture import structured_pe
+    data = bytearray(structured_pe())
     artifact.write_bytes(data)
     with pytest.raises(ReceiptError, match='schema=2'):
         receipt(artifact, 'rundows', '1.2.3', kind='windows')

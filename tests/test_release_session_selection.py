@@ -1,9 +1,10 @@
 """Regression checks for in-session release job/key selection and approval gates."""
+from ui_contract_sources import WINDOW_MIXINS, read_release_sources
 from pathlib import Path
 
 SOURCE = "\n".join(
     (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', 'release_workflow_actions.py')
+    for filename in ('main.py', *WINDOW_MIXINS, 'release_workflow_actions.py')
 )
 
 
@@ -35,9 +36,9 @@ def test_release_requires_explicit_approval_and_signature_continuity():
 
 
 def test_release_center_validates_selected_job_version_before_adoption():
-    panel = (Path(__file__).resolve().parents[1] / 'release_center_panel.py').read_text(encoding='utf-8')
+    panel = read_release_sources(__file__)
     method = panel.split('    def _adopt_previous_job(self):', 1)[1].split('    def _run_existing_release_action', 1)[0]
-    assert 'validate(candidate, app=app, version=self.host.version.text().strip() or None)' in method
+    assert 'require_reviewed_candidate(candidate, app=app, version=self.host.version.text().strip() or None)' in method
 
 
 def test_invalid_selected_job_clears_cached_release_trust(tmp_path, monkeypatch):

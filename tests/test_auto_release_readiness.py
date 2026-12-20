@@ -46,10 +46,8 @@ def _candidate(tmp_path, monkeypatch, *, app='rundows'):
     filename = ('OgretmenAsistani-1.2.3-Setup-x64.exe'
                 if app == 'ogretmen-asistani' else 'RunDows-1.2.3-Setup-x64.exe')
     artifact = artifact_dir / filename
-    payload = bytearray(128)
-    payload[:2] = b'MZ'
-    payload[0x3c:0x40] = (64).to_bytes(4, 'little')
-    payload[64:68] = b'PE\0\0'
+    from tests.pe_structure_fixture import structured_pe
+    payload = bytearray(structured_pe())
     artifact.write_bytes(payload)
     store(artifact, {
         'schema': 2, 'artifact': artifact.name, 'version': '1.2.3',
@@ -107,6 +105,9 @@ def _api(app='rundows', *, release=None, ref=None, latest=None, owner='current-u
 
 
 def _review(tmp_path, monkeypatch, *, candidate=None, **changes):
+    # Resolve publication configuration only from this fixture's isolated
+    # profile, never from a developer's real GitHub repository mapping.
+    monkeypatch.setattr(Path, 'home', lambda: tmp_path)
     candidate = candidate or _candidate(tmp_path, monkeypatch)
     source, output, artifact, source_evidence, output_evidence, signing, build, commit = candidate
     signature_review = changes.pop('signature_review',
@@ -331,10 +332,10 @@ def test_report_never_grants_publication_authority(tmp_path, monkeypatch):
 
 def test_manual_mode_does_not_request_auto_release_review():
     source = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
-    automatic = source.split('    def _check_registered_source(self):', 1)[1].split(
-        '    def _runner_status(self):', 1)[0]
+    expert = (Path(__file__).resolve().parents[1] / 'packpilot_core/ui/expert_source_mixin.py').read_text(encoding='utf-8')
+    automatic = expert.split('    def _check_registered_source(self):', 1)[1].split('    def ', 1)[0]
     manual = source.split('    def _start(self):', 1)[1].split(
-        '    def _set_github_connection_ui(self, status, *, checked=True):', 1)[0]
+        '    def ', 1)[0]
     assert 'self._check_expert_source()' in automatic
     assert '--release-review' not in automatic
     assert '--release-review' not in manual

@@ -1,3 +1,4 @@
+from ui_contract_sources import read_window_sources
 from types import SimpleNamespace
 import subprocess
 import pytest
@@ -43,7 +44,7 @@ def test_no_cli_cannot_login():
 
 
 def test_gui_has_github_account_controls():
-    source = __import__('pathlib').Path(__file__).resolve().parents[1].joinpath('main.py').read_text(encoding='utf-8')
+    source = read_window_sources(__file__)
     assert 'GitHub’a bağlan' in source
     assert 'Bağlantıyı kontrol et' in source
     assert 'self.github_status.setText(' in source

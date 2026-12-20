@@ -1,5 +1,6 @@
 """GitHub Actions changes require a distinct explicit consent in sync PRs."""
 import subprocess
+import shutil
 from pathlib import Path
 import pytest
 import github_source_sync as sync
@@ -54,14 +55,16 @@ def test_workflow_change_count_is_bound_to_preview(tmp_path, monkeypatch, capsys
     original = pr.run
     def fake(*args, **kwargs):
         if args[:3] == ('gh', 'repo', 'clone'):
-            git('clone', '--branch', 'main', str(upstream), args[4], cwd=tmp_path)
+            shutil.copytree(upstream, args[4])
             return ''
         if args[:4] == ('git', 'remote', 'get-url', 'origin'):
             return 'https://github.com/owner/source.git'
+        if args[:2] == ('git', 'ls-remote'):
+            return ''
         return original(*args, **kwargs)
     monkeypatch.setattr(pr, 'run', fake)
     monkeypatch.setattr(pr, 'repositories', lambda: {'app': 'owner/source'})
-    monkeypatch.setattr(pr, 'verify_private_source_repository', lambda *a, **k: None)
+    monkeypatch.setattr(pr, 'verify_private_source_repository', lambda *a, **k: {'default_branch': 'main'})
     pr.prepare_local_pr('app', source, sync=True, allow_workflows=True)
     out = capsys.readouterr().out
     assert '"workflow_changes":[".github/workflows/ci.yml"]' in out
@@ -92,10 +95,12 @@ def test_workflow_update_is_staged_in_isolated_branch(tmp_path, monkeypatch, cap
     original = pr.run
     def fake(*args, **kwargs):
         if args[:3] == ('gh', 'repo', 'clone'):
-            git('clone', '--branch', 'main', str(upstream), args[4], cwd=tmp_path)
+            shutil.copytree(upstream, args[4])
             return ''
         if args[:4] == ('git', 'remote', 'get-url', 'origin'):
             return 'https://github.com/owner/source.git'
+        if args[:2] == ('git', 'ls-remote'):
+            return ''
         if args[:2] == ('git', 'push'):
             recorded['diff'] = git('show', '--format=', '--name-status', 'HEAD', cwd=kwargs['cwd'])
             recorded['workflow_content'] = (kwargs['cwd'] / '.github/workflows/ci.yml').read_text()
@@ -105,7 +110,7 @@ def test_workflow_update_is_staged_in_isolated_branch(tmp_path, monkeypatch, cap
         return original(*args, **kwargs)
     monkeypatch.setattr(pr, 'run', fake)
     monkeypatch.setattr(pr, 'repositories', lambda: {'app': 'owner/source'})
-    monkeypatch.setattr(pr, 'verify_private_source_repository', lambda *a, **k: None)
+    monkeypatch.setattr(pr, 'verify_private_source_repository', lambda *a, **k: {'default_branch': 'main'})
     monkeypatch.setattr(pr, 'save_pr', lambda *a, **k: 42)
     pr.prepare_local_pr('app', source, sync=True, allow_workflows=True)
     digest = capsys.readouterr().out.split('SOURCE_PR_PREVIEW=')[1].splitlines()[0]

@@ -52,6 +52,17 @@ class AutomaticSourceDropField(ProjectSourceField):
             event.ignore()
 
 
+class SetupDropField(AutomaticSourceDropField):
+    @staticmethod
+    def dropped_path(mime):
+        selected = ProjectSourceField.dropped_path(mime)
+        if selected:
+            path = Path(selected)
+            if path.suffix.lower() in ('.exe', '.msi') and path.is_file() and not path.is_symlink():
+                return selected
+        return None
+
+
 class AutomaticSourceDropPage(QWidget):
     """Accept local sources on the page background, not only the path field."""
     sourceDropped = Signal(str)

@@ -1,4 +1,5 @@
 """Every former managed action has one canonical stage and safe shared handler."""
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 import ast
 from expert_action_catalog import EXPERT_ACTIONS
@@ -19,7 +20,7 @@ def test_expert_actions_are_unique_and_classified():
 
 
 def test_all_managed_actions_use_existing_cli_adapter():
-    source = (ROOT / 'main.py').read_text(encoding='utf-8')
+    source = read_window_sources(__file__)
     assert 'self.recovery_panel.run(key)' in source
     assert 'def _install_expert_actions(self):' in source
     assert 'def _show_expert_actions(self, route):' in source

@@ -9,11 +9,18 @@ from recovery_storage import read, write
 
 def registry_path(root=None, *, installed=None, data_root=None):
     """Keep installed records writable and retain existing source-workspace records."""
+    default_workspace = root is None and installed is None
     root = Path(root) if root is not None else Path(__file__).resolve().parent
     legacy = root / 'local-state'
     if installed is None:
         installed = bool(getattr(sys, 'frozen', False))
     if not installed:
+        if default_workspace and not (legacy / 'projects.json').exists():
+            base = os.environ.get('LOCALAPPDATA')
+            if base:
+                user_registry = Path(base) / 'PackPilot' / 'local-state' / 'projects.json'
+                if user_registry.is_file():
+                    return user_registry
         return legacy / 'projects.json'
     base = Path(data_root) if data_root is not None else Path(
         os.environ.get('LOCALAPPDATA') or Path.home() / '.paketleme-merkezi')
@@ -68,11 +75,11 @@ def validate(project):
         source_path = project.get('source_path')
         if not isinstance(source_path, str) or not source_path.strip():
             raise ValueError('Yerel klasör veya ZIP yolu gerekli')
+        from path_safety import reject_reparse_path
         path = Path(source_path).expanduser()
         if not path.is_absolute():
             raise ValueError('Yerel kaynak mutlak bir klasör veya ZIP yolu olmalı')
-        if path.is_symlink() or (path.exists() and path.resolve() != path.absolute()):
-            raise ValueError('Yerel kaynak bağlantı veya yönlendirilmiş yol içeremez')
+        path = reject_reparse_path(path, allow_missing=True)
         # An offline or moved source does not corrupt the saved project list.
         # Build-time source selection will stop until the path exists again.
         repo = str(path.absolute())
@@ -92,6 +99,16 @@ def validate(project):
         entry = recipe.get('entry', '')
         if not isinstance(entry, str) or not entry or '\\' in entry or ':' in entry or PurePosixPath(entry).is_absolute() or any(x in ('', '.', '..') for x in entry.split('/')):
             raise ValueError('Kaynak içindeki giriş dosyası gerekli')
+    updater_binding = project.get('updater_binding')
+    if updater_binding is not None:
+        if not isinstance(updater_binding, dict):
+            raise ValueError('Güncelleyici sözleşme bağlantısı geçersiz')
+        if not isinstance(updater_binding.get('approved'), bool):
+            raise ValueError('Güncelleyici sözleşme onayı geçersiz')
+        for field in ('contract', 'app_id', 'repository'):
+            value = updater_binding.get(field)
+            if not isinstance(value, str) or not value.strip() or len(value) > 200:
+                raise ValueError('Güncelleyici sözleşme bağlantısı eksik veya geçersiz')
     return {**project, 'source_type': source_type, 'repository': repo, 'name': name.strip(), 'logo': logo.strip() if isinstance(logo, str) and logo.strip() else None, 'enabled': bool(project.get('enabled', True)), 'recipe_verified': False}
 
 
@@ -112,14 +129,15 @@ def load(path):
     return projects
 
 
-def save_project(path, project, *, replace=False):
+def save_project(path, project, *, replace=False, allow_app_id_migration=False):
     project = validate(project)
     items = load(path)
     present = any(p['id'] == project['id'] for p in items)
     if present != replace:
         raise ValueError('Proje zaten kayıtlı' if present else 'Proje bulunamadı')
     previous = next((p for p in items if p['id'] == project['id']), None)
-    if previous and previous.get('app_id') and project.get('app_id') != previous['app_id']:
+    if (not allow_app_id_migration and previous and previous.get('app_id')
+            and project.get('app_id') != previous['app_id']):
         raise ValueError('Kalıcı app_id mevcut uygulama kaydında değiştirilemez')
     from common_application_identity import declared_app_id
     new_app_id = declared_app_id(project)

@@ -47,6 +47,17 @@ STANDARD_EXTRA = (
     'tests/test_source_archive_formats.py',
     'tests/test_r224_test_center_checks.py',
     'tests/test_ui_regressions.py',
+    'tests/test_r438_general_hardening.py',
+    'tests/test_r438_engineering_02.py',
+    'tests/test_r438_engineering_02_additional.py',
+    'tests/test_r438_engineering_03.py',
+    'tests/test_r438_engineering_04.py',
+    'tests/test_r438_engineering_05.py',
+    'tests/test_r343_signed_code_architecture.py',
+    'tests/test_r438_engineering_review.py',
+    'tests/test_r438_rust_source_context.py',
+    'tests/test_r438_rust_packaging_adapter.py',
+    'tests/test_r438_rust_extended_adapters.py',
 )
 
 

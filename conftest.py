@@ -1,6 +1,7 @@
 """Test-only isolated state; no application records or credentials in production."""
 from functools import lru_cache
 from pathlib import Path
+import os
 import re
 import sys
 import pytest
@@ -8,7 +9,34 @@ import pytest
 _QT_APP = None
 _QT_FONTS_LOADED = False
 ROOT = Path(__file__).parent
+_CORE_MODULES_DIR = str(ROOT / 'packpilot_core' / 'modules')
+if _CORE_MODULES_DIR not in sys.path:
+    sys.path.insert(0, _CORE_MODULES_DIR)
+# Test-harness only: child processes spawned by tests inherit the same import
+# roots, so a plain `python -m pytest` behaves like the official launcher.
+# Production children get their paths from their own scripts (see *_cli.py).
+os.environ['PYTHONPATH'] = os.pathsep.join(dict.fromkeys(
+    [str(ROOT), _CORE_MODULES_DIR, *[p for p in os.environ.get('PYTHONPATH', '').split(os.pathsep) if p]]))
 
+
+@pytest.fixture(autouse=True)
+def _no_live_github_repository_listing(request, monkeypatch):
+    """Opening Settings must not start a live GitHub request (and QThread) in tests."""
+    if request.node.get_closest_marker('live_github_listing'):
+        return
+    try:
+        from packpilot_core.ui.settings_github_mixin import SettingsGithubMixin
+    except Exception:
+        return
+    monkeypatch.setattr(SettingsGithubMixin, '_refresh_settings_release_repositories', lambda self: None)
+    # GUI tests must not leak background live `gh api` calls into later tests.
+    if 'MainWindow(' in _test_source(str(getattr(request.module, '__file__', ''))):
+        try:
+            import github_project_catalog
+        except Exception:
+            return
+        monkeypatch.setattr(github_project_catalog, 'available_repositories',
+                            lambda *args, **kwargs: [])
 
 @lru_cache(maxsize=1024)
 def _test_source(filename):
@@ -91,6 +119,10 @@ def isolated_legacy_application_maps():
 @pytest.fixture(autouse=True)
 def isolated_qt_state(request, tmp_path, monkeypatch):
     """UI geometry tests must not migrate or read the user's real settings."""
+    # Output preferences are user-scoped too. Tests must never read a real
+    # Desktop/OneDrive destination or be affected by its ACLs.
+    import output_paths
+    monkeypatch.setattr(output_paths, 'OUTPUT_PREFERENCES', tmp_path / 'build-output.json')
     global _QT_APP, _QT_FONTS_LOADED
     source = _test_source(str(getattr(request.module, '__file__', '')))
     if 'MainWindow(' not in source:

@@ -1,4 +1,5 @@
 """r325: key search is pinned; automated publish preflight stays recoverable."""
+from ui_contract_sources import read_window_sources
 import ast
 from pathlib import Path
 
@@ -61,7 +62,7 @@ def test_publish_worker_is_not_launched_on_missing_update_preflight():
 
 
 def test_compact_journal_does_not_compose_previous_sections():
-    text = (ROOT / 'main.py').read_text(encoding='utf8')
+    text = read_window_sources(__file__)
     portion = text[text.index('    def _refresh_stage_journal('):text.index('    def _refresh_stage_journal(')+5500]
     assert 'stages = compose(' not in portion
     assert 'self._current_journal_stages = stages' in portion

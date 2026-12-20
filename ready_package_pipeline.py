@@ -1,4 +1,7 @@
 """Bind an existing package to freshly rechecked job evidence; never invent stages."""
+import sys as _pp_sys; from pathlib import Path as _pp_Path
+_pp_mod = str(_pp_Path(__file__).resolve().parent / 'packpilot_core' / 'modules')
+if _pp_mod not in _pp_sys.path: _pp_sys.path.insert(0, _pp_mod)
 import argparse
 import json
 from pathlib import Path
@@ -72,7 +75,7 @@ def resume(artifact, jobs, config, trusted_key, *, app, expected_version=None,
         raise ValueError('İmzalama için mevcut anahtar yapılandırması gerekli')
     from job_lock import locked
     from automatic_draft_pipeline import prepare
-    with locked(selected['job']):
+    with locked(selected['job'], operation='ready-package-draft'):
         # Recheck after acquiring the same job lock used by expert operations.
         confirmed = candidate_for_package(artifact, jobs, app=app, trusted_key=trusted_key,
                                           expected_version=selected['version'], job=selected['job'])

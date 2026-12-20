@@ -92,6 +92,7 @@ def initialize_operation_journal(self, layout):
     self.journal_report_button = QPushButton('İşlem Raporu')
     self.journal_report_button.setObjectName('logUtilityButton')
     self.journal_report_button.setFixedHeight(36)
+    self.journal_report_button.setCheckable(True)
     self.journal_report_button.setVisible(False)
     self.journal_report_button.clicked.connect(self._toggle_journal_report)
     log_footer.addWidget(self.journal_report_button)

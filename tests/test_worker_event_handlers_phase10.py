@@ -16,7 +16,8 @@ def test_handlers_own_journal_updates_and_release_evidence():
     methods = {node.name: ast.unparse(node) for node in owner.body if isinstance(node, ast.FunctionDef)}
     assert 'self.operation_log_lines.append(message)' in methods['_worker_line']
     assert 'self._refresh_stage_journal()' in methods['_worker_line']
-    assert 'UNIVERSAL_RELEASE_VERIFIED=' in methods['_finished']
+    assert 'matching_release_receipt(' in methods['_finished']
+    assert 'require_target=True' in methods['_finished']
     assert 'self._refresh_stage_journal(result)' in methods['_finished']
 
 

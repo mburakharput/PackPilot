@@ -1,4 +1,5 @@
 """r360: deleted output preferences, passive startup and multi-component routing."""
+from ui_contract_sources import read_release_sources, read_window_sources
 import ast
 import json
 from pathlib import Path
@@ -59,7 +60,7 @@ def test_deleted_old_package_profile_output_not_restored_as_valid(tmp_path, monk
 
 
 def test_no_network_repository_refresh_while_initializing_release_panel():
-    text = (ROOT / 'release_center_panel.py').read_text('utf-8')
+    text = read_release_sources(__file__)
     tree = ast.parse(text)
     clazz = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'ReleaseCenterPanel')
     init = next(n for n in clazz.body if isinstance(n, ast.FunctionDef) and n.name == '__init__')
@@ -70,11 +71,11 @@ def test_no_network_repository_refresh_while_initializing_release_panel():
 
 
 def test_automatic_does_not_navigate_expert_when_inspection_is_ambiguous():
-    text = (ROOT / 'main.py').read_text('utf-8')
+    text = read_window_sources(__file__)
     tree = ast.parse(text)
-    clazz = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'MainWindow')
+    owners = [c for c in tree.body if isinstance(c, ast.ClassDef) and c.name in ('ExpertSourceMixin', 'AutomaticModeMixin', 'MainWindow')]
     for name in ('_expert_execution_ready', '_automatic_source_ready'):
-        fn = next(n for n in clazz.body if isinstance(n, ast.FunctionDef) and n.name == name)
+        fn = next(n for clazz in owners for n in clazz.body if isinstance(n, ast.FunctionDef) and n.name == name)
         navigations = [n for n in ast.walk(fn) if isinstance(n, ast.Call)
                        and isinstance(n.func, ast.Attribute) and n.func.attr == '_open_expert_section']
         assert not navigations, name
@@ -88,7 +89,7 @@ def test_component_choice_visible_only_if_real_independent_app_ambiguity():
 
 
 def test_existing_close_protocol_keeps_write_jobs_safe():
-    main = (ROOT / 'main.py').read_text('utf-8')
+    main = read_window_sources(__file__)
     assert "active_close_blockers(self, include_operation=False, include_inspections=False)" in main
     assert 'if self.thread is not None and self.thread.isRunning():' in main
     assert 'self._close_retry_timer.stop()' in main

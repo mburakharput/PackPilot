@@ -1,4 +1,5 @@
 """Source version UI hints must not bypass packaging identity verification."""
+from ui_contract_sources import read_window_sources
 import json
 from pathlib import Path
 from zipfile import ZipFile
@@ -43,7 +44,7 @@ def test_duplicate_manifest_is_rejected(tmp_path):
 
 
 def test_main_source_picker_applies_version_only_for_matching_selection():
-    main = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+    main = read_window_sources(__file__)
     assert 'self._request_local_version_hint(str(entrypoint), app)' in main
     assert 'request_id != self._local_version_request_id' in main
     assert 'not self.version.text().strip()' in main

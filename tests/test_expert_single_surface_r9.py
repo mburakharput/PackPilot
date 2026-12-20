@@ -1,9 +1,11 @@
 """The agreed seven-stage chooser contract without requiring a Qt runtime."""
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 import ast
 ROOT = Path(__file__).resolve().parents[1]
-MAIN = (ROOT/'main.py').read_text(encoding='utf-8')
+MAIN = read_window_sources(__file__)
 LAYOUT = (ROOT/'expert_stage_layout.py').read_text(encoding='utf-8')
+LAYOUT += '\n' + (ROOT / 'packpilot_core/ui/stage_chrome.py').read_text(encoding='utf-8')
 NAV = (ROOT/'navigation_controller.py').read_text(encoding='utf-8')
 
 def test_seven_cards_replace_horizontal_tabs_in_stage_view():

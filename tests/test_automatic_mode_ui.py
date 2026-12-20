@@ -1,5 +1,6 @@
 import os
 import sys
+import time
 from pathlib import Path
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
@@ -72,7 +73,7 @@ def window(monkeypatch, qt_app):
     # or mark a deferred close as a product failure. Request orderly shutdown
     # and make any lingering work a bounded, explicit test failure.
     instance._inspection_shutting_down.set()
-    for _ in range(100):
+    for _ in range(400):
         with instance._inspection_threads_lock:
             previews = list(instance._inspection_threads)
         if not any(t.is_alive() for t in previews):
@@ -469,6 +470,14 @@ def test_result_is_a_dedicated_page_with_home_return(window):
 
 def test_worker_runs_off_ui_thread_and_event_loop_keeps_ticking(window, monkeypatch, tmp_path, qt_app, qtbot):
     import operation_feedback
+    # Selecting a catalog app refreshes its source profile. This responsiveness
+    # test covers the packaging worker and Qt event loop, not GitHub transport;
+    # keep it deterministic and prevent a live HTTPS request from outlasting
+    # the short-lived test window on Windows.
+    import expert_project_profile
+    monkeypatch.setattr(
+        expert_project_profile, 'inspect_profile',
+        lambda _source, **_kwargs: {key: '' for key in expert_project_profile.FIELD_NAMES})
     _select_rundows(window)
 
     class FeedbackStub:
@@ -517,15 +526,24 @@ sys.exit(0 if release.is_file() else 1)
     finally:
         heartbeat.stop()
         release_child.touch()
-    qtbot.waitUntil(lambda: window.thread is None, timeout=15000)
+    # First synchronize with the native worker thread, then let the GUI process
+    # its already-queued result/output and bounded cleanup callbacks. Completion
+    # must stop QThread without requiring the GUI loop to dispatch quit().
+    assert package_thread.wait(5000), 'Packaging QThread still running after child release'
+    cleanup_deadline = time.monotonic() + 15
+    while window.thread is not None and time.monotonic() < cleanup_deadline:
+        qt_app.processEvents()
+        time.sleep(0.001)
+    qt_app.processEvents()
+    assert window.thread is None, 'GUI did not finish worker cleanup after native thread exit'
     assert 'Başarılı' in window.result_description.toPlainText()
     assert window.work_surface.isVisible()
     # A completed background job must not replace the automatic-mode page.
     # Its report is accessible only from the compact journal.
     assert window.stage_stack.currentWidget() is window.home_page
     assert window._journal_report_ready is True
-    # _clear_thread resets the attribute on the Qt finished signal; this is
-    # not itself proof that the underlying native thread has stopped.
+    # Keep the usual completion assertion too; the wait above also acts as a
+    # guard on PySide wrapper validity after queued Qt cleanup runs.
     if isValid(package_thread):
         assert package_thread.wait(5000), 'Packaging QThread still running after completion'
     assert window.journal_report_button.isVisible()

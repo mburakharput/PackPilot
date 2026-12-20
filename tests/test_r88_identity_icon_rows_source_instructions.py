@@ -1,4 +1,5 @@
 """Contracts for compact, icon-backed identity facts and plain PR section headings."""
+from ui_contract_sources import read_release_sources
 from pathlib import Path
 import ast
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,7 +17,7 @@ def test_source_facts_have_three_vector_icons_and_preserve_existing_metadata():
 
 
 def test_source_section_headings_are_plain_text_not_fake_action_cards():
-    content = (ROOT / 'release_center_panel.py').read_text(encoding='utf-8')
+    content = read_release_sources(__file__)
     assert "def _source_instruction(self, title, description=''):" in content
     assert "source_card_layout.addWidget(QLabel('Kaynak Seçimi'))" in content
     assert "self.source_folder.setReadOnly(True)" in content

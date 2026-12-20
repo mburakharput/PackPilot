@@ -37,10 +37,8 @@ def test_metadata_requires_contract(tmp_path):
  assert not review('rundows','0.9.32',data).approved
 
 def _valid_pe(path):
- blob=bytearray(256)
- blob[:2]=b'MZ'
- blob[0x3c:0x40]=(128).to_bytes(4, 'little')
- blob[128:132]=b'PE\x00\x00'
+ from tests.pe_structure_fixture import structured_pe
+ blob = bytearray(structured_pe())
  path.write_bytes(blob)
  return path
 

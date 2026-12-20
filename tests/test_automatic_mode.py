@@ -4,7 +4,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = "\n".join(
     (ROOT / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', 'expert_stage_controls.py', 'main_page_builders.py', 'release_workflow_actions.py', 'worker_event_handlers.py', 'worker_operation_start.py', 'worker_result_details.py')
+    for filename in ('packpilot_core/ui/background_workers.py', 'packpilot_core/ui/automatic_mode_mixin.py',
+                     'packpilot_core/ui/settings_github_mixin.py', 'packpilot_core/ui/expert_source_mixin.py', 'main.py', 'expert_stage_controls.py', 'main_page_builders.py', 'release_workflow_actions.py', 'worker_event_handlers.py', 'worker_operation_start.py', 'worker_result_details.py')
 )
 WORKER = (ROOT / 'worker_event_handlers.py').read_text(encoding='utf-8')
 PAGE = (ROOT / 'main_page_builders.py').read_text(encoding='utf-8')
@@ -25,8 +26,9 @@ def test_automatic_continues_with_shared_builder_only_after_matching_test():
     from main import MainWindow
 
     context = (None, 'github', 'owner/project')
-    pending = {'context': context, 'phase': 'test', 'release': True}
+    pending = {'context': context, 'phase': 'test', 'release': True, 'version': '1.3.29'}
     host = SimpleNamespace(
+        version=SimpleNamespace(text=lambda: '1.3.29'),
         _expert_profile_context=lambda: context,
         _expert_source_commit='tested-commit',
         _expert_last_test=(context, 'tested-commit', 1),

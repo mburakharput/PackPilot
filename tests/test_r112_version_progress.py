@@ -29,10 +29,17 @@ def test_expert_progress_uses_success_exit_code_and_vectors():
     layout = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
     # Actual test success comes from the source/commit-bound evidence gate.
     gate = (ROOT / 'expert_stage_gate.py').read_text(encoding='utf-8')
-    assert 'type(last_test[2]) is int and last_test[2] == 0' in gate
-    assert 'tested == 0' in layout
-    assert 'class CrispProgressDot(QPushButton)' in layout
-    assert 'painter.drawPath(path)' in layout
+    from core_workflow_evidence import classify_test, TestState
+    assert classify_test(0) is TestState.PASSED
+    assert classify_test(False) is TestState.FAILED
+    assert classify_test(130) is TestState.CANCELLED
+    assert 'bound_test_state(last_test, context, commit,' in gate
+    assert 'TestState.PASSED:' in layout
+    # r441 moved the shared widget into the UI package; verify both wiring and drawing.
+    chrome = (ROOT / 'packpilot_core/ui/stage_chrome.py').read_text(encoding='utf-8')
+    assert 'CrispProgressDot' in layout
+    assert 'class CrispProgressDot(QPushButton)' in chrome
+    assert 'painter.drawPath(path)' in chrome
     assert "dot.setText('' if evidence else str(step_no))" in layout
 
 

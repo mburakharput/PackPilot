@@ -1,10 +1,11 @@
 """Unified six-entry navigation regression (source-level, no Qt required)."""
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 import ast
 from navigation_structure import NAVIGATION_GROUPS, group_for
 
 ROOT = Path(__file__).resolve().parents[1]
-MAIN_SOURCE = (ROOT / 'main.py').read_text(encoding='utf-8')
+MAIN_SOURCE = read_window_sources(__file__)
 WORKSPACE_SOURCE = (ROOT / 'main_navigation_workspace.py').read_text(encoding='utf-8')
 SOURCE = MAIN_SOURCE + '\n' + WORKSPACE_SOURCE + '\n' + (ROOT / 'operation_journal_setup.py').read_text(encoding='utf-8')
 NAV_SOURCE = (Path(__file__).resolve().parents[1] / 'navigation_controller.py').read_text(encoding='utf-8')
@@ -18,6 +19,9 @@ def _method(name):
     cls_name = 'NavigationControllerMixin' if name.startswith('_navigation_') else 'MainWindow'
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == cls_name)
     node = next((n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == name), None)
+    if node is None:
+        node = next((n for c in tree.body if isinstance(c, ast.ClassDef) and c.name.endswith('Mixin')
+                     for n in c.body if isinstance(n, ast.FunctionDef) and n.name == name), None)
     if node is None and name == '_launch':
         node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'start_operation')
     return ast.get_source_segment(file_source, node)

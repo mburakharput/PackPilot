@@ -1,4 +1,7 @@
 """Non-publishing sequential UI workflow. No shell=True, no Actions, no upload."""
+import sys as _pp_sys; from pathlib import Path as _pp_Path
+_pp_mod = str(_pp_Path(__file__).resolve().parent / 'packpilot_core' / 'modules')
+if _pp_mod not in _pp_sys.path: _pp_sys.path.insert(0, _pp_mod)
 from project_registry import registry_path
 import argparse
 import json
@@ -281,7 +284,8 @@ def eligible_test_artifact(app, destination, output=None):
 def execute(app, destination, expected_version='', package=True, runner=None, emit=print,
             sign_test=False, signing_config=None, output=None, playlist_review=False, publisher=None,
             local_source=None, source_verifier=None, local_entrypoint=None, sign_update=False,
-            release_review=False, cancelled=None):
+            release_review=False, cancelled=None, authenticode='not-required',
+            authenticode_thumbprint=None):
     _reject_registered_legacy_route(app)
     cancelled = cancelled or (lambda: False)
     if playlist_review:
@@ -416,7 +420,9 @@ def execute(app, destination, expected_version='', package=True, runner=None, em
             emit(f'[{len(stage_plan) + 1}] Kurulum dosyası imzalanıyor ve updater manifesti doğrulanıyor')
             signing = sign_candidate(app, destination, output or default_output(app),
                                      signing_config, started_at=workflow_started_at,
-                                     source_commit=verified_source_commit, emit=emit)
+                                     source_commit=verified_source_commit, emit=emit,
+                                     authenticode=authenticode,
+                                     authenticode_thumbprint=authenticode_thumbprint)
             emit('AUTO_SIGNING_EVIDENCE=' + json.dumps(signing, ensure_ascii=True,
                                                         separators=(',', ':')))
             emit('SIGNING_STAGE=verified')
@@ -526,6 +532,9 @@ def main(*, workspace_parent=None):
                         help='Mevcut Windows updater sözleşmesine uygun biçimde imzala ve manifesti doğrula')
     parser.add_argument('--release-review', action='store_true',
                         help='Paket sonrası salt okunur yayın uygunluğu raporu oluştur')
+    parser.add_argument('--require-authenticode', action='store_true',
+                        help='Ed25519 imzasından önce Authenticode imzasını Windows ile doğrula')
+    parser.add_argument('--authenticode-thumbprint', help='Beklenen 40 haneli sertifika SHA-1 parmak izi')
     parser.add_argument('--signing-config', help='Anahtar yolu yapılandırması')
     parser.add_argument('--local-source', help='Kullanıcının yerel proje klasörü (yalnızca kopyalanır)')
     parser.add_argument('--local-entrypoint', help='Kullanıcının seçtiği proje giriş dosyası')
@@ -549,6 +558,8 @@ def main(*, workspace_parent=None):
                              publisher=args.publisher, local_source=args.local_source,
                              local_entrypoint=args.local_entrypoint, sign_update=args.sign_update,
                              release_review=args.release_review,
+                             authenticode='required' if args.require_authenticode else 'not-required',
+                             authenticode_thumbprint=args.authenticode_thumbprint,
                              cancelled=(lambda: args.cancel_file.exists()) if args.cancel_file else None)
         except BaseException:
             try:
@@ -583,6 +594,8 @@ def main(*, workspace_parent=None):
                    playlist_review=args.playlist_review, publisher=args.publisher,
                    local_source=args.local_source, local_entrypoint=args.local_entrypoint,
                    sign_update=args.sign_update, release_review=args.release_review,
+                   authenticode='required' if args.require_authenticode else 'not-required',
+                   authenticode_thumbprint=args.authenticode_thumbprint,
                    cancelled=(lambda: args.cancel_file.exists()) if args.cancel_file else None)
 
 

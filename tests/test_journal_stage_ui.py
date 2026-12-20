@@ -1,10 +1,11 @@
 """Journal timeline and result state must remain discoverable alongside raw logs."""
+from ui_contract_sources import read_window_sources
 from ui_contract_sources import read_ui_contract
 
 from pathlib import Path
 from operation_result_summary import stage_summary
 
-SOURCE = (Path(__file__).resolve().parents[1] / 'main.py').read_text('utf-8') + '\n' + (Path(__file__).resolve().parents[1] / 'operation_journal_setup.py').read_text(encoding='utf-8')
+SOURCE = read_window_sources(__file__) + '\n' + (Path(__file__).resolve().parents[1] / 'operation_journal_setup.py').read_text(encoding='utf-8')
 
 def test_journal_shows_state_rows_without_requiring_detail_expansion():
     assert "self.journal_stage_panel = QFrame(journal)" in SOURCE

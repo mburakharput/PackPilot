@@ -74,7 +74,9 @@ def test_unclaimed_legacy_registry_does_not_authorize_any_unknown_contract():
     assert contract_for('gh-unknown', records=rows) is None
 
 
-def test_registered_packpilot_setup_resolves_app_id_and_manifest_contract(tmp_path, monkeypatch):
+@pytest.mark.parametrize('stored_app_id', ['gh-mburakharput-packpilot', None])
+def test_registered_packpilot_setup_resolves_app_id_and_manifest_contract(
+        tmp_path, monkeypatch, stored_app_id):
     import json
     from hashlib import sha256
     import project_registry
@@ -85,9 +87,10 @@ def test_registered_packpilot_setup_resolves_app_id_and_manifest_contract(tmp_pa
 
     registry = tmp_path / 'projects.json'
     save_project(registry, record('gh-mburakharput-packpilot',
-                                  'mburakharput/PackPilot', 'gh-mburakharput-packpilot'))
+                                  'mburakharput/PackPilot', stored_app_id))
     monkeypatch.setattr(project_registry, 'registry_path', lambda: registry)
     monkeypatch.setattr(github_sync, 'registry_path', lambda: registry)
+    monkeypatch.setattr('common_release_layout.target_for', lambda *_: 'example/releases')
     folder = tmp_path / 'job'
     folder.mkdir()
     artifact = folder / 'PackPilot-1.3.26-64bit.exe'
@@ -106,6 +109,9 @@ def test_registered_packpilot_setup_resolves_app_id_and_manifest_contract(tmp_pa
     assert checked['updater_contract'] == 'packpilot'
     assert checked['problem'] == ''
     assert checked['universal_available'] is True
+    assert checked['destination'].tag == 'PackPilot-v1.3.26'
+    if stored_app_id is None:
+        return  # The older manifest helper has no receipt identity input.
     assert layout('gh-mburakharput-packpilot', '1.3.26').tag == 'PackPilot-v1.3.26'
     manifest = json.loads(manifest_bytes(artifact, checked['app'], checked['version']))
     assert manifest['app'] == 'PackPilot'
@@ -123,3 +129,26 @@ def test_source_preview_app_id_is_persisted_on_explicit_registration(tmp_path):
     save_project(registry, candidate)
     stored = load(registry)[0]
     assert declared_app_id(stored) == 'org.example.new'
+def test_mediasist_local_setup_requires_registered_repository_and_pinned_identity():
+    from common_application_identity import find_identity
+    app_id = '56a9ea1b-5e25-4c9b-acf3-b576dda217d8'
+    project = dict(id='gh-mburakharput-mediasist', enabled=True, source_type='github',
+                   repository='mburakharput/MediAsist', app_id=app_id)
+    assert find_identity('', app_id, records=[project]).updater_contract == 'mediasist'
+    assert find_identity('', app_id, records=[dict(project, repository='other/MediAsist')]).updater_contract is None
+    assert find_identity('', app_id, records=[dict(project, app_id='')]) is None
+def test_clean_source_workspace_finds_user_registry_and_prefers_local_record(tmp_path, monkeypatch):
+    import project_registry
+    workspace = tmp_path / 'source'
+    user = tmp_path / 'user'
+    shared = user / 'PackPilot' / 'local-state' / 'projects.json'
+    shared.parent.mkdir(parents=True)
+    shared.write_text('{}', encoding='utf-8')
+    monkeypatch.setenv('LOCALAPPDATA', str(user))
+    monkeypatch.setattr(project_registry, '__file__', str(workspace / 'project_registry.py'))
+    monkeypatch.setattr(project_registry.sys, 'frozen', False, raising=False)
+    assert project_registry.registry_path() == shared
+    local = workspace / 'local-state' / 'projects.json'
+    local.parent.mkdir(parents=True)
+    local.write_text('{}', encoding='utf-8')
+    assert project_registry.registry_path() == local

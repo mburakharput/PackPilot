@@ -1,11 +1,12 @@
 """Three aligned project columns and light-weight metadata UI contracts."""
 from pathlib import Path
+from ui_contract_sources import read_contract_module
 import ast
 
 ROOT = Path(__file__).resolve().parents[1]
 
 def source(name):
-    return (ROOT / name).read_text(encoding="utf-8")
+    return read_contract_module(__file__, name)
 
 def test_project_list_has_separate_real_column_labels_and_preserves_selection():
     code = source("recovery_panel.py")

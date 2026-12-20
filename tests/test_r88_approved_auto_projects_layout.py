@@ -1,17 +1,21 @@
 """Approved clean Auto/Registered Applications screen, keeping original actions."""
 from pathlib import Path
+from ui_contract_sources import read_contract_module
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def source(name):
-    return (ROOT / name).read_text(encoding='utf-8')
+    return read_contract_module(__file__, name)
 
 
 def test_automatic_selection_uses_two_columns_and_compact_fallback():
     code = source('main.py') + source('main_page_builders.py')
     assert 'self.automatic_selection_grid = automatic_selection' in code
     assert 'self._reflow_automatic_selectors(width)' in code
-    assert 'compact = width < 740' in code
+    # The active viewport width is used here (not the outer window width):
+    # 800x600 leaves about 710 px for the paired selectors, so collapse only
+    # when the viewport is narrower than the 640 px compact-layout threshold.
+    assert 'compact = width < 640' in code
     for key in ('automatic_category_label', 'automatic_app_label'):
         assert f'self.{key}' in code
     assert 'self.automatic_version_input.setFixedHeight(44)' in code

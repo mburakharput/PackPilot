@@ -1,3 +1,4 @@
+from ui_contract_sources import read_window_sources
 import subprocess
 from types import SimpleNamespace
 import pytest
@@ -53,7 +54,7 @@ def test_cli_uses_stdin_not_argv_for_token():
 
 def test_gui_no_longer_opens_new_terminal():
     from pathlib import Path
-    content = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+    content = read_window_sources(__file__)
     assert 'start_browser_login()' not in content
     assert 'webbrowser.open(url)' in content
     assert 'GitHubLoginWorker' in content

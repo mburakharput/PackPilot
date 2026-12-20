@@ -5,6 +5,8 @@ ownership of source validation, approval, command execution and job receipts.
 """
 
 
+from core_workflow_evidence import TestState, bound_test_state
+
 def new_automatic_plan(context, *, release, target_version='', setup=False,
                        reuse_test=False, remembered_target=None):
     """Create the current source-bound workflow plan, without authorizing it."""
@@ -42,8 +44,8 @@ def matching_test_evidence(pending, context, commit, last_test):
     contract intended; actual backend evidence gates still run independently.
     """
     return (isinstance(pending, dict) and pending.get('context') == context
-            and last_test in ((context, commit, 0),
-                              (context, commit, 'compiled-test-required')))
+            and bound_test_state(last_test, context, commit) in
+            (TestState.PASSED, TestState.DEFERRED))
 
 
 def can_reuse_verified_test(pending, context, commit, last_test, *,
@@ -59,13 +61,29 @@ def can_reuse_verified_test(pending, context, commit, last_test, *,
     if not matching_test_evidence(pending, context, commit, last_test):
         return False
     # A deferred compiled-test marker is NOT a successful test receipt.
-    if last_test != (context, commit, 0):
+    if bound_test_state(last_test, context, commit) is not TestState.PASSED:
         return False
     if len(context) < 3:
         return False
     if context[1] == 'github':
-        return bool(commit and isinstance(commit, str))
+        import re
+        return bool(isinstance(commit, str) and re.fullmatch(r'[0-9a-f]{40}', commit))
     if context[1] == 'computer':
-        return (local_fingerprint_now is not None and
+        return (isinstance(local_fingerprint_now, str) and bool(local_fingerprint_now) and
                 local_fingerprint_verified == (context, local_fingerprint_now))
     return False
+
+
+def can_continue_automatic_build(pending, context, commit, last_test, *,
+                                 version, active_plan=None, busy=False):
+    """Reject stale queued callbacks, changed target or missing test evidence.
+
+    A deferred compiled test may enter the backend preflight, but is never
+    a verified test reuse or permission to skip required backend checks.
+    """
+    if (busy or not isinstance(pending, dict) or pending.get('phase') != 'test'
+            or (active_plan is not None and active_plan is not pending)
+            or not isinstance(version, str) or not version.strip()
+            or pending.get('version') != version):
+        return False
+    return matching_test_evidence(pending, context, commit, last_test)

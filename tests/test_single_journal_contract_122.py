@@ -3,10 +3,11 @@
 Source-level checks run on platforms without Qt; runtime Qt checks remain
 in test_automatic_mode_ui.py and must be run on Windows before release.
 """
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-GUI = (ROOT / 'main.py').read_text(encoding='utf-8')
+GUI = read_window_sources(__file__)
 TEST = (ROOT / 'tests' / 'test_automatic_mode_ui.py').read_text(encoding='utf-8')
 
 

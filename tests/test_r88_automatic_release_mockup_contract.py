@@ -1,12 +1,13 @@
 """Approved r88 sketches: visual-only enhancements must preserve existing routes."""
 import ast
 from pathlib import Path
+from ui_contract_sources import read_contract_module
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def source(name):
-    return (ROOT / name).read_text(encoding='utf-8')
+    return read_contract_module(__file__, name)
 
 
 def test_automatic_form_aligns_source_controls_without_changing_handlers():
@@ -33,7 +34,7 @@ def test_release_home_has_direct_actions():
     text = source('release_center_panel.py')
     tree = ast.parse(text)
     panel = next(node for node in tree.body if isinstance(node, ast.ClassDef)
-                 and node.name == 'ReleaseCenterPanel')
+                 and node.name == 'ReleaseCenterTabsMixin')
     build = next(node for node in panel.body if isinstance(node, ast.FunctionDef)
                  and node.name == '_make_home_tab')
     body = ast.get_source_segment(text, build)

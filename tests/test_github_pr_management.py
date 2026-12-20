@@ -88,7 +88,8 @@ def test_wrong_repo_never_calls_github(monkeypatch):
 def test_ui_has_explicit_pr_page_and_uses_existing_merge_gate():
     from pathlib import Path
     root=Path(__file__).resolve().parents[1]
-    panel=(root/'release_center_panel.py').read_text(encoding='utf8')
+    from ui_contract_sources import read_contract_module
+    panel=read_contract_module(__file__, 'release_center_panel.py')
     assert "'PR Yönetimi'" in panel
     assert 'source_pr_management_index' in panel
     assert "'github_pr_merge.py'" in panel

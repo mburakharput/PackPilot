@@ -1,4 +1,5 @@
 """r402: one local-only build approval gate from three existing views."""
+from ui_contract_sources import read_release_sources, read_window_sources
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -6,8 +7,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_all_three_views_use_same_reviewed_local_builder():
-    main = (ROOT / 'main.py').read_text(encoding='utf-8')
-    release = (ROOT / 'release_center_panel.py').read_text(encoding='utf-8')
+    main = read_window_sources(__file__)
+    release = read_release_sources(__file__)
     expert = (ROOT / 'expert_stage_controls.py').read_text(encoding='utf-8')
     layout = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
     assert "if requested == 'patch_exe':" in main

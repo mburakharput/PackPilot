@@ -23,8 +23,10 @@ def test_card_is_two_by_two_in_horizontal_and_stacked_modes():
     assert "self.selected_project_title.setToolTip(project['display_name'])" in panel
 
 def test_source_pr_is_independent_but_security_and_final_gates_remain():
-    page = read('release_center_panel.py')
-    main = read('main.py')
+    from ui_contract_sources import read_release_sources
+    page = read_release_sources(__file__)
+    from ui_contract_sources import read_window_sources
+    main = read_window_sources(__file__)
     pr = read('local_github_pr.py')
     assert "self.host._local_to_github_pr(upload, source=source" in page
     assert 'Test Merkezi sonucu bu gönderimde doğrulanmaz' in page
@@ -32,7 +34,9 @@ def test_source_pr_is_independent_but_security_and_final_gates_remain():
     assert "'--require-private'" in main
     assert "'--expected-preview'" in main
     assert "'--expected-repository'" in main
-    assert 'check_upload_safety(files)' in pr
+    # The source inventory is frozen into an immutable snapshot before safety
+    # checks; assert the actual root-bound call used for preview and upload.
+    assert pr.count('check_upload_safety(snapshot_files, root=snapshot)') >= 3
     assert 'verify_private_source_repository' in pr
     assert 'def require_windows_test' in read('common_release_final.py')
     assert 'def review(' in read('windows_install_test_gate.py')

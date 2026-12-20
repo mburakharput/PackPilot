@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import shutil
 import pytest
 import github_source_sync as sync
 import local_github_pr as pr
@@ -96,10 +97,15 @@ def test_sync_draft_requires_exact_preview_and_stages_deletions(tmp_path, monkey
     def fake_run(*args, **kwargs):
         recorded['calls'].append(args)
         if args[:3] == ('gh', 'repo', 'clone'):
-            git('clone', '--depth=1', '--branch', 'main', str(upstream), args[4], cwd=tmp_path)
+            # The Windows sandbox cannot create an MSYS named object for a real
+            # local `git clone`; preserve the real repository and its history
+            # without invoking the blocked clone subprocess.
+            shutil.copytree(upstream, args[4])
             return ''
         if args[:4] == ('git', 'remote', 'get-url', 'origin'):
             return 'https://github.com/owner/source.git'
+        if args[:2] == ('git', 'ls-remote'):
+            return ''
         if args[:2] == ('git', 'push'):
             recorded['push'] += 1
             recorded['staged'] = git('show', '--format=', '--name-status', 'HEAD', cwd=kwargs['cwd'])
@@ -110,7 +116,7 @@ def test_sync_draft_requires_exact_preview_and_stages_deletions(tmp_path, monkey
 
     monkeypatch.setattr(pr, 'run', fake_run)
     monkeypatch.setattr(pr, 'repositories', lambda: {'app': 'owner/source'})
-    monkeypatch.setattr(pr, 'verify_private_source_repository', lambda *a, **k: None)
+    monkeypatch.setattr(pr, 'verify_private_source_repository', lambda *a, **k: {'default_branch': 'main'})
     monkeypatch.setattr(pr, 'save_pr', lambda *a, **kwargs: 42)
     pr.prepare_local_pr('app', source, sync=True)
     output = capsys.readouterr().out

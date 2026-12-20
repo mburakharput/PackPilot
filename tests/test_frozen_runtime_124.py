@@ -18,7 +18,7 @@ def test_dispatch_rejects_traversal_and_main(tmp_path):
 
 
 def test_generic_pyinstaller_bundles_runtime_and_smoke_checks():
-    text = (Path(__file__).resolve().parents[1] / 'generic_exe.py').read_text('utf-8')
+    text = (Path(__file__).resolve().parents[1] / 'packpilot_core/adapters/python_builder.py').read_text('utf-8')
     assert "'--add-data'" in text
     assert "'--pilotage-smoke-test'" in text
     assert 'WINDOWS_RUNTIME_SMOKE_VERIFIED=' in text

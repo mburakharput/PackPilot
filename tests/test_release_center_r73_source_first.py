@@ -1,14 +1,15 @@
 """r73: source-first release and concise chooser UI contract."""
 import ast
 from pathlib import Path
+from ui_contract_sources import read_contract_module
 
 BASE = Path(__file__).resolve().parents[1]
-SRC = (BASE / 'release_center_panel.py').read_text(encoding='utf-8')
+SRC = read_contract_module(__file__, 'release_center_panel.py')
 TREE = ast.parse(SRC)
 CLASS = next(n for n in TREE.body if isinstance(n, ast.ClassDef) and n.name == 'ReleaseCenterPanel')
 
 def method(name):
-    return next(n for n in CLASS.body if isinstance(n, ast.FunctionDef) and n.name == name)
+    return next(n for n in [v for owner in TREE.body if isinstance(owner, ast.ClassDef) and owner.name.startswith("ReleaseCenter") for v in owner.body] if isinstance(n, ast.FunctionDef) and n.name == name)
 
 def test_no_duplicate_heading_or_footer_on_chooser():
     home = ast.get_source_segment(SRC, method('_make_home_tab'))

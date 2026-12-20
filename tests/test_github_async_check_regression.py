@@ -1,4 +1,5 @@
 """Regression guards for responsive GitHub status checks in frozen Windows GUI."""
+from ui_contract_sources import WINDOW_MIXINS
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -7,7 +8,7 @@ import github_account
 
 MAIN = "\n".join(
     (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', 'main_window_chrome.py', 'source_tool_controls.py')
+    for filename in ('main.py', *WINDOW_MIXINS, 'main_window_chrome.py', 'source_tool_controls.py')
 )
 
 

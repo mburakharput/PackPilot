@@ -94,7 +94,7 @@ def test_generic_pipeline_does_not_reimpose_source_publisher():
     assert "args.publisher = args.publisher or custom_recipe['publisher']" in GENERIC
     assert 'custom_recipe = retarget_identity(' in GENERIC
     assert "args.name = package_name(args.name or custom_recipe['name'])" in GENERIC
-    assert 'synchronize_package_identity(host, values)' in GUI
+    assert 'synchronize_package_identity(host, saved_values)' in GUI
     confirmation = (ROOT / 'expert_profile_confirmation.py').read_text('utf8')
     assert 'host._edit_expert_profile(key, value)' in confirmation
 

@@ -1,7 +1,6 @@
 """Fail-closed Expert Mode forward-navigation evidence, independent of UI widgets."""
 
-ORDER = ('expert-source', 'expert-config', 'expert-customize', 'expert-test',
-         'expert-build', 'expert-package', 'expert-sign', 'expert-release')
+from core_workflow_evidence import ROUTES as ORDER, TestState, bound_test_state, navigation_allowed
 
 
 def evidence(host):
@@ -18,16 +17,15 @@ def evidence(host):
               and getattr(host, '_expert_configuration_checked_values', None) ==
               {k: v.text().strip() for k, v in getattr(host, 'expert_profile_inputs', {}).items()})
     verified = getattr(host, '_expert_package_customization_verified', None)
-    customization = bool(config and verified and verified[0] == context
+    customization = bool(config and isinstance(verified, tuple) and len(verified) == 2
+                         and verified[0] == context
                          and callable(getattr(host, 'package_customization_read', None))
                          and verified[1] == host.package_customization_read())
     if context[1] == 'github':
         customization = customization and getattr(host, '_expert_package_approval_commit', None) == commit
     last_test = getattr(host, '_expert_last_test', None)
-    tested = bool(customization and last_test and last_test[:2] ==
-                  (context, commit)
-                  and (last_test[2] is True or (type(last_test[2]) is int and last_test[2] == 0)
-                       or getattr(last_test[2], 'passed', False)))
+    tested = bool(customization and bound_test_state(last_test, context, commit,
+                                                     legacy=True) is TestState.PASSED)
     # A verified generic build receipt is a stronger signal than transient
     # progress strings. Bind it to the exact build-time source selection.
     built = bool(tested and getattr(host, '_expert_build_verified_context', None) == context
@@ -65,4 +63,4 @@ def may_advance(host, current, destination):
     if getattr(host, 'thread', None) is not None:
         return False
     state = evidence(host)
-    return all(state[route] for route in ORDER[ORDER.index(current):ORDER.index(destination)])
+    return navigation_allowed(state, current, destination)

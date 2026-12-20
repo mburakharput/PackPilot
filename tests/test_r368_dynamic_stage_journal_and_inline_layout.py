@@ -23,10 +23,10 @@ def test_verified_source_skips_optional_component_without_lying():
 def test_release_choice_and_approval_wait_for_real_user_action():
     ledger = SubstepLedger()
     statuses = {r['key']:r['status'] for r in ledger.rows('expert-release')}
-    assert statuses['mode'] == statuses['approval'] == 'İşlem bekleniyor'
+    assert statuses['mode'] == statuses['approval'] == 'Bekliyor'
     ledger.set('expert-release','mode','Tamamlandı','İlk yayın')
-    assert ledger.rows('expert-release')[1]['status'] == 'Tamamlandı'
-    assert {r['key']:r['status'] for r in ledger.rows('expert-release')}['approval'] == 'İşlem bekleniyor'
+    assert ledger.rows('expert-release')[2]['status'] == 'Tamamlandı'
+    assert {r['key']:r['status'] for r in ledger.rows('expert-release')}['approval'] == 'Bekliyor'
 
 
 def test_signing_existing_key_skips_provision_and_tracks_real_events():

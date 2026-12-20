@@ -1,4 +1,5 @@
 """R156: GitHub is the source of application membership, not compiled catalog."""
+from ui_contract_sources import read_release_sources
 import json
 from pathlib import Path
 
@@ -102,5 +103,5 @@ def test_public_repositories_remain_visible_in_explicit_picker():
     source = (Path(__file__).resolve().parents[1] / 'recovery_panel.py').read_text(encoding='utf-8')
     assert "candidates = [p for p in repos if p['repository'].casefold() not in stored]" in source
     assert "' · Özel' if repo['private'] else ' · Herkese açık'" in source
-    release = (Path(__file__).resolve().parents[1] / 'release_center_panel.py').read_text(encoding='utf-8')
+    release = read_release_sources(__file__)
     assert "' · Özel' if item.get('private') else ' · Herkese açık'" in release

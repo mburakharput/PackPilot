@@ -49,3 +49,12 @@ def test_no_collected_tests_cannot_pass(tmp_path):
     with pytest.raises(RuntimeError, match='keşfi başarısız'):
         execute('generic-project', tmp_path, '', source_analysis=False,
                 emit=lambda line: None, windows=False)
+
+
+@pytest.fixture(autouse=True)
+def installed_collection_interpreter(monkeypatch):
+    # These fixtures exercise real pytest process isolation, not pip installation.
+    # Use the current test interpreter for the generated dependency-free cases.
+    import sys
+    import project_test_environment
+    monkeypatch.setattr(project_test_environment, 'prepare', lambda *a, **k: sys.executable)

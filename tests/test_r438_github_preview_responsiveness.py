@@ -11,7 +11,7 @@ def _dispatch_class():
     module = ast.parse((ROOT / 'main.py').read_text(encoding='utf-8'))
     main_window = next(n for n in module.body if isinstance(n, ast.ClassDef) and n.name == 'MainWindow')
     names = {'_receive_worker_lines', '_drain_pr_preview_lines', '_complete_deferred_pr_preview',
-             '_receive_worker_result', '_finish_worker_result'}
+             '_receive_worker_result', '_prepare_worker_result_finish', '_finish_worker_result'}
     methods = [copy.deepcopy(n) for n in main_window.body if isinstance(n, ast.FunctionDef) and n.name in names]
     assert len(methods) == len(names)
     for method in methods:
@@ -60,7 +60,7 @@ def test_pr_preview_multiple_batches_keep_fifo_order():
     assert seen == ['a', 'b', 'c', 'd', ('exit', 1)]
 
 
-def test_other_workflows_retain_synchronous_delivery():
+def test_all_workflows_use_bounded_asynchronous_delivery():
     cls, tasks = _dispatch_class()
     obj = cls()
     obj.operation_kind = 'source_test'
@@ -69,8 +69,10 @@ def test_other_workflows_retain_synchronous_delivery():
     obj._finished = lambda code: seen.append(('exit', code))
     obj._receive_worker_lines(['a', 'b'])
     obj._receive_worker_result(0)
+    assert seen == []
+    while tasks:
+        tasks.pop(0)()
     assert seen == ['a', 'b', ('exit', 0)]
-    assert not tasks
 
 
 def test_comparison_progress_reports_completion(tmp_path):

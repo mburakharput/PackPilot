@@ -10,10 +10,24 @@ def test_no_directory_picker_or_arbitrary_download_location():
     assert "Path(tempfile.gettempdir()) / 'PackPilot-Updates'" in panel
     assert "self._start('download', Path(tempfile.gettempdir())" in panel
 
-def test_separate_install_approval_after_verified_download():
+def test_separate_install_approval_after_verified_download(monkeypatch, tmp_path):
+    from unittest.mock import Mock
+    import app_update_panel as ui
+
+    monkeypatch.setattr(ui.sys, 'frozen', True, raising=False)
+    timer = Mock()
+    monkeypatch.setattr(ui, 'QTimer', timer)
+    view = Mock(operation='download', candidate={'manifest': {}}, pending_install=None,
+                staged_directory=None, delta_candidate=None)
+    stage = tmp_path / 'pilotage-update-example'
+    ui.AppUpdatePanel._completed(view, stage, '')
+    ui.AppUpdatePanel._finished(view)
+    assert view.staged_directory == stage
+    view.install_button.setEnabled.assert_called_once_with(True)
+    view.download_button.setEnabled.assert_called_once_with(False)
+    view.install.assert_not_called()
+    timer.singleShot.assert_not_called()
     panel = (ROOT / 'app_update_panel.py').read_text(encoding='utf-8')
-    assert "self.operation == 'download' and self.staged_directory is not None" in panel
-    assert 'QTimer.singleShot(0, self.install)' in panel
     assert 'QMessageBox.question(' in panel
     assert 'approved=True' in panel
     assert 'launch_managed_setup(' in panel
@@ -28,8 +42,11 @@ def test_cleanup_waits_for_success_and_rechecks_download():
     assert 'Get-FileHash -LiteralPath $exe -Algorithm SHA256' in fn
     assert 'Start-Process -FilePath $exe' in fn
     assert 'if ($setup.ExitCode -eq 0)' in fn
-    assert 'Remove-Item -LiteralPath $stage' in fn
-    assert 'Remove-Item -LiteralPath $stage' not in fn.split('if ($setup.ExitCode -eq 0)', 1)[0]
+    before, after = fn.split('if ($setup.ExitCode -eq 0)', 1)
+    assert '[IO.File]::Delete' not in before
+    assert '[IO.Directory]::Delete($stage, $false)' in after
+    assert '[IO.File]::Delete($path)' in after
+    assert 'cwd=str(temp_root)' in fn
 
 def test_sources_parse():
     for name in ('secure_update.py', 'app_update_panel.py', 'main.py'):

@@ -21,7 +21,8 @@ def bundle(tmp_path):
               'public_key': 'publisher.pem', 'key_sha256': hashlib.sha256(raw_key).hexdigest()}
     path = tmp_path / 'update-policy.json'
     path.write_text(json.dumps(policy))
-    payload = b'MZ-test-installer-never-executed'
+    from tests.pe_structure_fixture import structured_pe
+    payload = structured_pe()  # structural fixture, never executed
     data = {'schema': 1, 'app': 'Package-Pilotage', 'version': '1.3.20',
             'tag': 'Package-Pilotage-v1.3.20', 'name': 'PackPilot-1.3.20-64bit.exe',
             'size': len(payload), 'sha256': hashlib.sha256(payload).hexdigest()}

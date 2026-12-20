@@ -3,11 +3,12 @@ from ui_contract_sources import read_ui_contract
 
 import ast
 from pathlib import Path
+from ui_contract_sources import read_contract_module
 
 ROOT = Path(__file__).resolve().parents[1]
 
 def code(path):
-    return (ROOT / path).read_text(encoding='utf-8')
+    return read_contract_module(__file__, path)
 
 def test_tasks_and_nested_hubs_share_expert_card_visuals():
     s = code('release_center_panel.py')

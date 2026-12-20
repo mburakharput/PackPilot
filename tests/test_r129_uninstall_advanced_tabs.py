@@ -27,7 +27,7 @@ def test_options_are_in_correct_tabs_with_same_setting_keys():
 
 def test_existing_saving_validation_and_fail_closed_uninstall_preserved():
     assert 'values=read_values()' in SOURCE
-    assert 'save(host,values)' in SOURCE
+    assert 'save(host, saved_values)' in SOURCE
     assert 'validate_settings(values, adapter=adapter)' in SOURCE
     assert "'uninstall_data': 'recipe'" in RULES
     assert "'uninstall_data'" not in RULES.split('INNO_SUPPORTED = ',1)[1].split('def validate_settings',1)[0]

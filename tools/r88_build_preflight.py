@@ -28,7 +28,11 @@ def validate(source: Path, output: Path) -> dict:
             or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version)):
         raise ValueError('PackPilot kaynak kimligi veya surumu uyusmuyor')
     main = (source / 'main.py').read_text(encoding='utf-8')
-    tree = ast.parse(main, filename='main.py')
+    owners = ['main.py', 'packpilot_core/ui/settings_github_mixin.py',
+              'packpilot_core/ui/journal_progress_mixin.py']
+    tree = ast.Module(body=[stmt for name in owners for stmt in
+                           ast.parse((source / name).read_text(encoding='utf-8'), filename=name).body],
+                      type_ignores=[])
     names = {item.module for item in ast.walk(tree) if isinstance(item, ast.ImportFrom)}
     imported = {alias.name for item in ast.walk(tree) if isinstance(item, ast.Import) for alias in item.names}
     required_imports = {'config_persistence', 'theme_tokens', 'journal_presentation',
@@ -40,7 +44,7 @@ def validate(source: Path, output: Path) -> dict:
     for name in ROOT_MODULES:
         text = (source / name).read_text(encoding='utf-8')
         ast.parse(text, filename=name)
-    builder = (source / 'generic_exe.py').read_text(encoding='utf-8')
+    builder = (source / 'packpilot_core/adapters/python_builder.py').read_text(encoding='utf-8')
     for required in ("for path in source.glob('*.py')", 'shutil.copy2(path, payload / path.name)',
                      "'--add-data'", "'--pilotage-smoke-test'", "'--exclude-module'"):
         if required not in builder:

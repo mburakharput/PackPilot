@@ -26,7 +26,8 @@ def test_merge_still_checks_sha_and_remote_repo():
                           run=lambda *a, **k: pytest.fail("must not merge"))
 
 def test_actions_and_test_center_are_explicit_user_navigation():
-    ui = (Path(__file__).resolve().parents[1] / "release_center_panel.py").read_text(encoding="utf-8")
+    from ui_contract_sources import read_release_center_contract
+    ui = read_release_center_contract(Path(__file__).resolve().parents[1])
     assert "GitHub Actions’ı aç (isteğe bağlı)" in ui
     assert "Test Merkezi’ni aç (isteğe bağlı)" in ui
     assert "self._open_source_pr_actions" in ui

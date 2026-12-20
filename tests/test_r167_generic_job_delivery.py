@@ -13,10 +13,8 @@ def sample(tmp_path, *, name='Arac', app='org.example.arac'):
     source = tmp_path / 'source'
     source.mkdir()
     file = source / f'{name}-1.2.3-Setup-x64.exe'
-    payload = bytearray(192)
-    payload[:2] = b'MZ'
-    payload[0x3c:0x40] = (128).to_bytes(4, 'little')
-    payload[128:132] = b'PE\x00\x00'
+    from tests.pe_structure_fixture import structured_pe
+    payload = bytearray(structured_pe())
     file.write_bytes(payload)
     evidence = {'schema': 2, 'artifact': file.name, 'sha256': sha256(file), 'version': '1.2.3',
                 'delivery': {'app_id': app, 'name': name, 'version': '1.2.3',

@@ -212,7 +212,8 @@ class AppUpdatePanel(QWidget):
         self._start('check')
 
     def download(self):
-        if self.worker is not None or self.candidate is None or self.pending_install is not None:
+        if (self.worker is not None or self.candidate is None or self.pending_install is not None
+                or self.staged_directory is not None):
             return
         # No user-chosen download folder: the signed installer is staged only
         # inside the OS-managed temporary area, never in arbitrary user paths.
@@ -264,8 +265,10 @@ class AppUpdatePanel(QWidget):
                 'Windows güvenli kurulum bağlantısı henüz etkin değil; tam Setup kullanılabilir.')
         elif self.operation == 'download':
             self.staged_directory = Path(result)
-            self._set_status('İmza ve SHA-256 doğrulandı: ' + str(result) +
-                '. Kurulum için ayrı onay gerekir; Setup başlatılmadan önce yeniden doğrulanacak.')
+            self._set_status('Güncelleme geçici klasöre indirildi. İmza ve SHA-256 doğrulandı. '
+                             'Hazır olduğunuzda Güncellemeyi kur düğmesine basın.'
+                             if getattr(sys, 'frozen', False) else
+                             'Güncelleme geçici klasöre indirildi ve doğrulandı. Kurulum yalnızca kurulu uygulamada kullanılabilir.')
         elif result is None:
             self._set_status('Güvenilir yayın deposunda daha yeni kararlı sürüm bulunamadı.')
         else:
@@ -290,16 +293,11 @@ class AppUpdatePanel(QWidget):
         if finished is not None:
             finished.deleteLater()
         self.check_button.setEnabled(True)
-        self.download_button.setEnabled(self.candidate is not None)
+        self.download_button.setEnabled(self.candidate is not None and self.staged_directory is None)
         self.delta_preview_button.setEnabled(self.delta_candidate is not None and
                                              not self.delta_recovery_blocked)
         self.install_button.setEnabled(bool(self.staged_directory) and bool(getattr(sys, 'frozen', False)))
         self.status_changed.emit(self.status.text())
-        # The download button begins a single guided update flow. A fresh
-        # explicit installation consent is still required after verification.
-        if (self.operation == 'download' and self.staged_directory is not None
-                and getattr(sys, 'frozen', False)):
-            QTimer.singleShot(0, self.install)
 
     def install(self):
         if (self.worker is not None or self.pending_install is not None

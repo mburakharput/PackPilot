@@ -3,6 +3,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 STAGES = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+STAGES += (ROOT / 'packpilot_core/ui/stage_chrome.py').read_text(encoding='utf-8')
 STYLES = (ROOT / 'theme_stylesheet.py').read_text(encoding='utf-8')
 IDENTITY = (ROOT / 'rich_project_identity.py').read_text(encoding='utf-8')
 

@@ -39,7 +39,7 @@ def test_only_matching_reported_work_is_attributed():
 
 
 def test_common_ui_wiring_and_reset():
-    main=(ROOT/'main.py').read_text(encoding='utf-8')
+    main=(ROOT/'packpilot_core/ui/journal_progress_mixin.py').read_text(encoding='utf-8')
     sub=(ROOT/'workflow_substep_journal.py').read_text(encoding='utf-8')
     actions=(ROOT/'main_workflow_actions.py').read_text(encoding='utf-8')
     start=(ROOT/'worker_operation_start.py').read_text(encoding='utf-8')

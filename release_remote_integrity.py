@@ -42,7 +42,7 @@ def gh(*args):
                                'assets': data['assets'], 'author': data.get('author'),
                                'html_url': data.get('url')})
     return subprocess.run(['gh', *args], check=True, capture_output=True, text=True, encoding='utf-8',
-                          creationflags=no_console).stdout
+                          creationflags=no_console, timeout=600).stdout
 
 
 class RemoteReleaseStateError(ValueError):
@@ -59,10 +59,18 @@ def verify(data, *, draft, api=gh):
         raise ValueError('Uzak yayın kimliği veya durumu uyuşmuyor')
     if release['draft'] is not draft:
         raise RemoteReleaseStateError(release['draft'])
-    assets = release.get('assets', [])
+    assets = release.get('assets')
     expected = {f['name']: f for f in data['files']}
-    if len(assets) != len(expected) or {a.get('name') for a in assets} != set(expected):
+    if (not isinstance(assets, list) or len(expected) != len(data['files'])
+            or any(not isinstance(a, dict) or not isinstance(a.get('name'), str) for a in assets)
+            or len(assets) != len(expected) or {a['name'] for a in assets} != set(expected)):
         raise ValueError('Uzak dosya kümesi uyuşmuyor')
+    for asset in assets:
+        local = expected[asset['name']]
+        if asset.get('digest') is not None and asset['digest'] != 'sha256:' + local['sha256']:
+            raise ValueError('GitHub dosyası bildirilen SHA-256 ile uyuşmuyor: ' + asset['name'])
+        if asset.get('size') is not None and (type(asset['size']) is not int or asset['size'] != local['size']):
+            raise ValueError('GitHub dosyası bildirilen boyutla uyuşmuyor: ' + asset['name'])
     with tempfile.TemporaryDirectory(prefix='release-verify-') as temporary:
         # gh release download checks the pinned repository and tag; no external URLs
         # supplied by asset metadata are followed by this module.
@@ -70,7 +78,9 @@ def verify(data, *, draft, api=gh):
         for name, local in expected.items():
             from build_receipt import sha256
             downloaded = Path(temporary) / name
-            if downloaded.is_symlink() or not downloaded.is_file() or sha256(downloaded) != local['sha256']:
+            from path_safety import reject_reparse_path
+            reject_reparse_path(downloaded)
+            if not downloaded.is_file() or downloaded.stat().st_size != local['size'] or sha256(downloaded) != local['sha256']:
                 raise ValueError('GitHub dosyası SHA-256 uyuşmazlığı: ' + name)
     return {'verified': True, 'draft': draft, 'app': data['app'], 'version': data['version'],
             'repository': data['repository'], 'tag': data['tag'], 'release_id': release['id'],

@@ -4,10 +4,12 @@ Shared by the production close path and Qt teardown tests. No Qt imports, no
 cancellation, no waiting: an inspection never changes a running operation.
 """
 
-_WINDOW_WORKERS = ('login_thread', 'github_check_thread')
+_WINDOW_WORKERS = ('login_thread', 'github_check_thread', '_settings_release_worker',
+                   '_engineering_task_worker')
 _RELEASE_WORKERS = (
     '_repository_worker', '_preview_worker', '_version_worker', '_artifact_worker',
     '_source_profile_worker', '_private_repo_check_worker', '_source_pr_list_worker',
+    '_security_audit_worker',
 )
 
 

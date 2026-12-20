@@ -1,4 +1,5 @@
 """r218: safe source syncing and correct technology versus build-tool identity."""
+from ui_contract_sources import read_release_sources
 from pathlib import Path
 import pytest
 
@@ -52,7 +53,7 @@ def test_sync_protected_existing_files_are_retained_even_if_source_has_different
 
 
 def test_source_upload_ui_has_single_picker_and_drop(tmp_path):
-    code = (Path(__file__).resolve().parents[1] / 'release_center_panel.py').read_text('utf-8')
+    code = read_release_sources(__file__)
     assert 'self.source_folder = AutomaticSourceDropField()' in code
     assert 'sourceDropped.connect(self._accept_source_upload_path)' in code
     assert 'sourcePickerRequested.connect(self._choose_source_upload_path)' in code

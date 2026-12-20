@@ -41,7 +41,7 @@ def test_other_technology_segments_accumulate_without_faking_active_command():
 
 
 def test_python_progress_is_only_after_real_checks():
-    source = (ROOT / 'generic_exe.py').read_text(encoding='utf-8')
+    source = (ROOT / 'packpilot_core/adapters/python_builder.py').read_text(encoding='utf-8')
     assert source.index('verify_windows_pe(result)') < source.index("verified_build_work('python-exe-created'")
     assert source.index('digest = sha256(result)') < source.index("verified_build_work('python-exe-metadata'")
     assert source.index("if sha256(result) != digest:") < source.index("verified_build_work('python-validation-passed'")
@@ -49,13 +49,13 @@ def test_python_progress_is_only_after_real_checks():
 
 
 def test_extension_progress_uses_real_archive_file_count():
-    source = (ROOT / 'generic_exe.py').read_text(encoding='utf-8')
+    source = (ROOT / 'packpilot_core/adapters/python_builder.py').read_text(encoding='utf-8')
     assert "emit_progress('extension-files-archived', index, len(names), 'files'" in source
     assert source.index('verified.testzip()') < source.index("verified_build_work('extension-archive-verified'")
 
 
 def test_all_generic_recipe_families_use_the_same_command_and_integrity_gates():
-    source = (ROOT / 'generic_exe.py').read_text(encoding='utf-8')
+    source = (ROOT / 'packpilot_core/adapters/planned_builder.py').read_text(encoding='utf-8')
     for family in ('dotnet-publish-directory-candidate', 'cpp-build-directory-candidate',
                    'electron-installer-candidate', 'web-build-candidate',
                    'java-package-candidate'):

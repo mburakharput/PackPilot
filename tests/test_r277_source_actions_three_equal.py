@@ -1,8 +1,9 @@
 """Contracts for the three source submission actions and resilient layout."""
+from ui_contract_sources import read_release_sources
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PANEL = (ROOT / 'release_center_panel.py').read_text(encoding='utf-8')
+PANEL = read_release_sources(__file__)
 LAYOUT = (ROOT / 'action_layout.py').read_text(encoding='utf-8')
 
 
@@ -26,7 +27,7 @@ def test_source_buttons_do_not_inherit_fixed_320px_global_size():
 
 def test_source_actions_reflow_without_persistent_hidden_columns():
     start = PANEL.index('def _reflow_source_actions(self):')
-    end = PANEL.index('def _reflow_home_selection(self):', start)
+    end = PANEL.index('    def ', start + 5)
     snippet = PANEL[start:end]
     assert 'for button in self.source_action_buttons:' in snippet
     assert 'self.source_action_grid.removeWidget(button)' in snippet

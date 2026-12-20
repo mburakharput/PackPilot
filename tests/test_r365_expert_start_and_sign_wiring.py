@@ -1,4 +1,5 @@
 """r365: UI stage callbacks must not require a managed recovery job or GitHub draft listing."""
+from ui_contract_sources import read_window_sources
 import ast
 from pathlib import Path
 
@@ -6,9 +7,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_expert_primary_sign_is_bound_to_verified_local_build():
-    source = (ROOT / 'main.py').read_text('utf-8')
+    source = read_window_sources(__file__)
     tree = ast.parse(source)
-    main = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'MainWindow')
+    main = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'ExpertSourceMixin')
     block = next(node for node in main.body if isinstance(node, ast.FunctionDef) and node.name == '_run_expert_action')
     code = ast.get_source_segment(source, block)
     assert "if action == 'sign':" in code
@@ -18,7 +19,7 @@ def test_expert_primary_sign_is_bound_to_verified_local_build():
 
 
 def test_stage_sign_button_routes_through_expert_dispatcher():
-    source = (ROOT / 'main.py').read_text('utf-8')
+    source = read_window_sources(__file__)
     stage = source.split('    def _install_expert_actions(', 1)[1].split('    def _show_expert_actions(', 1)[0]
     assert "if action in ('test', 'build', 'sign'):" in stage
     assert 'self._run_expert_action(key)' in stage
@@ -26,7 +27,7 @@ def test_stage_sign_button_routes_through_expert_dispatcher():
 
 
 def test_automatic_tests_start_locally_without_draft_preflight():
-    source = (ROOT / 'main.py').read_text('utf-8')
+    source = read_window_sources(__file__)
     block = source.split('    def _automatic_source_ready(', 1)[1].split('    def _continue_automatic_build(', 1)[0]
     assert 'begin_tests()' in block
     assert '_check_existing_draft_then_continue(' not in block

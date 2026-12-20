@@ -74,8 +74,8 @@ def local_signed_job(tmp_path):
     record(job, 'test', {'source_sha256': digest, 'report': report.name, 'sha256': sha256(report),
         'tests': 1, 'recipe': describe(source, 'rundows', '1.2.3'), 'report_kind': 'command-exit-checks'})
     artifact = job / 'output' / 'RunDows-1.2.3-Setup-x64.exe'
-    data = bytearray(256)
-    data[:2] = b'MZ'; data[60:64] = (128).to_bytes(4, 'little'); data[128:132] = b'PE\x00\x00'
+    from tests.pe_structure_fixture import structured_pe
+    data = bytearray(structured_pe())
     artifact.write_bytes(data)
     built = (store_windows_candidate(artifact, 'rundows', '1.2.3') and receipt(artifact, 'rundows', '1.2.3'))
     built.update(source_kind='local-snapshot', source_sha256=digest)
@@ -111,7 +111,7 @@ class Remote:
             if endpoint.endswith('releases?per_page=100'):
                 return '[]'
             if '/releases/tags/' in endpoint and self.release:
-                return json.dumps({**self.release, 'assets': [{'name': name} for name in self.files]})
+                return json.dumps({**self.release, 'assets': [{'name': name, 'size': len(content)} for name, content in self.files.items()]})
             raise subprocess.CalledProcessError(1, args, stderr='HTTP 404 Not Found')
         if args[:2] == ('release', 'create'):
             assert '--draft' in args and '--draft=false' not in args

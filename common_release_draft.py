@@ -44,7 +44,9 @@ def _missing_assets(data, release, api):
             api('release', 'download', data['tag'], '--repo', data['repository'], '--dir', temporary)
             for name in names:
                 downloaded = Path(temporary) / name
-                if (downloaded.is_symlink() or not downloaded.is_file()
+                from path_safety import reject_reparse_path
+                reject_reparse_path(downloaded)
+                if (not downloaded.is_file() or downloaded.stat().st_size != expected[name]['size']
                         or sha256(downloaded) != expected[name]['sha256']):
                     raise ValueError('Mevcut GitHub taslak dosyası planla uyuşmuyor: ' + name)
     return [item for item in data['files'] if item['name'] not in set(names)]

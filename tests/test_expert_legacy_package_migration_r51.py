@@ -2,6 +2,7 @@
 
 These source-contract tests do not replace a live PySide6 smoke test.
 """
+from ui_contract_sources import WINDOW_MIXINS
 import ast
 from pathlib import Path
 
@@ -9,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STAGES = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
 MAIN = "\n".join(
     (ROOT / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', 'main_workflow_actions.py')
+    for filename in ('main.py', *WINDOW_MIXINS, 'main_workflow_actions.py')
 )
 
 
@@ -42,7 +43,7 @@ def test_output_fields_and_explicit_review_are_in_package_stage():
     for code in ("host.expert_package_output_folder = folder",
                  "section['package_format_choice'] = package_format",
                  "folder.setProperty('automaticOutputFolder', str(target))",
-                 "section['advanced'].addWidget(review)",
+                 "buttons = [review, open_folder_btn, go_sign_btn]",
                  "section['field_layout'].addWidget(settings)"):
         assert code in STAGES
     launch = _method('_start_expert_stage_package')

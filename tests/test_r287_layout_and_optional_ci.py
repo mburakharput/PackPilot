@@ -9,7 +9,8 @@ def source(name):
 
 
 def test_source_drop_area_grows_while_picker_is_compact():
-    code = source('release_center_panel.py')
+    from ui_contract_sources import read_release_sources
+    code = read_release_sources(__file__)
     assert 'source_folder_row.addWidget(self.source_folder, 1)' in code
     assert 'self.source_folder.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)' in code
     assert 'self.source_folder.setFixedHeight(44)' in code

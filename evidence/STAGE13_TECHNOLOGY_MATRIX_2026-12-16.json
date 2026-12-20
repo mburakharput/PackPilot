@@ -1,0 +1,1800 @@
+{
+  "schema": 1,
+  "source_revision": "r441-stage13-registry-check-2026-12-16",
+  "source_code_files": 1356,
+  "source_code_sha256": "f3df3ecc2b89cf2e477ac1cbeea5528c589b46987a79cc5d0413ad25d770f990",
+  "architectures": [
+    "x86",
+    "x64",
+    "arm64"
+  ],
+  "technologies": {
+    "cpp": {
+      "display_name": "C / C++",
+      "ecosystems": [
+        "CMake",
+        "Meson",
+        "MSBuild",
+        "Visual Studio",
+        "Ninja",
+        "vcpkg",
+        "Conan",
+        "Qt C++/QML",
+        "Win32"
+      ],
+      "packagers": [
+        "CMake/MSBuild/Meson Release EXE+DLL",
+        "Inno Setup"
+      ],
+      "required_tools": [
+        "cmake"
+      ],
+      "declared_architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "test_strategy": "ctest / proje test hedefi",
+      "runtime_dependencies": [
+        "MSVC Redistributable",
+        "Qt/vcpkg/Conan DLLs"
+      ],
+      "targets": {
+        "x86": {
+          "support_declared": true,
+          "checks": {
+            "windows_build": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "compiler": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "linker": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "sdk": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "tests": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "portable": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "setup": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "clean_install": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "launch": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "uninstall": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "signed_release": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "remote_integrity": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "upgrade": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "data_preserved": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            }
+          }
+        },
+        "x64": {
+          "support_declared": true,
+          "checks": {
+            "windows_build": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "compiler": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "linker": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "sdk": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "tests": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "portable": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "setup": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "clean_install": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "launch": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "uninstall": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "signed_release": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "remote_integrity": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "upgrade": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "data_preserved": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            }
+          }
+        },
+        "arm64": {
+          "support_declared": true,
+          "checks": {
+            "windows_build": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "compiler": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "linker": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "sdk": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "tests": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "portable": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "setup": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "clean_install": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "launch": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "uninstall": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "signed_release": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "remote_integrity": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "upgrade": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "data_preserved": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            }
+          }
+        }
+      }
+    },
+    "dotnet": {
+      "display_name": ".NET / C#",
+      "ecosystems": [
+        "WinForms",
+        "WPF",
+        "Avalonia",
+        "MAUI",
+        "Console",
+        "Native AOT",
+        "Single-File"
+      ],
+      "packagers": [
+        "dotnet publish (SingleFile/Self-Contained/Framework-Dependent)",
+        "Inno Setup"
+      ],
+      "required_tools": [
+        "dotnet"
+      ],
+      "declared_architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "test_strategy": "dotnet test -c Release",
+      "runtime_dependencies": [
+        ".NET Desktop/Core Runtime (framework-dependent ise)",
+        "NuGet Native DLLs"
+      ],
+      "targets": {
+        "x86": {
+          "support_declared": true,
+          "checks": {
+            "windows_build": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "compiler": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "linker": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "sdk": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "tests": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "portable": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "setup": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "clean_install": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "launch": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "uninstall": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "signed_release": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "remote_integrity": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "upgrade": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "data_preserved": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            }
+          }
+        },
+        "x64": {
+          "support_declared": true,
+          "checks": {
+            "windows_build": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "compiler": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "linker": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "sdk": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "tests": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "portable": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "setup": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "clean_install": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "launch": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "uninstall": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "signed_release": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "remote_integrity": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "upgrade": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "data_preserved": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            }
+          }
+        },
+        "arm64": {
+          "support_declared": true,
+          "checks": {
+            "windows_build": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "compiler": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "linker": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "sdk": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "tests": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "portable": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "setup": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "clean_install": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "launch": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "uninstall": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "signed_release": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "remote_integrity": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "upgrade": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "data_preserved": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            }
+          }
+        }
+      }
+    },
+    "flutter": {
+      "display_name": "Flutter (Windows Masaüstü)",
+      "ecosystems": [
+        "Flutter Windows Desktop",
+        "Dart"
+      ],
+      "packagers": [
+        "flutter build windows --release",
+        "Portable App Folder",
+        "Inno Setup"
+      ],
+      "required_tools": [
+        "flutter",
+        "dart"
+      ],
+      "declared_architectures": [
+        "x64",
+        "arm64"
+      ],
+      "test_strategy": "flutter test",
+      "runtime_dependencies": [
+        "flutter_windows.dll",
+        "Visual Studio C++ Runtime",
+        "data/flutter_assets"
+      ],
+      "targets": {
+        "x86": {
+          "support_declared": false,
+          "checks": {
+            "windows_build": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "compiler": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "linker": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "sdk": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "tests": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "portable": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "setup": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "clean_install": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "launch": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "uninstall": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "signed_release": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "remote_integrity": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "upgrade": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "data_preserved": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            }
+          }
+        },
+        "x64": {
+          "support_declared": true,
+          "checks": {
+            "windows_build": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "compiler": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "linker": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "sdk": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "tests": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "portable": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "setup": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "clean_install": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "launch": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "uninstall": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "signed_release": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "remote_integrity": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "upgrade": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "data_preserved": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            }
+          }
+        },
+        "arm64": {
+          "support_declared": true,
+          "checks": {
+            "windows_build": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "compiler": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "linker": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "sdk": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "tests": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "portable": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "setup": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "clean_install": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "launch": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "uninstall": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "signed_release": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "remote_integrity": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "upgrade": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "data_preserved": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            }
+          }
+        }
+      }
+    },
+    "go": {
+      "display_name": "Go",
+      "ecosystems": [
+        "Go Standard",
+        "Wails",
+        "Fyne",
+        "CGO"
+      ],
+      "packagers": [
+        "go build -trimpath Release EXE",
+        "Wails/Fyne Portable",
+        "Inno Setup"
+      ],
+      "required_tools": [
+        "go"
+      ],
+      "declared_architectures": [
+        "x64",
+        "x86",
+        "arm64"
+      ],
+      "test_strategy": "go test ./...",
+      "runtime_dependencies": [
+        "Statik Go ikilisi",
+        "WebView2 (Wails)",
+        "CGO/MinGW DLLs (CGO ise)"
+      ],
+      "targets": {
+        "x86": {
+          "support_declared": true,
+          "checks": {
+            "windows_build": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "compiler": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "linker": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "sdk": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "tests": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "portable": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "setup": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "clean_install": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "launch": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "uninstall": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "signed_release": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "remote_integrity": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "upgrade": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "data_preserved": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            }
+          }
+        },
+        "x64": {
+          "support_declared": true,
+          "checks": {
+            "windows_build": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "compiler": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "linker": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "sdk": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "tests": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "portable": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "setup": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "clean_install": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "launch": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "uninstall": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "signed_release": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "remote_integrity": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "upgrade": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "data_preserved": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            }
+          }
+        },
+        "arm64": {
+          "support_declared": true,
+          "checks": {
+            "windows_build": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "compiler": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "linker": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "sdk": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "tests": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "portable": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "setup": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "clean_install": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "launch": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "uninstall": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "signed_release": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "remote_integrity": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "upgrade": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "data_preserved": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            }
+          }
+        }
+      }
+    },
+    "java": {
+      "display_name": "Java",
+      "ecosystems": [
+        "Maven",
+        "Gradle",
+        "JavaFX",
+        "Swing",
+        "JAR",
+        "jlink",
+        "jpackage"
+      ],
+      "packagers": [
+        "jpackage app-image",
+        "JAR/WAR",
+        "Inno Setup"
+      ],
+      "required_tools": [
+        "java",
+        "javac"
+      ],
+      "declared_architectures": [
+        "x64",
+        "arm64"
+      ],
+      "test_strategy": "mvn test / gradle test",
+      "runtime_dependencies": [
+        "B",
+        "u",
+        "n",
+        "d",
+        "l",
+        "e",
+        "d",
+        " ",
+        "J",
+        "R",
+        "E",
+        " ",
+        "(",
+        "j",
+        "l",
+        "i",
+        "n",
+        "k",
+        "/",
+        "j",
+        "p",
+        "a",
+        "c",
+        "k",
+        "a",
+        "g",
+        "e",
+        ")",
+        " ",
+        "v",
+        "e",
+        "y",
+        "a",
+        " ",
+        "J",
+        "D",
+        "K"
+      ],
+      "targets": {
+        "x86": {
+          "support_declared": false,
+          "checks": {
+            "windows_build": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "compiler": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "linker": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "sdk": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "tests": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "portable": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "setup": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "clean_install": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "launch": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "uninstall": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "signed_release": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "remote_integrity": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "upgrade": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "data_preserved": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            }
+          }
+        },
+        "x64": {
+          "support_declared": true,
+          "checks": {
+            "windows_build": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "compiler": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "linker": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "sdk": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "tests": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "portable": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "setup": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "clean_install": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "launch": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "uninstall": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "signed_release": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "remote_integrity": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "upgrade": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "data_preserved": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            }
+          }
+        },
+        "arm64": {
+          "support_declared": true,
+          "checks": {
+            "windows_build": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "compiler": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "linker": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "sdk": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "tests": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "portable": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "setup": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "clean_install": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "launch": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "uninstall": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "signed_release": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "remote_integrity": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "upgrade": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "data_preserved": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            }
+          }
+        }
+      }
+    },
+    "javascript": {
+      "display_name": "JavaScript / TypeScript / Electron",
+      "ecosystems": [
+        "npm",
+        "pnpm",
+        "Yarn",
+        "Bun",
+        "Vite",
+        "React",
+        "Vue",
+        "Angular",
+        "Svelte",
+        "Next.js",
+        "Node.js",
+        "Electron"
+      ],
+      "packagers": [
+        "Electron Builder",
+        "Electron Forge",
+        "Unpacked Portable",
+        "Inno Setup"
+      ],
+      "required_tools": [
+        "node",
+        "npm.cmd"
+      ],
+      "declared_architectures": [
+        "x64",
+        "x86",
+        "arm64"
+      ],
+      "test_strategy": "npm test / typecheck / build doğrulaması",
+      "runtime_dependencies": [
+        "Electron Runtime",
+        "Node.js",
+        "Native Addon (.node)"
+      ],
+      "targets": {
+        "x86": {
+          "support_declared": true,
+          "checks": {
+            "windows_build": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "compiler": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "linker": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "sdk": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "tests": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "portable": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "setup": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "clean_install": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "launch": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "uninstall": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "signed_release": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "remote_integrity": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "upgrade": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "data_preserved": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            }
+          }
+        },
+        "x64": {
+          "support_declared": true,
+          "checks": {
+            "windows_build": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "compiler": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "linker": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "sdk": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "tests": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "portable": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "setup": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "clean_install": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "launch": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "uninstall": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "signed_release": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "remote_integrity": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "upgrade": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "data_preserved": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            }
+          }
+        },
+        "arm64": {
+          "support_declared": true,
+          "checks": {
+            "windows_build": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "compiler": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "linker": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "sdk": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "tests": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "portable": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "setup": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "clean_install": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "launch": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "uninstall": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "signed_release": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "remote_integrity": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "upgrade": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "data_preserved": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            }
+          }
+        }
+      }
+    },
+    "python": {
+      "display_name": "Python",
+      "ecosystems": [
+        "PyInstaller",
+        "Nuitka",
+        "cx_Freeze",
+        "Briefcase",
+        "PySide6",
+        "PyQt",
+        "Tkinter"
+      ],
+      "packagers": [
+        "PyInstaller OneFile/OneDir",
+        "Nuitka OneFile/Standalone",
+        "Inno Setup"
+      ],
+      "required_tools": [
+        "python"
+      ],
+      "declared_architectures": [
+        "x64",
+        "x86"
+      ],
+      "test_strategy": "pytest / unittest / Python başlangıç doğrulaması",
+      "runtime_dependencies": [
+        "Python Runtime",
+        "Qt6/PySide6/PyQt DLLs (varsa)",
+        "Wheel/Native DLLs"
+      ],
+      "targets": {
+        "x86": {
+          "support_declared": true,
+          "checks": {
+            "windows_build": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "compiler": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "linker": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "sdk": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "tests": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "portable": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "setup": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "clean_install": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "launch": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "uninstall": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "signed_release": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "remote_integrity": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "upgrade": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "data_preserved": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            }
+          }
+        },
+        "x64": {
+          "support_declared": true,
+          "checks": {
+            "windows_build": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "compiler": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "linker": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "sdk": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "tests": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "portable": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "setup": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "clean_install": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "launch": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "uninstall": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "signed_release": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "remote_integrity": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "upgrade": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "data_preserved": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            }
+          }
+        },
+        "arm64": {
+          "support_declared": false,
+          "checks": {
+            "windows_build": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "compiler": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "linker": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "sdk": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "tests": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "portable": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "setup": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "clean_install": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "launch": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "uninstall": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "signed_release": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "remote_integrity": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "upgrade": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            },
+            "data_preserved": {
+              "status": "unsupported",
+              "reason": "Adapter bu mimari/çıktı türünü desteklemiyor."
+            }
+          }
+        }
+      }
+    },
+    "rust": {
+      "display_name": "Rust / Cargo / Tauri",
+      "ecosystems": [
+        "Cargo",
+        "Cargo Workspace",
+        "Tauri 1",
+        "Tauri 2",
+        "Slint",
+        "egui/eframe",
+        "Iced",
+        "Dioxus",
+        "GTK4",
+        "FLTK",
+        "Wry/winit",
+        "Bevy",
+        "Actix Web",
+        "Axum",
+        "Rocket",
+        "Tokio",
+        "DLL/FFI",
+        "WASM",
+        "Yew/Trunk",
+        "Leptos",
+        "PyO3/Maturin",
+        "NAPI-RS/Neon",
+        "Rust + Electron"
+      ],
+      "packagers": [
+        "Cargo Release Binary",
+        "Tauri NSIS/MSI",
+        "Inno Setup",
+        "Portable EXE"
+      ],
+      "required_tools": [
+        "cargo",
+        "rustc"
+      ],
+      "declared_architectures": [
+        "x64",
+        "x86",
+        "arm64"
+      ],
+      "test_strategy": "cargo test --locked (+ Tauri frontend typecheck/test)",
+      "runtime_dependencies": [
+        "MSVC C++ Runtime",
+        "WebView2 Runtime (Tauri)",
+        "Declared External DLLs/Resources"
+      ],
+      "targets": {
+        "x86": {
+          "support_declared": true,
+          "checks": {
+            "windows_build": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "compiler": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "linker": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "sdk": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "tests": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "portable": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "setup": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "clean_install": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "launch": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "uninstall": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "signed_release": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "remote_integrity": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "upgrade": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "data_preserved": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            }
+          }
+        },
+        "x64": {
+          "support_declared": true,
+          "checks": {
+            "windows_build": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "compiler": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "linker": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "sdk": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "tests": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "portable": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "setup": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "clean_install": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "launch": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "uninstall": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "signed_release": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "remote_integrity": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "upgrade": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "data_preserved": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            }
+          }
+        },
+        "arm64": {
+          "support_declared": true,
+          "checks": {
+            "windows_build": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "compiler": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "linker": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "sdk": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "tests": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "portable": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "setup": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "clean_install": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "launch": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "uninstall": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "signed_release": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "remote_integrity": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "upgrade": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            },
+            "data_preserved": {
+              "status": "not_recorded",
+              "reason": "Bağımsız imzalı kabul kaydı yok."
+            }
+          }
+        }
+      }
+    }
+  },
+  "status_legend": [
+    "verified",
+    "failed",
+    "skipped",
+    "unsupported",
+    "environment_blocked",
+    "not_run",
+    "not_recorded"
+  ],
+  "real_tests_executed_here": false,
+  "publication_authorized": false
+}

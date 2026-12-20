@@ -4,7 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 def test_preview_and_draft_have_distinct_journals():
-    source = (ROOT / 'main.py').read_text(encoding='utf-8')
+    source = (ROOT / 'packpilot_core/ui/settings_github_mixin.py').read_text(encoding='utf-8')
     assert "stages = (['Ön inceleme kanıtlarını yeniden doğrula'" in source
     assert "'GitHub kaynağını karşılaştır', 'Dosya değişikliklerini doğrula'" in source
     assert "'Taslak PR bağlantısını doğrula'" in source

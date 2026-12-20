@@ -137,7 +137,7 @@ class GenericPackagePageMixin:
                         project_type.setText('Windows · Inno Setup')
                         return
                 options = discover_candidates(raw)
-                for project in options['dotnet_projects']:
+                for project in [*options['dotnet_projects'], *options.get('rust_recipes', [])]:
                     recipe_choice.addItem(project, project)
                 if len(options['python_entries']) > 1:
                     selection_note.setText('Birden fazla Python giriş dosyası: ' +
@@ -149,6 +149,8 @@ class GenericPackagePageMixin:
                     selection_note.setText('Python başlangıç dosyası otomatik seçildi.')
                 if len(options['dotnet_projects']) > 1:
                     selection_note.setText('Birden fazla .NET projesi bulundu. Derlenecek projeyi seçmeden devam edilemez.')
+                if len(options.get('rust_recipes', [])) > 1:
+                    selection_note.setText('Birden fazla Cargo hedefi var. Derlenecek hedefi seçin.')
                 kind = preview_project_type(raw)
                 show_python = kind in ('python', 'unknown', 'multiple')
                 entry.setVisible(show_python)
@@ -165,7 +167,7 @@ class GenericPackagePageMixin:
                     if preview['engine'] and not preview['issues']:
                         labels = {'electron-installer-candidate':'Windows Setup', 'web-build-candidate':'Web dağıtımı',
                                   'dotnet-publish-directory-candidate':'Windows uygulaması', 'cpp-build-directory-candidate':'Windows uygulaması',
-                                  'java-package-candidate':'Java uygulaması'}
+                                  'java-package-candidate':'Java uygulaması', 'rust-windows-payload-candidate':'Windows EXE + ZIP / Setup', 'rust-library-archive-candidate':'DLL arşivi', 'rust-wasm-archive-candidate':'Ham WASM arşivi', 'rust-web-archive-candidate':'Rust web ZIP', 'rust-wheel-archive-candidate':'Python wheel ZIP', 'rust-node-archive-candidate':'Node modülü ZIP', 'rust-tauri-bundle-archive-candidate':'Tauri NSIS/MSI ZIP', 'rust-leptos-server-archive-candidate':'Leptos sunucu + site ZIP'}
                         expected_output.setText(f"{preview['engine']} · {labels.get(preview['output_kind'], 'Windows EXE')}")
                     elif preview['selection_required']:
                         expected_output.setText('Birden fazla tarif var · seçim zorunlu')
@@ -184,7 +186,7 @@ class GenericPackagePageMixin:
                 project_type.setText({
                     'python': 'Python', 'electron': 'Electron', 'node': 'Node.js',
                     'web': 'Web uygulaması', 'dotnet': '.NET', 'cpp': 'C / C++',
-                    'java': 'Java', 'browser-extension': 'Tarayıcı eklentisi',
+                    'java': 'Java', 'rust': 'Rust / Cargo', 'browser-extension': 'Tarayıcı eklentisi',
                     'multiple': 'Birden fazla teknoloji algılandı',
                 }.get(kind, 'Proje türü belirlenemedi'))
                 if source_metadata.get('engine'):

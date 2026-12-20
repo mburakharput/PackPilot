@@ -1,4 +1,7 @@
 """Build and verify the local PackPilot source ZIP."""
+import sys as _pp_sys; from pathlib import Path as _pp_Path
+_pp_mod = str(_pp_Path(__file__).resolve().parent / 'packpilot_core' / 'modules')
+if _pp_mod not in _pp_sys.path: _pp_sys.path.insert(0, _pp_mod)
 import argparse
 import hashlib
 import json
@@ -69,6 +72,11 @@ def verify_archive(path, version):
 def package(source, output, version):
     from local_source_prepare import _file_manifest
     files, _ = _file_manifest(source, excluded_root_directories=('test-sonuclari',))
+    from signed_code_overlay import package_python_files
+    package_files = {path.relative_to(source.absolute()).as_posix()
+                     for path in package_python_files(source)}
+    if not package_files.issubset(files):
+        raise ValueError('Python paket kaynakları dosya envanterinde eksik')
     selected = {}
     for name, info in files.items():
         relative = PurePosixPath(name)
@@ -85,6 +93,7 @@ def package(source, output, version):
                 or name in REQUIRED or name in {'requirements-build.txt', 'requirements-test.txt',
                                              'packpilot-tests.json', 'packpilot-package.json', 'update-policy.json', 'package-pilotage-update.pub'}
                 or (relative.parts[:2] == ('.github', 'workflows') and relative.suffix in {'.yml', '.yaml'})
+                or name in package_files
                 or relative.parts[0] in {'assets', 'tests', 'tools'}):
             selected[name] = info['sha256']
     if not REQUIRED.issubset(selected):
@@ -123,7 +132,8 @@ def main():
             return subprocess.run([sys.executable, str(source / 'tools/run_audit_tests.py'),
                                    '-v', *TEST_FILES, '--basetemp', str(Path(temporary) / 'pytest')],
                                   cwd=source, env=env, check=False).returncode
-    for path in source.glob('*.py'):
+    from signed_code_overlay import package_python_files
+    for path in [*source.glob('*.py'), *package_python_files(source)]:
         compile(path.read_bytes(), str(path), 'exec')
     print('Python dosyaları ve sürüm bilgileri doğrulandı.')
     if args.output:

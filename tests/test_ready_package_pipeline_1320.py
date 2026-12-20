@@ -33,10 +33,8 @@ def signed_job(tmp_path):
     record(job, 'test', {'commit': commit, 'report': report.name, 'sha256': sha256(report),
         'tests': 1, 'recipe': describe(source, 'rundows', '1.2.3')})
     artifact = job / 'output' / 'RunDows-1.2.3-Setup-x64.exe'
-    pe = bytearray(256)
-    pe[:2] = b'MZ'
-    pe[60:64] = (128).to_bytes(4, 'little')
-    pe[128:132] = b'PE\x00\x00'
+    from tests.pe_structure_fixture import structured_pe
+    pe = bytearray(structured_pe())
     artifact.write_bytes(pe)
     from common_artifact_receipt import create as receipt
     from tests.schema2_fixture import store_windows_candidate

@@ -60,7 +60,7 @@ def test_local_reuse_needs_matching_content_receipt():
 
 
 def test_no_rerun_via_auto_only_and_no_bypass_of_safety():
-    main=(ROOT/'main.py').read_text(encoding='utf8')
+    main=(ROOT/'packpilot_core/ui/automatic_mode_mixin.py').read_text(encoding='utf8')
     assert 'if can_reuse_verified_test(' in main
     assert "self._continue_automatic_build(pending)" in main
     assert 'self._run_expert_action(\'test\')' in main
@@ -90,4 +90,4 @@ def test_publication_choice_never_approves_release_automatically():
     ledger=SubstepLedger()
     assert not observe_all_stage_events(ledger, 'GitHub release created in test output')
     rows=ledger.rows('expert-release')
-    assert next(x for x in rows if x['key']=='approval')['status']=='İşlem bekleniyor'
+    assert next(x for x in rows if x['key']=='approval')['status']=='Bekliyor'

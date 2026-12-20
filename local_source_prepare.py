@@ -1,4 +1,7 @@
 """Safely copy a user-selected local project into the ephemeral build workspace."""
+import sys as _pp_sys; from pathlib import Path as _pp_Path
+_pp_mod = str(_pp_Path(__file__).resolve().parent / 'packpilot_core' / 'modules')
+if _pp_mod not in _pp_sys.path: _pp_sys.path.insert(0, _pp_mod)
 import json
 import hashlib
 import os
@@ -59,8 +62,12 @@ def _is_link_or_junction(path):
 
 
 def _path_has_link_component(path):
-    path = Path(path).absolute()
-    return any(_is_link_or_junction(item) for item in (path, *path.parents))
+    from path_safety import reject_reparse_path
+    try:
+        reject_reparse_path(Path(path).absolute(), allow_missing=True)
+        return False
+    except (OSError, ValueError):
+        return True
 
 
 def _identity_values(root, profile):
@@ -291,6 +298,7 @@ def _file_manifest(root, *, heartbeat=None, excluded_root_directories=()):
     root = Path(root)
     files = {}
     total_bytes = 0
+    pending_paths = []
     local_packages = _required_local_package_files(root)
     for current, directories, filenames in os.walk(root, topdown=True, followlinks=False):
         current_path = Path(current)
@@ -302,6 +310,10 @@ def _file_manifest(root, *, heartbeat=None, excluded_root_directories=()):
             if _is_link_or_junction(path):
                 raise ValueError('Kaynakta sembolik bağlantı veya junction bulundu; güvenlik için işlem durduruldu')
             relative_dir = path.relative_to(root).as_posix()
+            # Cargo target is a compiler cache, not a source input. Scope the
+            # exclusion to actual Cargo roots so Java target semantics remain intact.
+            if name.casefold() == 'target' and (current_path / 'Cargo.toml').is_file():
+                continue
             if not _is_excluded(name) or any(
                     item.startswith(relative_dir + '/') for item in local_packages):
                 retained.append(name)
@@ -325,20 +337,36 @@ def _file_manifest(root, *, heartbeat=None, excluded_root_directories=()):
                     raise ValueError('Yayın güven dosyası yalnızca Ed25519 açık anahtarı içermeli')
             if not path.is_file():
                 continue
-            before = path.stat()
-            digest = hashlib.sha256()
-            with path.open('rb') as stream:
-                for block in iter(lambda: stream.read(1024 * 1024), b''):
-                    digest.update(block)
-                    if heartbeat is not None:
-                        heartbeat()
-            after = path.stat()
-            if (before.st_size, before.st_mtime_ns, before.st_ino) != (
-                    after.st_size, after.st_mtime_ns, after.st_ino):
-                raise ValueError('Kaynak kopyalanırken dosya değişti; işlem durduruldu')
-            relative = path.relative_to(root).as_posix()
-            files[relative] = {'sha256': digest.hexdigest(), 'size': after.st_size}
-            total_bytes += after.st_size
+            pending_paths.append(path)
+    def _hash_one(path):
+        before = path.stat()
+        digest = hashlib.sha256()
+        with path.open('rb') as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b''):
+                digest.update(block)
+        after = path.stat()
+        if (before.st_size, before.st_mtime_ns, before.st_ino) != (
+                after.st_size, after.st_mtime_ns, after.st_ino):
+            raise ValueError('Kaynak kopyalanırken dosya değişti; işlem durduruldu')
+        return path.relative_to(root).as_posix(), {'sha256': digest.hexdigest(), 'size': after.st_size}
+
+    pending_paths.sort(key=lambda p: p.relative_to(root).as_posix())
+    if len(pending_paths) >= 64:
+        from concurrent.futures import ThreadPoolExecutor
+        workers = min(8, max(2, os.cpu_count() or 4))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for rel, meta in pool.map(_hash_one, pending_paths):
+                files[rel] = meta
+                total_bytes += meta['size']
+                if heartbeat is not None:
+                    heartbeat()
+    else:
+        for path in pending_paths:
+            rel, meta = _hash_one(path)
+            files[rel] = meta
+            total_bytes += meta['size']
+            if heartbeat is not None:
+                heartbeat()
     return files, total_bytes
 
 
@@ -382,7 +410,9 @@ def copy_project(source, destination, *, progress=None):
         ignored_names = set()
         for name in names:
             candidate = (relative / name).as_posix()
-            if _is_excluded(name) and candidate not in selected and not any(
+            if name.casefold() == 'target' and (Path(directory) / 'Cargo.toml').is_file():
+                ignored_names.add(name)
+            elif _is_excluded(name) and candidate not in selected and not any(
                     f.startswith(candidate + '/') for f in selected):
                 ignored_names.add(name)
             # Inside a retained but otherwise excluded directory, only the

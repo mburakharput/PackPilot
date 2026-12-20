@@ -83,10 +83,8 @@ def _setup(tmp_path, *, enrolled_key=None, trusted_key=None):
     artifact_dir = tmp_path / 'output'
     artifact_dir.mkdir()
     artifact = artifact_dir / 'RunDows-1.2.3-Setup-x64.exe'
-    pe = bytearray(256)
-    pe[:2] = b'MZ'
-    pe[60:64] = (128).to_bytes(4, 'little')
-    pe[128:132] = b'PE\x00\x00'
+    from tests.pe_structure_fixture import structured_pe
+    pe = bytearray(structured_pe())
     artifact.write_bytes(pe)
     _store_verified_setup(artifact, APP, VERSION, 'RunDows')
     return source, config, artifact_dir, artifact, trusted_key
@@ -187,10 +185,8 @@ def test_mediassist_uses_its_existing_asset_prefix_tag_and_manifest_contract(tmp
     output = tmp_path / 'mediassist-output'
     output.mkdir()
     artifact = output / f'MediAsist-{version}-Setup-x64.exe'
-    pe = bytearray(256)
-    pe[:2] = b'MZ'
-    pe[60:64] = (128).to_bytes(4, 'little')
-    pe[128:132] = b'PE\x00\x00'
+    from tests.pe_structure_fixture import structured_pe
+    pe = bytearray(structured_pe())
     artifact.write_bytes(pe)
     _store_verified_setup(artifact, app, version, 'MediAsist')
     evidence = automatic_signing.sign_candidate(app, source, output, config,

@@ -1,4 +1,5 @@
 """Theme extraction contracts and frozen r88 color values."""
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 from theme_tokens import colors_for_theme, ThemeColors
 
@@ -26,7 +27,7 @@ def test_theme_tokens_are_immutable_and_stable():
 
 
 def test_theme_change_keeps_widget_update_and_qss_in_main_window():
-    source = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
+    source = read_window_sources(__file__)
     assert 'from theme_tokens import colors_for_theme' in source
     assert 'bg, surface, foreground, muted, accent, border, sidebar, hover, button_hover, button_press = colors_for_theme(dark)' in source
     assert 'self.setStyleSheet(build_main_stylesheet(' in source

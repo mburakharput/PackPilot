@@ -1,10 +1,11 @@
 """R88: result stays within journal, never replaces automatic home."""
+from ui_contract_sources import WINDOW_MIXINS
 from pathlib import Path
 from operation_result_summary import stage_summary
 
 SOURCE = "\n".join(
     (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', 'operation_journal_setup.py', 'worker_event_handlers.py')
+    for filename in ('main.py', *WINDOW_MIXINS, 'operation_journal_setup.py', 'worker_event_handlers.py')
 )
 WORKER = (Path(__file__).resolve().parents[1] / 'worker_event_handlers.py').read_text('utf-8')
 

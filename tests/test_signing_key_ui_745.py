@@ -1,7 +1,8 @@
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = (ROOT / 'main.py').read_text(encoding='utf-8')
+SOURCE = read_window_sources(__file__)
 CONTROLS_SOURCE = (ROOT / 'source_tool_controls.py').read_text(encoding='utf-8')
 
 

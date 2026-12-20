@@ -5,10 +5,8 @@ from build_receipt import sha256
 
 
 def _pe(path, payload):
-    raw = bytearray(128)
-    raw[:2] = b'MZ'
-    raw[0x3c:0x40] = (64).to_bytes(4, 'little')
-    raw[64:68] = b'PE\x00\x00'
+    from tests.pe_structure_fixture import structured_pe
+    raw = bytearray(structured_pe())
     path.write_bytes(raw + payload)
 
 

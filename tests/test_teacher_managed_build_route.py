@@ -119,10 +119,8 @@ def test_teacher_installer_must_have_independent_schema2_receipt_before_staging(
     from build_receipt import ReceiptError
     candidate = resolve_candidate(tmp_path, 'ogretmen-asistani', '1.0.1')
     candidate.parent.mkdir()
-    pe = bytearray(256)
-    pe[:2] = b'MZ'
-    pe[60:64] = (128).to_bytes(4, 'little')
-    pe[128:132] = b'PE\x00\x00'
+    from tests.pe_structure_fixture import structured_pe
+    pe = bytearray(structured_pe())
     candidate.write_bytes(pe)
     with pytest.raises(ReceiptError, match='schema=2'):
         receipt(candidate, 'ogretmen-asistani', '1.0.1', kind='windows')

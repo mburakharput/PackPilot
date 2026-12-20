@@ -37,7 +37,7 @@ def test_first_release_approval_is_bound_to_selected_mode(monkeypatch):
 
 
 def test_first_publication_checks_history_before_remote_edit(monkeypatch):
-    data = {'app': 'demo', 'repository': 'owner/releases', 'tag': 'Demo-v1.0.0'}
+    data = {'app': 'demo', 'repository': 'owner/releases', 'tag': 'Demo-v1.0.0', 'version': '1.0.0'}
     calls = []
     monkeypatch.setattr('common_release_final.verify', lambda _, *, draft, api: {'draft': draft})
     monkeypatch.setattr('common_release_final.recheck', lambda _: None)

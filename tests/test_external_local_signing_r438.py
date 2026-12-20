@@ -1,3 +1,4 @@
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 import hashlib
 import pytest
@@ -74,14 +75,14 @@ def test_external_sign_identity_suggestion():
 
 
 def test_external_sign_prompt_has_editable_filename_suggestion():
-    source = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8-sig')
+    source = read_window_sources(__file__)
     assert 'QLineEdit.EchoMode.Normal, suggest_external_identity(artifact)' in source
     assert source.count('preferred_signing_folder(self)') >= 2
 
 
 def test_external_sign_operation_uses_validated_identity_without_registered_app():
     """An imported package must not be blocked by the registered-app selector."""
-    main = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8-sig')
+    main = read_window_sources(__file__)
     operation = (Path(__file__).resolve().parents[1] / 'worker_operation_start.py').read_text(encoding='utf-8-sig')
     assert "'Dış paketin yalnızca yerel Ed25519 imzalanması'," in main
     assert 'workflow_stages=EXTERNAL_SIGN_STAGES, release_app=app)' in main

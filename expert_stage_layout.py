@@ -5,115 +5,10 @@ from PySide6.QtGui import QPixmap, QIcon, QPainter, QPainterPath, QPen, QColor
 from PySide6.QtWidgets import (QWidget, QLabel, QPushButton, QVBoxLayout,
                               QHBoxLayout, QGridLayout, QFormLayout, QScrollArea, QFrame, QSizePolicy, QComboBox, QLineEdit, QCheckBox, QFileDialog)
 
-# Storage indices are retained for legacy handlers. Visible order is the catalog order.
-STAGES = (
-    (1, 'expert-source', 'Kaynak Yönetimi', 'Kaynağı alın ve dosyaları kontrol edin.'),
-    (0, 'expert-config', 'Proje Yapılandırması', 'Uygulama kaydı ve derleme tarifini düzenleyin.'),
-    (7, 'expert-customize', 'Paket Yapılandırması', 'Paket kimliği, görünüm, kurulum ve çıktı ayarlarını yönetin.'),
-    (2, 'expert-test', 'Proje Testleri', 'Kaynak kod testlerini çalıştırın ve sonuçlarını doğrulayın.'),
-    (3, 'expert-build', 'Derleme Merkezi', 'Test edilmiş kaynaktan ortak motorla derleyin.'),
-    (4, 'expert-package', 'Paketleme Merkezi', 'Çıktıyı, dosya bütünlüğünü ve bağlı kanıtları inceleyin.'),
-    (5, 'expert-sign', 'İmza ve Güvenlik', 'Mevcut anahtarı koruyun; yalnız doğrulanmış paketi imzalayın.'),
-    (6, 'expert-release', 'GitHub Yayını', 'Önce hazırlık, ardından taslak ve uzak doğrulama; son yayın ayrı açık onay ister.'),
+from packpilot_core.ui.stage_chrome import (
+    STAGES, STAGE_GUIDANCE, disclosure_title, add_stage_guidance,
+    CrispProgressDot, StagePage,
 )
-
-
-def disclosure_title(title, expanded=False):
-    """One chevron vocabulary across the seven stage tool groups."""
-    return title + ('  ▴' if expanded else '  ▾')
-
-
-# The seven stages use one consistent instructional contract. The instructions
-# describe the current stage only; they never count preparation as evidence.
-STAGE_GUIDANCE = {
-    'expert-source': (
-        'Kaynağı seç',
-        'Yerel klasör veya ZIP/RAR/7z arşivi seçin; isterseniz GitHub kaynağını kullanın.',
-        'Kaynak bütünlüğünü kontrol edin. Test, derleme ve yayın burada başlamaz.',
-        'Kaynak hazırsa Proje Yapılandırması sekmesine geçin.',
-    ),
-    'expert-config': (
-        'Proje bilgilerini doğrula',
-        'Önceki aşamada seçilen kaynağın teknolojisini, giriş dosyasını ve derleme tarifini inceleyin.',
-        'Yayıncıyı ve uygulama kimliğini kontrol edin. Hedef sürümü Paket Yapılandırması’nda belirleyin.',
-        'Proje hazırsa Paket Yapılandırması aşamasına geçin.',
-    ),
-    'expert-customize': (
-        'Paket tercihlerini ayarla',
-        'Seçilen hedef sürümü, kurulum tercihlerini ve çıktı klasörünü düzenleyin.',
-        'Desteklenmeyen tercihler derlemeden önce açıklanır; kaynak aslına dokunulmaz.',
-        'Kaydedip Proje Testleri aşamasına geçin.',
-    ),
-    'expert-test': (
-        'Testleri çalıştır ve kanıtı incele',
-        'Yapılandırılan projenin testlerini mevcut ortak test motoruyla çalıştırın.',
-        'Sonuç, atlanan testler ve süreç çıkış kodunu kontrol edin; eksik kanıt başarı değildir.',
-        'Test kanıtı doğrulandıysa Derleme Merkezi sekmesine geçin.',
-    ),
-    'expert-build': (
-        'EXE derle',
-        'Test edilen proje ve mevcut derleme tarifini kullanın; yeni kaynak seçmeniz gerekmez.',
-        'EXE derlemesini başlatın ve çıktıyı gerçek derleme kanıtıyla doğrulayın.',
-        'EXE hazırsa Paketleme Merkezi sekmesinde dağıtım biçimini seçin.',
-    ),
-    'expert-package': (
-        'Paket biçimini seç',
-        'Windows Setup, taşınabilir paket veya otomatik seçimi belirleyin.',
-        'Önceki aşamalardaki kaynak ve proje bilgilerini kullanarak paketi hazırlayın; eksikler varsa ilgili aşamaya dönün.',
-        'Paket ve hash kanıtları hazırsa İmza ve Güvenlik sekmesine geçin.',
-    ),
-    'expert-sign': (
-        'Paketi doğrula ve imzala',
-        'Mevcut güvenilir imza anahtarını ve seçili uygulamanın kimliğini doğrulayın.',
-        'Yalnız doğrulanmış paketi imzalayın; imzayı ve dosya özetini bağımsız denetleyin.',
-        'İmzalı paket hazırsa isteğe bağlı olarak GitHub Yayını sekmesine geçin.',
-    ),
-    'expert-release': (
-        'Yayını hazırla',
-        'İmzalı ve doğrulanmış paketin hedef deposunu, sürümünü ve dosya özetlerini inceleyin.',
-        'Önce taslak ve uzak doğrulamayı tamamlayın; doğrudan yayın yapmayın.',
-        'Gerçek yayın yalnız somut dosyalara bağlı ayrı açık nihai onayla başlar.',
-    ),
-}
-
-
-def add_stage_guidance(container, route):
-    """A compact purpose line and optional help, never a large instruction wall."""
-    guide = QFrame()
-    guide.setObjectName('expertStageGuidance')
-    steps = QVBoxLayout(guide)
-    steps.setContentsMargins(12, 8, 12, 8)
-    steps.setSpacing(6)
-    heading, first, second, next_step = STAGE_GUIDANCE[route]
-    title = QLabel('BU AŞAMADA · ' + heading)
-    title.setObjectName('expertStageGuidanceTitle')
-    title.setWordWrap(True)
-    steps.addWidget(title)
-    disclosure = QPushButton('Ne yapacağım?  ▾')
-    disclosure.setObjectName('expertGuidanceDisclosure')
-    disclosure.setProperty('buttonRole', 'compact')
-    details = QWidget()
-    details_layout = QVBoxLayout(details)
-    details_layout.setContentsMargins(0, 0, 0, 0)
-    for number, instruction in enumerate((first, second), 1):
-        label = QLabel(f'{number}. {instruction}')
-        label.setObjectName(f'expertStageInstruction{number}')
-        label.setWordWrap(True)
-        label.setTextFormat(Qt.PlainText)
-        details_layout.addWidget(label)
-    next_label = QLabel('SONRAKİ ADIM · ' + next_step)
-    next_label.setObjectName('expertStageNextStep')
-    next_label.setWordWrap(True)
-    details_layout.addWidget(next_label)
-    details.hide()
-    disclosure.clicked.connect(lambda checked=False: (
-        details.setVisible(not details.isVisible()),
-        disclosure.setText('Yönergeleri gizle  ▴' if details.isVisible() else 'Ne yapacağım?  ▾')))
-    steps.addWidget(disclosure, 0, Qt.AlignLeft)
-    steps.addWidget(details)
-    container.addWidget(guide)
-    return guide
-
 
 def button_grid(host, parent, buttons):
     grid = QGridLayout()
@@ -128,43 +23,6 @@ def button_grid(host, parent, buttons):
         button.show()
     host._responsive_grids.append((grid, list(buttons)))
     return grid
-
-
-class CrispProgressDot(QPushButton):
-    """Draw completed checkmarks as DPI-scalable vector paths, not font glyphs."""
-    def paintEvent(self, event):
-        super().paintEvent(event)
-        if not self.property('completedStageDot'):
-            return
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing, True)
-        painter.setRenderHint(QPainter.SmoothPixmapTransform, True)
-        painter.setPen(QPen(QColor('#ffffff'), 3.0, Qt.SolidLine,
-                            Qt.RoundCap, Qt.RoundJoin))
-        path = QPainterPath()
-        x, y = self.width() / 2, self.height() / 2
-        path.moveTo(x - 8, y + 0.5)
-        path.lineTo(x - 2.5, y + 6)
-        path.lineTo(x + 8, y - 6)
-        painter.drawPath(path)
-
-
-class StagePage(QWidget):
-    """Keep primary actions and navigation outside the scrolling tool area."""
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        compact = self.height() < 300
-        for label in getattr(self, '_compact_labels', ()):
-            label.setVisible(not compact)
-
-    def widget(self):
-        return self._scroll.widget()
-
-    def viewport(self):
-        return self._scroll.viewport()
-
-    def verticalScrollBar(self):
-        return self._scroll.verticalScrollBar()
 
 
 def create_stage(host, navigation, title, controls, *, extra=None, note=None):
@@ -453,7 +311,7 @@ def create_stage(host, navigation, title, controls, *, extra=None, note=None):
     field_layout = QVBoxLayout(field_area)
     field_layout.setContentsMargins(0, 0, 0, 0)
     field_layout.setSpacing(12)
-    if route in ('expert-config', 'expert-customize', 'expert-package'):
+    if route in ('expert-config', 'expert-customize', 'expert-build', 'expert-package'):
         content.addWidget(field_area)
     # r217: approved inline expandable full-width bar; the 12 groups are
     # shown directly below it, not in a second window.
@@ -662,10 +520,10 @@ def finish_stages(host):
             reason.setObjectName('expertSigningRequirement')
             reason.setWordWrap(True)
             section['signing_requirement'] = reason
-        if index == 4:
-            # The old dialog is no longer a prerequisite for Expert Mode.
-            # Source is selected in 1, metadata in 2, build preferences in 4;
-            # only output selection and the actual package action live in 5.
+        if index == 3:
+            # Stage 5 (Derleme Merkezi) is the single authoritative Build + Package screen:
+            # output format, output folder, and the primary 'Derle ve Paketi Hazırla' action
+            # all live here so users never face two duplicate compile/package buttons.
             package_format = QComboBox()
             package_format.setObjectName('expertPackageOutputFormat')
             package_format.setAccessibleName('Paketleme çıktı biçimi')
@@ -673,8 +531,6 @@ def finish_stages(host):
             package_format.addItem('Windows kurulum dosyası (Setup.exe)', 'setup')
             package_format.addItem('Taşınabilir paket (Portable)', 'portable')
             package_format.setFixedSize(520, 44)
-            # configured_output_root is strict for builds; startup_output_root
-            # is the safe read-only UI fallback when a build folder was deleted.
             from output_paths import desktop_path, startup_output_root
             from pathlib import Path
             desktop = desktop_path()
@@ -725,24 +581,43 @@ def finish_stages(host):
             section['field_layout'].addWidget(settings)
             host.expert_package_output_folder = folder
             section['package_format_choice'] = package_format
+            # Mirror reference on sections[4] for backwards-compatible context/workflow readers.
+            sections[4]['package_format_choice'] = package_format
             package_format.currentIndexChanged.connect(lambda _index: refresh_context(host))
-            prepare = QPushButton('Paketi hazırla')
+            prepare = QPushButton('Derle ve Paketi Hazırla')
             prepare.setObjectName('expertPackagePrepareButton')
-            prepare.setToolTip('İlk aşamada seçilen kaynak ve ikinci aşamadaki proje ayarlarıyla paketi hazırla; başlamadan açık onay iste.')
+            prepare.setToolTip('Test edilmiş kaynaktan derleme ve paketlemeyi tek adımda çalıştır; başlamadan açık onay iste.')
             prepare.clicked.connect(host._start_expert_stage_package)
             buttons = [prepare]
-            # Existing receipt, hash and test-evidence inspection is retained
-            # in this stage, but not confused with the create-package action.
+        if index == 4:
+            # Stage 6 (Paketleme Merkezi) is strictly Output & Evidence Verification —
+            # never re-runs compilation. Users inspect SHA-256/receipts, open the
+            # output folder, or continue directly to Stage 7 (Signing).
             review = host.local_package_review
             for grid, members in host._responsive_grids:
                 if review in members:
                     grid.removeWidget(review)
                     members.remove(review)
             review.setText('Paket ve kanıt durumunu incele')
-            review.setObjectName('secondaryButton')
-            review.setFixedSize(320, 44)
-            section['advanced'].addWidget(review)
+            review.setToolTip('Üretilen EXE/Setup çıktısının SHA-256, mimari ve test/derleme makbuzlarını doğrula.')
             review.show()
+            open_folder_btn = QPushButton('Çıktı klasörünü aç')
+            open_folder_btn.setObjectName('expertPackageOpenOutputButton')
+            open_folder_btn.setToolTip('Paketin kaydedildiği çıktı klasörünü Dosya Gezgini’nde aç.')
+            def _open_expert_output_dir(_checked=False):
+                from PySide6.QtCore import QUrl
+                from PySide6.QtGui import QDesktopServices
+                from pathlib import Path
+                out_text = host.expert_package_output_folder.text().strip() if hasattr(host, 'expert_package_output_folder') else ''
+                target_dir = Path(out_text) if out_text else Path.home()
+                if target_dir.is_dir():
+                    QDesktopServices.openUrl(QUrl.fromLocalFile(str(target_dir)))
+            open_folder_btn.clicked.connect(_open_expert_output_dir)
+            go_sign_btn = QPushButton('İmza aşamasına geç')
+            go_sign_btn.setObjectName('expertPackageProceedToSignButton')
+            go_sign_btn.setToolTip('Doğrulanan çıktı ile 7. Aşama (İmza ve Güvenlik) ekranına geç.')
+            go_sign_btn.clicked.connect(lambda _checked=False: host._select_stage(5))
+            buttons = [review, open_folder_btn, go_sign_btn]
         if index == 6:
             prepare_release = QPushButton('Bu paketle yayına hazırlan')
             prepare_release.clicked.connect(host._open_release_preparation)
@@ -1113,8 +988,9 @@ def refresh_context(host):
     pending = getattr(host, '_expert_source_pending', False)
     error = getattr(host, '_expert_source_error', False)
     last_test = getattr(host, '_expert_last_test', None)
-    tested = (last_test[2] if last_test and last_test[:2] ==
-              (context, getattr(host, '_expert_source_commit', '')) else None)
+    from core_workflow_evidence import TestState, bound_test_state
+    test_state = bound_test_state(last_test, context, getattr(host, '_expert_source_commit', ''), legacy=True)
+    tested = last_test[2] if test_state is not TestState.MISSING else None
     for button in host.stage_panels[3][1].findChildren(QPushButton):
         if button.property('expertAction') == 'build':
             button.setText('Paketi Derle ve Doğrula' if app else 'Derle ve paketle')
@@ -1291,9 +1167,11 @@ def refresh_context(host):
                 elif field == 'Test kapsamı':
                     display = 'Proje testleri / bağımsız Windows testleri'
                 elif field == 'Test sonucu':
-                    display = ('Son çalıştırma başarılı' if tested == 0 else
-                               'Son çalıştırma durduruldu' if tested == 130 else
-                               'Son çalıştırma başarısız' if tested is not None else 'Henüz çalıştırılmadı')
+                    display = {TestState.PASSED: 'Son çalıştırma başarılı',
+                               TestState.CANCELLED: 'Son çalıştırma durduruldu',
+                               TestState.DEFERRED: 'Derleme sırasında test gerekli',
+                               TestState.FAILED: 'Son çalıştırma başarısız',
+                               TestState.MISSING: 'Henüz çalıştırılmadı'}[test_state]
                 else:
                     display = (f'Son test günlüğü · çıkış kodu {tested}' if tested is not None
                                else 'Test çıktısı ve çıkış kodu henüz yok')
@@ -1555,8 +1433,8 @@ def organize_advanced_tools(host):
             'expert-config': 'Yayıncı profili ve diğer bilgiler',
             'expert-customize': 'Ek paket özelleştirmeleri',
             'expert-test': 'Ek test ayarları ve kanıtlar',
-            'expert-build': 'Çalıştırma seçenekleri ve derleme ayrıntıları',
-            'expert-package': 'Paketleme ön kontrolleri ve ek araçlar',
+            'expert-build': 'Derleme ve paketleme seçenekleri ve ayrıntıları',
+            'expert-package': 'Çıktı doğrulama ön kontrolleri ve ek araçlar',
             'expert-sign': 'Anahtar durumu ve imza kanıtları',
             'expert-release': 'Yayın kanıtları ve diğer kontroller',
         }

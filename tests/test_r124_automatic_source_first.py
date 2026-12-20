@@ -1,14 +1,32 @@
 """Automatic Mode's source-first UX and shared source inspection contracts."""
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 import ast
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = (ROOT / 'main.py').read_text(encoding='utf-8')
+SOURCE = read_window_sources(__file__)
 TREE = ast.parse(SOURCE)
 
 
+def test_prepare_publish_retries_selected_local_source_with_visible_version():
+    from unittest.mock import Mock
+    from release_workflow_actions import ReleaseWorkflowActionsMixin
+    context = ('mediasist', 'computer', 'MediAsist.zip')
+    host = Mock(thread=None, _expert_profile_key=context, _expert_source_error=False,
+                _expert_source_pending=False)
+    host._expert_profile_context.return_value = context
+    host._automatic_stages = dict(context=context, phase='source', release=True, version='')
+    host.automatic_version_input.text.return_value = '2026.10.29.1'
+    ReleaseWorkflowActionsMixin._automatic_prepare_publish(host)
+    assert host._automatic_stages['version'] == '2026.10.29.1'
+    host._automatic_source_ready.assert_called_once_with(context)
+    host._start_automatic_stages.assert_not_called()
+
+
 def method_body(name):
-    locations = [('main.py', 'MainWindow'), ('main_page_builders.py', 'MainPageBuildersMixin'),
+    locations = [('packpilot_core/ui/automatic_mode_mixin.py', 'AutomaticModeMixin'),
+                 ('packpilot_core/ui/expert_source_mixin.py', 'ExpertSourceMixin'),
+                 ('main.py', 'MainWindow'), ('main_page_builders.py', 'MainPageBuildersMixin'),
                  ('generic_package_page.py', 'GenericPackagePageMixin'),
                  ('worker_event_handlers.py', 'WorkerEventHandlersMixin'),
                  ('expert_profile_actions.py', 'ExpertProfileActionsMixin'),

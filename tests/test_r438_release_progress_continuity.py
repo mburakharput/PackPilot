@@ -61,11 +61,40 @@ def test_missing_or_mismatched_release_receipt_never_paints_green():
                    target=target, draft=False, stages=PUBLISH_STAGES) is None
 
 
+def test_fixed_release_rows_follow_the_bound_receipt_across_worker_sessions():
+    import json
+    from release_progress_ui import verified_release_completion
+    from workflow_substep_journal import SubstepLedger
+    from automatic_active_stage_journal import compact_snapshot
+
+    target = ('owner/releases', 'PackPilot-v1.3.28')
+    def close(**fields):
+        receipt = dict(app='packpilot', version='1.3.28', repository=target[0],
+                       tag=target[1], verified=True, **fields)
+        return verified_release_completion(
+            ['UNIVERSAL_RELEASE_VERIFIED=' + json.dumps(receipt)], app='packpilot',
+            version='1.3.28', target=target, draft=fields['draft'],
+            stages=DRAFT_STAGES if fields['draft'] else PUBLISH_STAGES)['substeps']
+
+    assert set(close(draft=True)) == {'target', 'draft'}
+    assert set(close(draft=False)) == {'target', 'verify'}
+    windows = {'status': 'verified', 'artifact_sha256': 'a' * 64}
+    for first in (True, False):
+        rows = close(draft=False, first_release=first, windows_test=windows)
+        ledger = SubstepLedger()
+        for key, detail in rows.items():
+            ledger.set('expert-release', key, 'Tamamlandı', detail)
+        visible = compact_snapshot(ledger, 'expert-release')['rows']
+        assert [item['status'] for item in visible] == ['Tamamlandı'] * 5
+        assert rows['mode'] == ('İlk yayın' if first else 'Güncelleme')
+    assert 'draft' not in close(draft=False, first_release=True, reconciled=True, windows_test=windows)
+
+
 def test_gui_finalization_sets_receipt_based_footer_and_clears_stale_context():
     from pathlib import Path
     events = Path('worker_event_handlers.py').read_text(encoding='utf8')
     start = Path('worker_operation_start.py').read_text(encoding='utf8')
-    main = Path('main.py').read_text(encoding='utf8')
+    main = Path('packpilot_core/ui/journal_progress_mixin.py').read_text(encoding='utf8')
     assert "self.progress_phase_title.setText(release_close['heading'])" in events
     assert 'self._release_verified_completion = release_close' in events
     assert 'self._release_verified_completion = None' in start

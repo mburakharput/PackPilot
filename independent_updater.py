@@ -3,6 +3,9 @@
 This helper is source-mode only until shipped as a separately signed executable.
 It never downloads a key, kills Package Pilotage, or weakens verification.
 """
+import sys as _pp_sys; from pathlib import Path as _pp_Path
+_pp_mod = str(_pp_Path(__file__).resolve().parent / 'packpilot_core' / 'modules')
+if _pp_mod not in _pp_sys.path: _pp_sys.path.insert(0, _pp_mod)
 import argparse
 import ctypes
 from ctypes import wintypes
@@ -55,6 +58,8 @@ def install(directory, parent_pid, *, approved=False, ready_file=None, ready_tok
     artifact = verify_staged(policy, current, directory)
     with locked_artifact(artifact, kernel=kernel):
         verify_staged(policy, current, directory)
+        from windows_pe_structure import validate_pe_structure
+        validate_pe_structure(artifact)
         # No shell, elevated command strings, silent flags, or untrusted arguments.
         result = subprocess.run([str(artifact)], cwd=str(artifact.parent), check=False)
         if result.returncode != 0:

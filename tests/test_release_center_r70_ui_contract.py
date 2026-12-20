@@ -3,18 +3,19 @@ from ui_contract_sources import read_ui_contract
 
 import ast
 from pathlib import Path
+from ui_contract_sources import read_contract_module
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def source(name):
-    return (ROOT / name).read_text(encoding='utf-8')
+    return read_contract_module(__file__, name)
 
 
 def method(name):
     tree = ast.parse(source('release_center_panel.py'))
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'ReleaseCenterPanel')
-    return next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == name)
+    return next(n for n in [v for owner in tree.body if isinstance(owner, ast.ClassDef) and owner.name.startswith("ReleaseCenter") for v in owner.body] if isinstance(n, ast.FunctionDef) and n.name == name)
 
 
 def test_release_selector_uses_the_same_active_catalog_as_automatic_and_expert():

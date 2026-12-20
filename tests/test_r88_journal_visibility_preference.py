@@ -1,9 +1,10 @@
 """Obsolete journal height choice is replaced by a startup visibility preference."""
+from ui_contract_sources import WINDOW_MIXINS
 from pathlib import Path
 
 MAIN = "\n".join(
     (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', 'main_page_builders.py', 'operation_journal_setup.py', 'worker_operation_start.py')
+    for filename in ('main.py', *WINDOW_MIXINS, 'main_page_builders.py', 'operation_journal_setup.py', 'worker_operation_start.py')
 )
 
 

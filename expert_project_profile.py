@@ -29,8 +29,11 @@ def inspect_profile(source, *, mode='computer', include_icon=False, component=No
     if mode == 'github':
         from github_repository_preview import preview_repository
         preview = preview_repository(raw, include_icon=True) if include_icon else preview_repository(raw)
-        if '_source_components' in preview:
-            data['_source_components'] = preview['_source_components']
+        # Preserve the authoritative application choices, including an empty
+        # list. Raw manifest roots are diagnostics, not selectable applications.
+        for key in ('_source_components', '_application_components', '_rust_recipe_choices'):
+            if key in preview:
+                data[key] = preview[key]
         if preview.get('_auto_component'):
             data['_auto_component'] = preview['_auto_component']
         if isinstance(preview.get('_source_intelligence'), dict):
@@ -85,7 +88,7 @@ def inspect_profile(source, *, mode='computer', include_icon=False, component=No
         value = known.get(key)
         if isinstance(value, str):
             data[key] = value.strip()
-    for key in ('_native_name', '_source_intelligence', '_source_components', '_auto_component', '_component_root', '_profile_conflicts', '_metadata_partial', '_recipe_warning', '_version_editable',
+    for key in ('_native_name', '_source_intelligence', '_source_components', '_application_components', '_auto_component', '_component_root', '_profile_conflicts', '_metadata_partial', '_recipe_warning', '_version_editable',
                 '_discovered_build_plan', '_discovered_test_plan'):
         if key in known:
             data[key] = known[key]
@@ -121,12 +124,14 @@ def inspect_profile(source, *, mode='computer', include_icon=False, component=No
             data['_build_recipe_label'] = recipe['build']
     except (OSError, ValueError, TypeError, KeyError, UnicodeError) as exc:
         data['_recipe_warning'] = str(exc)[:180]
-    if path.exists() and not known.get('composite') and '_source_intelligence' not in known:
+    if known.get('_rust_recipe_choices'):
+        data['_rust_recipe_choices'] = known['_rust_recipe_choices']
+    if path.exists() and not known.get('composite') and ('_source_intelligence' not in known or known.get('_rust_recipe_choices')):
         try:
             from source_candidates import discover_candidates
             options = discover_candidates(raw)
             entries = options.get('python_entries') or ()
-            recipes = options.get('dotnet_projects') or ()
+            recipes = options.get('dotnet_projects') or options.get('rust_recipes') or ()
             if len(entries) == 1 and not data['entry']:
                 data['entry'] = str(entries[0])
             if len(recipes) == 1 and not data['recipe']:

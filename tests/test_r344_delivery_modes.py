@@ -5,9 +5,10 @@ from delivery_mode_policy import (LABELS, choose_delivery, current_generic_capab
 
 
 def test_five_exact_modes_default_auto():
-    assert [code for _, code in LABELS] == ['auto', 'delta', 'patch_exe', 'full', 'full_patch']
+    assert [code for _, code in LABELS] == ['auto', 'portable_exe', 'delta', 'patch_exe', 'full', 'full_patch']
     assert saved_mode({}) == 'auto'
     assert choose_delivery('auto', current_generic_capabilities()) == ('full',)
+    assert choose_delivery('portable_exe', current_generic_capabilities()) == ('portable_exe',)
 
 
 @pytest.mark.parametrize('mode', ['delta', 'patch_exe', 'full_patch'])

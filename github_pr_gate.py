@@ -2,6 +2,9 @@
 
 No merge, push, release or branch mutation is performed by this module.
 """
+import sys as _pp_sys; from pathlib import Path as _pp_Path
+_pp_mod = str(_pp_Path(__file__).resolve().parent / 'packpilot_core' / 'modules')
+if _pp_mod not in _pp_sys.path: _pp_sys.path.insert(0, _pp_mod)
 import argparse
 import json
 import subprocess
@@ -27,6 +30,16 @@ def assess_pr(data):
     if data.get('mergeable') != 'MERGEABLE':
         reasons.append('Birleştirilebilirlik doğrulanmadı')
     return not reasons, reasons
+
+
+def check_source_secrets_before_pr(source_dir):
+    """Fail closed before PR preview or publication if leaked secrets exist."""
+    from packpilot_core.services.security_service import scan_secrets
+    report = scan_secrets(source_dir, offline_mode=True)
+    if report.blocked:
+        details = '; '.join(f'{f.path}: {f.message}' for f in report.findings[:5])
+        raise ValueError('PR önizleme/yayın gizli bilgi tespiti nedeniyle engellendi: ' + details)
+    return report
 
 
 def read_pr(app, number, *, run=subprocess.run):

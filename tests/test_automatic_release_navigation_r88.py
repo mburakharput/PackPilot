@@ -31,7 +31,7 @@ def test_automatic_navigation_takes_precedence_even_if_source_flag_is_present():
     assert "'automatic' if automatic else 'release-center' if release_source else 'package'" in text
 
 def test_release_center_explicit_source_route_remains():
-    release_source = (ROOT / "release_center_panel.py").read_text(encoding="utf-8")
+    release_source = (ROOT / "packpilot_core/ui/release_center_source_mixin.py").read_text(encoding="utf-8")
     assert 'self.host._start_automatic_stages(release=True,' in release_source
 
 

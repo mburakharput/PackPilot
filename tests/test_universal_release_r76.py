@@ -176,6 +176,8 @@ def test_first_release_key_provisioning(tmp_path, monkeypatch, previous_release)
         chosen = tmp_path / 'chosen-keys'
         chosen.mkdir()
         trust = provision_release_trust(tmp_path, settings, package, key_directory=chosen, api=api)
+        entry = json.loads(Path(trust['profile']).read_text(encoding='utf-8'))['applications'][app]
+        assert entry['release_tag'].replace('{version}', version) == target.tag
         assert trust == resolve_release_trust(tmp_path, {}, app, settings=settings)
         record = key_status(settings, app)
         assert Path(record['path']).parent == chosen
@@ -306,3 +308,26 @@ def test_pending_release_candidates_keep_other_apps_and_versions():
     assert candidates(config) == [second, first]
     assert finish(config, 'demo', second['sha256'])
     assert candidates(config) == [first]
+def test_existing_mediasist_checks_version_before_key_enrollment(tmp_path, monkeypatch):
+    import release_preparation_dialog as dialog
+    import release_version_guard as guard
+    app = 'gh-mburakharput-mediasist'
+    target = SimpleNamespace(tag='MediAsist-v10.29.0', release_repository='owner/releases')
+    package = dict(app=app, version='10.29.0', destination=target, sha256='a'*64,
+                   artifact=tmp_path/'Setup.exe', updater_contract='mediasist')
+    receipt = {'delivery': {'app_id': 'sample'}}
+    (tmp_path/'source').mkdir()
+    (tmp_path/'source'/'release-config.json').write_text(json.dumps(dict(
+        asset_prefix='MediAsist', tag_prefix='MediAsist-v', repository='owner/releases',
+        signing_public_key='01'*32)), encoding='utf-8')
+    monkeypatch.setattr(universal_release, 'package_evidence', lambda _: (package, receipt, {}, tmp_path))
+    def existing(*args, **kwargs):
+        raise guard.ExistingReleaseError('existing')
+    monkeypatch.setattr(guard, 'require_first_release', existing)
+    monkeypatch.setattr(guard, 'layout', lambda *_: SimpleNamespace(tag='MediAsist-v0.0.0',
+                                                                    release_repository='owner/releases'))
+    api = lambda *_: json.dumps([dict(tag_name='MediAsist-v2026.10.28.2', draft=False, prerelease=False)])
+    settings = tmp_path/'settings.json'
+    with pytest.raises(ValueError, match='ileri olmalı'):
+        dialog.provision_release_trust(tmp_path, settings, package, api=api)
+    assert not settings.exists()

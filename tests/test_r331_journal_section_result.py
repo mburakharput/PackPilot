@@ -1,16 +1,17 @@
 """Regression: compact journal identifies its section and its actual outcome."""
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 def test_section_heading_is_visible_in_compact_mode():
-    main = (ROOT / "main.py").read_text(encoding="utf-8")
+    main = read_window_sources(__file__)
     assert "self.journal_stage_heading.setVisible(compact and not report_open)" in main
     assert "ANA AŞAMA · {section}" in main
     setup = (ROOT / "operation_journal_setup.py").read_text(encoding="utf-8")
     assert "self.journal_stage_heading.setFixedHeight(20)" in setup
 
 def test_running_and_finished_states_are_named_not_generic():
-    main = (ROOT / "main.py").read_text(encoding="utf-8")
+    main = read_window_sources(__file__)
     # Running work is identified by the active stage and its real progress;
     # the old redundant "{section} devam ediyor…" message was intentionally removed.
     # Check the live wiring rather than matching obsolete presentation copy.

@@ -3,6 +3,9 @@
 GitHub's artifact digest protects transfer consistency; it is NOT an independent
 attestation of build integrity or permission to sign or publish.
 """
+import sys as _pp_sys; from pathlib import Path as _pp_Path
+_pp_mod = str(_pp_Path(__file__).resolve().parent / 'packpilot_core' / 'modules')
+if _pp_mod not in _pp_sys.path: _pp_sys.path.insert(0, _pp_mod)
 import argparse
 import hashlib
 import json

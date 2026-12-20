@@ -1,8 +1,9 @@
+from ui_contract_sources import WINDOW_MIXINS
 from pathlib import Path
 
 SOURCE = "\n".join(
     (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', 'main_navigation_workspace.py')
+    for filename in ('main.py', *WINDOW_MIXINS, 'main_navigation_workspace.py')
 )
 
 def test_no_redundant_publication_badge():

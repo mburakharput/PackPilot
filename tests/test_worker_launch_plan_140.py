@@ -1,4 +1,5 @@
 """Qt-independent tests for the first main.py extraction."""
+from ui_contract_sources import read_window_sources
 import os
 import subprocess
 import sys
@@ -50,7 +51,7 @@ def test_windows_creation_flags_hide_console(monkeypatch):
 
 def test_main_window_worker_calls_pure_planner():
     import ast
-    tree = ast.parse((ROOT / 'main.py').read_text(encoding='utf-8'))
+    tree = ast.parse(read_window_sources(__file__))
     worker = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'PackageWorker')
     run = next(n for n in worker.body if isinstance(n, ast.FunctionDef) and n.name == 'run')
     assert any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name)

@@ -20,7 +20,8 @@ def test_actions_commands_live_in_actions_stage_not_local_build_stage():
     catalog = (ROOT / 'expert_action_catalog.py').read_text(encoding='utf-8')
     assert "('GitHub Actions ile Çalış', ('callback', 'github-actions'))" in catalog
     assert "('Yerel Derlemeye Geç', ('callback', 'local-build-mode'))" in catalog
-    stages = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+    stages = ((ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+              + '\n' + (ROOT / 'packpilot_core/ui/stage_chrome.py').read_text(encoding='utf-8'))
     assert "'expert-build', 'Derleme Merkezi'" in stages
 
 
@@ -38,6 +39,7 @@ def test_main_content_filters_remote_and_local_controls():
 
 def test_local_review_uses_modern_package_stage_without_legacy_tabs():
     assert 'self._inspect_release_job()' in method_source('_open_local_package_review')
-    stages = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
-    assert "section['advanced'].addWidget(review)" in stages
+    stages = ((ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+              + '\n' + (ROOT / 'packpilot_core/ui/stage_chrome.py').read_text(encoding='utf-8'))
+    assert "buttons = [review, open_folder_btn, go_sign_btn]" in stages
     assert "'expert-package'" in (ROOT / 'expert_action_catalog.py').read_text(encoding='utf-8')

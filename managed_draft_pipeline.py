@@ -2,6 +2,9 @@
 
 This command never publishes a release or merges a pull request.
 """
+import sys as _pp_sys; from pathlib import Path as _pp_Path
+_pp_mod = str(_pp_Path(__file__).resolve().parent / 'packpilot_core' / 'modules')
+if _pp_mod not in _pp_sys.path: _pp_sys.path.insert(0, _pp_mod)
 from path_safety import resolve_existing
 import argparse
 import json
@@ -9,6 +12,14 @@ from pathlib import Path
 
 
 def prepare_draft(job, config, trusted_key, *, app, authorized=False):
+    if not authorized:
+        raise ValueError('İmzalama ve GitHub taslağı için açık onay gerekli')
+    from job_lock import operation_scope
+    with operation_scope(job, operation='draft'):
+        return _prepare_draft(job, config, trusted_key, app=app, authorized=authorized)
+
+
+def _prepare_draft(job, config, trusted_key, *, app, authorized=False):
     if not authorized:
         raise ValueError('GitHub taslağı ve dosya yüklemesi için açık onay gerekli')
     from common_job_workspace import validate, state
@@ -18,15 +29,22 @@ def prepare_draft(job, config, trusted_key, *, app, authorized=False):
     from signing_manager import key_status
 
     path, owner = validate(job, app=app)
-    if not all(state(path)['steps'].get(step) for step in ('source', 'test', 'build')):
+    steps = state(path)['steps']
+    if not all(steps.get(step) for step in ('source', 'test', 'build')):
         raise ValueError('Kaynak, test ve derleme kanıtları tamamlanmalı')
-    if not key_status(config, app):
+    if any(step in steps for step in ('publish', 'remote_verify')):
+        raise ValueError('Yayımlanmış iş tekrar taslak olarak oluşturulamaz')
+    if not steps.get('sign') and not key_status(config, app):
         raise ValueError('Uygulamaya özel kayıtlı Ed25519 anahtarı bulunamadı')
     trusted = resolve_existing(Path(trusted_key))
     if trusted.suffix.lower() != '.pem' or not trusted.is_file():
         raise ValueError('Güvenilir Ed25519 açık anahtarı PEM dosyası olmalı')
     print('[1/3] Doğrulanmış Setup Ed25519 ile imzalanıyor', flush=True)
-    sign(path, config, trusted)
+    if not steps.get('sign'):
+        sign(path, config, trusted)
+    else:
+        from packpilot_core.services.execution_engine import require_local_evidence
+        require_local_evidence(path, 'draft', trusted_key=trusted)
     plan = release_plan(path)
     review(plan, trusted)
     print('[2/3] GitHub taslağı oluşturuluyor ve dosyalar doğrulanıyor', flush=True)

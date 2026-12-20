@@ -55,7 +55,7 @@ def test_invalid_offset_and_incomplete_phases_do_not_claim_completion():
 
 
 def test_next_electron_build_emits_only_verified_checkpoints():
-    text = (Path(__file__).resolve().parents[1] / 'next_electron_adapter.py').read_text()
+    text = (Path(__file__).resolve().parents[1] / 'next_electron_adapter.py').read_text(encoding='utf-8')
     assert "verified_step('nextjs-build-complete'" in text
     assert "verified_step('electron-runtime-packaged'" in text
     assert "verified_step('windows-installer-built'" in text

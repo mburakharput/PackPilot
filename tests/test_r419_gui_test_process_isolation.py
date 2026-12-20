@@ -110,3 +110,12 @@ def test_file_import_context_keeps_original_environment_and_rejects_link(tmp_pat
     assert entries[-1] == 'existing_path'
     assert env['KEEP'] == 'value'
     assert os.environ.get('PYTHONPATH') == before
+
+
+@pytest.fixture(autouse=True)
+def installed_collection_interpreter(monkeypatch):
+    # These fixtures exercise real pytest process isolation, not pip installation.
+    # Use the current test interpreter for the generated dependency-free cases.
+    import sys
+    import project_test_environment
+    monkeypatch.setattr(project_test_environment, 'prepare', lambda *a, **k: sys.executable)

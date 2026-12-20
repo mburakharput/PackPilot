@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_expert_navigation_keeps_journal_closed_without_preview_stages():
-    source = (ROOT / "main.py").read_text(encoding="utf-8")
+    source = (ROOT / "packpilot_core/ui/expert_source_mixin.py").read_text(encoding="utf-8")
     nav = source.split("def _open_expert_stage(", 1) if "def _open_expert_stage(" in source else None
     assert "self._journal_open = False" in source
     assert "display_expert_substeps(self, route)" not in source

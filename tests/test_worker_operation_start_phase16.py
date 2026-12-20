@@ -38,7 +38,7 @@ def test_operation_start_keeps_worker_and_security_signal_connections():
         'self.thread.started.connect(self.worker.run)',
         'self.worker.line.connect(self._receive_worker_line, Qt.ConnectionType.QueuedConnection)',
         'self.worker.completed.connect(self._receive_worker_result, Qt.ConnectionType.QueuedConnection)',
-        'self.worker.completed.connect(self.thread.quit)',
+        'self.worker.completed.connect(self.thread.quit, Qt.ConnectionType.DirectConnection)',
         'self.thread.finished.connect(self._clear_thread)',
         'self.thread.start()',
     ):

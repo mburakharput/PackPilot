@@ -1,10 +1,11 @@
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_github_connect_button_has_theme_sensitive_embedded_icon():
-    source = (ROOT / 'main.py').read_text(encoding='utf-8')
+    source = read_window_sources(__file__)
     assert 'self.github_login_button.setIcon(QIcon(str(github_mark)))' in source
     assert 'github-light.png' in source and 'github-dark.png' in source
     for name in ('github-light.png', 'github-dark.png'):
@@ -14,7 +15,7 @@ def test_github_connect_button_has_theme_sensitive_embedded_icon():
 
 
 def test_actions_mode_uses_same_job_validation_and_expert_controls():
-    source = (ROOT / 'main.py').read_text(encoding='utf-8')
+    source = read_window_sources(__file__)
     panel = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
     assert "self.recovery_panel.apply_execution_mode(mode)" in source
     assert 'self.recovery_panel.run(key)' in source

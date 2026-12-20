@@ -13,18 +13,18 @@ def _method(module, name, method):
 
 
 def test_source_pr_has_priority_over_automatic_mode_ledger():
-    code = (ROOT / 'main.py').read_text(encoding='utf-8')
-    journal = code[code.index('    def _refresh_stage_journal('):code.index('    def _sync_automatic_substep_footer(')]
+    code = (ROOT / 'packpilot_core/ui/journal_progress_mixin.py').read_text(encoding='utf-8')
+    journal = code[code.index('    def _refresh_stage_journal('):code.index('    def _set_journal_stage_percent(')]
     assert "getattr(self, 'operation_kind', None) != 'github_source_pr'" in journal
     assert "source_pr_job = getattr(self, 'operation_kind', None) == 'github_source_pr'" in journal
     assert "if source_pr_job else" in journal
     assert "(self.usage_mode != 'automatic' or source_pr_job)" in journal
-    footer = code[code.index('    def _sync_automatic_substep_footer('):code.index('    def _set_journal_stage_percent(')]
+    footer = ast.unparse(_method('packpilot_core/ui/automatic_mode_mixin.py', 'AutomaticModeMixin', '_sync_automatic_substep_footer'))
     assert "getattr(self, 'operation_kind', None) == 'github_source_pr'" in footer
 
 
 def test_source_selection_immediately_shows_verified_one_step_journal():
-    node = _method('main.py', 'MainWindow', '_record_source_pr_selection')
+    node = _method('packpilot_core/ui/expert_source_mixin.py', 'ExpertSourceMixin', '_record_source_pr_selection')
     scope = {}
     exec(compile(ast.Module(body=[node], type_ignores=[]), 'extracted', 'exec'), scope)
     observed = []
@@ -49,7 +49,7 @@ def test_repo_verification_has_its_own_source_pr_title():
 
 
 def test_source_selection_records_real_path_validation_not_unverified_pr():
-    node = _method('release_center_panel.py', 'ReleaseCenterPanel', '_accept_source_upload_path')
+    node = _method('packpilot_core/ui/release_center_source_mixin.py', 'ReleaseCenterSourceMixin', '_accept_source_upload_path')
     text = ast.unparse(node)
     assert 'self._source_flow_verified.add(1)' in text
     assert "getattr(self.host, '_record_source_pr_selection', None)" in text

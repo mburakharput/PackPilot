@@ -1,4 +1,4 @@
-"""Use the existing Windows test ACL workaround only for newly created test dirs."""
+"""Run the PackPilot test collection with isolated per-test state."""
 import os
 import subprocess
 import sys
@@ -6,14 +6,9 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root))
-if os.name == 'nt':
-    original = os.mkdir
-    def mkdir(path, mode=0o777, *, dir_fd=None):
-        original(path, 0o777, dir_fd=dir_fd)
-        subprocess.run(['icacls', os.fspath(path), '/grant',
-                        os.environ['USERDOMAIN'] + '\\' + os.environ['USERNAME'] + ':(OI)(CI)F', '/Q'],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
-    os.mkdir = mkdir
+sys.path.insert(0, str(root / "packpilot_core" / "modules"))
+# An explicit basetemp inherits the test workspace ACL. Never override os.mkdir
+# or grant broad permissions on every directory created by application code.
 import pytest
 from pytest_workspace_policy import disable_current_aliases
 disable_current_aliases()
@@ -63,6 +58,9 @@ class IsolatedUIState:
     def isolated_queue_state(self, tmp_path, monkeypatch):
         import tempfile
         import stat
+        # Resolve every home-scoped preference below a test-owned directory;
+        # no test may inspect or mutate the operator's real release settings.
+        monkeypatch.setattr(Path, 'home', lambda: tmp_path)
         temporary = tmp_path.parent / ('_system-temp-' + tmp_path.name)
         temporary.mkdir()
         monkeypatch.setattr(tempfile, 'tempdir', str(temporary))

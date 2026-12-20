@@ -1,9 +1,10 @@
 """Stage disclosures replace the obsolete always-visible action search."""
+from ui_contract_sources import read_window_sources
 from pathlib import Path
 import ast
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = (ROOT / 'main.py').read_text(encoding='utf-8')
+SOURCE = read_window_sources(__file__)
 STAGE = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
 
 

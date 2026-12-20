@@ -1,75 +1,713 @@
 {
-  "application_version": "1.3.24",
+  "acceptance_pending": true,
+  "application_version": "1.3.29",
   "base": "r421",
-  "current_report": "docs/R438_TEST_AKISI_DURAKLATMA_KARARLILIK.md",
-  "development_revision": "r438",
+  "current_report": "evidence/STAGE14_FINAL_DELIVERY_2026-12-17.md",
+  "development_revision": "r441-stage14-source-delivery-2026-12-17",
   "execution_authorized": false,
   "full_regression_complete": false,
-  "full_test_suite": "R317_FULL_WINDOWS_NOT_EXECUTED",
-  "label": "Gelistirici profilinden ortak derleme cikti klasoru; otomatik, uzman, yayin ve islem kuyrugu",
-  "live_binary_patch_installer": "NOT_IMPLEMENTED",
-  "name": "PackPilot",
-  "notes": "r382: correlated queue job_id events reject stale callbacks; full Qt/Windows acceptance not executed.",
-  "publication_authorized": false,
-  "r409_tests": "34 passed: isolated permit/patch acceptance; not Windows live acceptance",
-  "r410_tests": "51 selected passed Linux/Python; Windows GUI acceptance pending",
-  "r411_tests": "55 related Python tests passed; Windows PySide6 acceptance pending",
-  "r412_tests": "78 selected non-Qt tests passed; Windows GUI acceptance pending",
-  "r413_tests": "38 selected passed Linux/Python; Windows GUI performance acceptance pending",
-  "r414_tests": "78 selected passed; Windows Qt acceptance and full regression pending",
-  "r415_tests": "98 focused passed Linux/Python; 19 Windows failing cases must be rechecked on Windows",
-  "r416_tests": "30 targeted passed Linux; Windows acceptance pending",
-  "r418_tests": "60 selected tests passed, Linux/Python; Windows PySide6 UI pending",
-  "r419_tests": "79 related + 14 selected Python tests passed; Windows MediaSist E2E pending",
-  "r420_tests": "31 focused passed Linux/Python; Windows MediaSist 192-file acceptance pending",
-  "r421_tests": "11 targeted tests passed Linux/Python; Windows MediaSist acceptance pending",
-  "r422_tests": "3 real managed-runner subprocess tests passed on Linux; Windows integration acceptance pending",
-  "r423_tests": "2 new end-to-end subprocess tests and 6 prior collection regression tests passed in Linux; Windows MediaSist full run pending",
-  "r424_launcher_fix": "Windows cmd launcher; visible errors, keep console open; PowerShell BOM, guard and fail messages; Windows real environment not yet validated",
-  "r424_tests": "Synthetic 10-case A/B/C diagnostic passed on Linux; real Windows MediaSist timing pending",
-  "r425_tests": "17 selected tests passed Linux/Python; Windows native multi-language acceptance pending",
-  "r426_tests": "30 selected passed on Linux/Python; Windows/MediaSist pending",
-  "r427_tests": "68 selected Python/Linux passed, Windows Kapcatch E2E pending",
-  "r428_tests": "66 selected tests passed Linux/Python; Windows/real Kapcatch pending",
-  "r429_tests": "39 selected passed (Linux/Python); full regression timed out; Windows acceptance pending",
-  "r430_tests": "107 related tests passed Linux/Python; full regression and actual Windows/MediaSist/Kapcatch integration pending",
-  "r431_tests": "36 selected tests passed; broader regression timed out; Windows acceptance pending",
-  "r432_tests": "37 selected tests passed; full Windows MediaSist acceptance pending",
-  "r433_tests": "80 selected tests passed (Linux fixtures); Windows MediaSist E2E pending",
-  "r435_tests": "96 selected tests passed on Linux; full Windows acceptance pending",
-  "r436_tests": "56 selected Python regression tests passed; Windows UI untested",
-  "r437_tests": "35 selected Python tests passed; Qt UI and Windows MediaSist signing flow not verified",
-  "r438_tests": "36 selected passed; 2 PySide6 GUI tests deselected; Windows MediaSist signing E2E pending",
-  "real_build_output": "NOT_RUN_WINDOWS",
-  "real_signed_release": false,
-  "regression_update": {
-    "baseline": "r314 Windows 3 selected: 1 PASS, 2 FAIL",
-    "detail_report": "R315_SON_IKI_TEST.md",
-    "full_windows_verified": false,
-    "r315": "GitHub mock timeout contract and PR registered app selector corrected; Windows rerun required"
+  "full_test_suite": "TARGETED_LINUX_ONLY",
+  "full_windows_verified": false,
+  "historical_results": {
+    "desktop_targeted_tests": "74 passed; 2 skipped on Windows",
+    "desktop_windows_acceptance": {
+      "clean_windows_setup_install": "Not run",
+      "electron": "Builder and Forge runtime extraction blocked by Windows realpath EPERM",
+      "next_electron": "Targeted regressions passed, installer pending",
+      "pyqt6": "Selected spec built, executable launch passed, Setup verified",
+      "pyside6": "Generated executable launch passed, Setup verified",
+      "winforms": "Publish and executable launch passed, Setup verified",
+      "wpf": "Publish and executable launch passed, Setup verified"
+    },
+    "engineering_01_tests": {
+      "full_windows_verified": false,
+      "passed": 550,
+      "qt_collection_blocked": [
+        "tests/test_approved_setup.py"
+      ],
+      "scope": "MUHENDISLIK_TEST_KAPSAMI.txt",
+      "selected_modules": 57,
+      "skipped": 3
+    },
+    "engineering_02_tests": {
+      "failed_in_selected_group": 0,
+      "full_windows_verified": false,
+      "passed": 422,
+      "qt_attempt_blocked": "tests/test_automatic_mode.py: PySide6 missing",
+      "scope": "MUHENDISLIK_TEST_KAPSAMI_02.txt",
+      "selected_modules": 43
+    },
+    "engineering_03_tests": {
+      "failed_in_selected_group": 0,
+      "full_windows_verified": false,
+      "new_test_cases": 34,
+      "passed": 553,
+      "scope": "MUHENDISLIK_TEST_KAPSAMI_03.txt",
+      "selected_modules": 59,
+      "skipped": 0
+    },
+    "engineering_04_tests": {
+      "failed_in_selected_group": 0,
+      "full_windows_verified": false,
+      "future_runtime_setup_verified": false,
+      "minimum_future_runtime_base": "1.3.25",
+      "new_test_cases": 27,
+      "package_aware_code_schema": 2,
+      "passed": 609,
+      "python_files_compiled": 1267,
+      "scope": "MUHENDISLIK_TEST_KAPSAMI_04.txt",
+      "selected_modules": 63,
+      "skipped": 0
+    },
+    "engineering_05_tests": {
+      "deselected": 2,
+      "failed_in_selected_group": 0,
+      "full_qt_verified": false,
+      "full_windows_verified": false,
+      "future_runtime_setup_verified": false,
+      "initial_attempt_blocked": "PySide6 missing",
+      "new_test_cases": 39,
+      "passed": 712,
+      "python_files_compiled": 1270,
+      "scope": "MUHENDISLIK_TEST_KAPSAMI_05.txt",
+      "selected_modules": 71
+    },
+    "engineering_06_tests": {
+      "deselected": 2,
+      "failed_in_selected_group": 0,
+      "full_qt_verified": false,
+      "full_windows_verified": false,
+      "new_test_cases": 15,
+      "passed": 796,
+      "python_files_compiled": 1271,
+      "scope": "MUHENDISLIK_TEST_KAPSAMI_06.txt",
+      "selected_modules": 79
+    },
+    "notes": "21 odaklı test geçti; tam regresyon ve Windows/Qt kabulü açık; üretim cache kapalı.",
+    "r409_tests": "34 passed: isolated permit/patch acceptance; not Windows live acceptance",
+    "r410_tests": "51 selected passed Linux/Python; Windows GUI acceptance pending",
+    "r411_tests": "55 related Python tests passed; Windows PySide6 acceptance pending",
+    "r412_tests": "78 selected non-Qt tests passed; Windows GUI acceptance pending",
+    "r413_tests": "38 selected passed Linux/Python; Windows GUI performance acceptance pending",
+    "r414_tests": "78 selected passed; Windows Qt acceptance and full regression pending",
+    "r415_tests": "98 focused passed Linux/Python; 19 Windows failing cases must be rechecked on Windows",
+    "r416_tests": "30 targeted passed Linux; Windows acceptance pending",
+    "r418_tests": "60 selected tests passed, Linux/Python; Windows PySide6 UI pending",
+    "r419_tests": "79 related + 14 selected Python tests passed; Windows MediaSist E2E pending",
+    "r420_tests": "31 focused passed Linux/Python; Windows MediaSist 192-file acceptance pending",
+    "r421_tests": "11 targeted tests passed Linux/Python; Windows MediaSist acceptance pending",
+    "r422_tests": "3 real managed-runner subprocess tests passed on Linux; Windows integration acceptance pending",
+    "r423_tests": "2 new end-to-end subprocess tests and 6 prior collection regression tests passed in Linux; Windows MediaSist full run pending",
+    "r424_tests": "Synthetic 10-case A/B/C diagnostic passed on Linux; real Windows MediaSist timing pending",
+    "r425_tests": "17 selected tests passed Linux/Python; Windows native multi-language acceptance pending",
+    "r426_tests": "30 selected passed on Linux/Python; Windows/MediaSist pending",
+    "r427_tests": "68 selected Python/Linux passed, Windows Kapcatch E2E pending",
+    "r428_tests": "66 selected tests passed Linux/Python; Windows/real Kapcatch pending",
+    "r429_tests": "39 selected passed (Linux/Python); full regression timed out; Windows acceptance pending",
+    "r430_tests": "107 related tests passed Linux/Python; full regression and actual Windows/MediaSist/Kapcatch integration pending",
+    "r431_tests": "36 selected tests passed; broader regression timed out; Windows acceptance pending",
+    "r432_tests": "37 selected tests passed; full Windows MediaSist acceptance pending",
+    "r433_tests": "80 selected tests passed (Linux fixtures); Windows MediaSist E2E pending",
+    "r435_tests": "96 selected tests passed on Linux; full Windows acceptance pending",
+    "r436_tests": "56 selected Python regression tests passed; Windows UI untested",
+    "r437_tests": "35 selected Python tests passed; Qt UI and Windows MediaSist signing flow not verified",
+    "r438_tests": "36 selected passed; 2 PySide6 GUI tests deselected; Windows MediaSist signing E2E pending",
+    "regression_update": {
+      "baseline": "r314 Windows 3 selected: 1 PASS, 2 FAIL",
+      "detail_report": "R315_SON_IKI_TEST.md",
+      "full_windows_verified": false,
+      "r315": "GitHub mock timeout contract and PR registered app selector corrected; Windows rerun required"
+    },
+    "rust_packaging_tests": "225 targeted Linux/Python tests passed (38 new extension cases, 27 earlier Rust cases; synthetic compiler/installer/PE fixtures; Windows/Cargo/Qt/PE import acceptance not run)",
+    "target_ed_tests_passed": "159 selected regression tests passed (Linux/Python)",
+    "targeted_tests_passed": "158 passed on Windows/PySide6 offscreen; 3 symlink privilege skips. Native Windows clipboard blocked; clipboard checks passed offscreen.",
+    "tests": "33 selected tests passed; real Windows EXE build unverified",
+    "windows_qt": "Windows / PySide6 6.12.0: compact and wide in light and dark themes verified",
+    "windows_qt_tests": "8 passed on the native Windows Qt backend; 1 symlink capability skip",
+    "engineering_07": {
+      "scope": "Stage 6/7 SDK, cache context/staging, package imports without PYTHONPATH, Rust/Tauri and Stage 11 source regressions",
+      "passed": 243,
+      "skipped": 1,
+      "deselected": 2,
+      "failed": 0,
+      "python_ast_files": 1348,
+      "python_ast_errors": 0,
+      "full_regression_complete": false,
+      "full_windows_verified": false
+    }
   },
-  "source_archive": "PackPilot-1.3.24-r428-Coklu-Alt-Proje-Test-Kesfi-Tam-Kaynak.zip",
-  "source_patch_revision": "r438",
-  "status": "development_candidate_not_release_ready",
-  "target_ed_tests_passed": "159 selected regression tests passed (Linux/Python)",
-  "targeted_tests_passed": "26 passed r408 permit/gate/binary candidate; 32 passed overlapping gate tests; larger suite timed out",
+  "installed_windows_runtime_baseline": "1.3.28",
+  "label": "r441 · Aşama 6/7 SDK ve güvenli önbellek devamı",
+  "live_binary_patch_installer": "NOT_IMPLEMENTED",
+  "metadata_gate_retest": "passed after report creation on extracted ZIP",
+  "name": "PackPilot",
+  "publication_authorized": false,
+  "r424_launcher_fix": "Windows cmd launcher; visible errors, keep console open; PowerShell BOM, guard and fail messages; Windows real environment not yet validated",
+  "r438_common_dynamic_release_config": {
+    "actual_windows_build_verified": false,
+    "base_archive": "PackPilot-r438-Python-Electron-DotNet-Tam-Kaynak.zip",
+    "live_publication_verified": false,
+    "qt_tests_not_run": 11,
+    "targeted_tests_passed": 116
+  },
+  "r438_external_signing_chronological_journal": "Six evidenced worker stages; local signature stage 7 gate and review navigation; 87 targeted tests passed; Windows Qt E2E pending",
+  "r438_signing_file_dialog": "External identity editable filename suggestion; dialogs start at registered output folder. 23 related tests passed on Linux, Windows GUI acceptance pending.",
+  "real_build_output": "No real Windows build in r441-cursor-continuation-04; historical Windows smoke remains historical only",
+  "real_signed_release": false,
+  "review_fix_01": {
+    "baseline_complete": false,
+    "baseline_progress": {
+      "completed": 623,
+      "error": 0,
+      "failed": 21,
+      "files_completed": 63,
+      "files_total": 79,
+      "last_test": "tests/test_r438_engineering_05.py::test_linked_ledger_rejected[external-owner]",
+      "passed": 602,
+      "phase": "project-tests",
+      "skipped": 0,
+      "total": 798,
+      "unit": "tests",
+      "work_offset": 0.15,
+      "work_share": 0.7
+    },
+    "focused_deselected_qt": 3,
+    "focused_passed": 35,
+    "legacy_test_results": "Historical only, not claims about current source",
+    "release_ready": false,
+    "retest_previously_failing_passed": 21,
+    "retest_previously_failing_total": 21
+  },
+  "review_fix_02": {
+    "full_regression_complete": false,
+    "new_test_cases": 22,
+    "overlapping_retest_passed": 25,
+    "qt_verified": false,
+    "targeted_deselected": 3,
+    "targeted_passed": 126,
+    "windows_verified": false
+  },
+  "review_fix_03": {
+    "baseline_deselected_qt": 2,
+    "baseline_passed": 796,
+    "expanded_deselected": 5,
+    "expanded_passed": 893,
+    "full_collection_errors": 11,
+    "full_regression_complete": false,
+    "last_focused_passed": 82,
+    "later_expanded_failed": 1,
+    "later_expanded_passed": 893,
+    "new_test_cases": 27,
+    "package_hash_retest_passed": 1,
+    "qt_verified": false,
+    "windows_verified": false
+  },
+  "review_fix_04": {
+    "expanded_complete": false,
+    "expanded_completed": 55,
+    "expanded_total": 103,
+    "focused_passed": 21,
+    "full_regression_complete": false,
+    "new_test_cases": 16,
+    "qt_verified": false,
+    "windows_verified": false
+  },
+  "rust_component_selection_fix": "98 focused Python tests passed, 6 new adapter transport cases; real MediAsist Duzeltme-05 profile verified; Windows GUI and Cargo not run",
+  "rust_dynamic_version_fix": {
+    "deselected": 1,
+    "new_regressions": 18,
+    "real_windows_build_verified": false,
+    "targeted_passed": 162
+  },
+  "rust_extended_packaging": {
+    "base_archive": "PackPilot-r438-Rust-Cargo-Tauri-DLL-WASM-Tam-Kaynak(2).zip",
+    "live_publication_verified": false,
+    "new_regression_cases": 38,
+    "real_windows_build_verified": false,
+    "targeted_tests_passed": 225
+  },
+  "rust_nested_frontend_fix": {
+    "actual_windows_build_verified": false,
+    "base_archive": "PackPilot-r438-Rust-Kaynak-Baglami-Duzeltildi.zip",
+    "new_test_cases": 2,
+    "real_source_copy_files": 200,
+    "real_source_test_fingerprints": 93,
+    "targeted_tests_passed": 78
+  },
+  "rust_source_context_fix": {
+    "actual_windows_build_verified": false,
+    "additional_qt_tests_blocked": 3,
+    "additional_tests_passed": 64,
+    "base_archive": "PackPilot-r438-Rust-Genisletilmis-Tam-Kaynak.zip",
+    "new_test_cases": 10,
+    "preexisting_git_sync_failure": 1,
+    "targeted_tests_passed": 138
+  },
+  "schema2_runtime_ready": true,
+  "source_archive": "PackPilot-r441-Cursor-Devam-03-Tam-Kaynak.zip",
+  "source_patch_revision": "r441-stage14-source-delivery-2026-12-17",
+  "status": "Stage 13 source acceptance registry and technology/architecture matrix implemented; no verified independent technology acceptance evidence is currently recorded.",
   "test_cleanup": {
     "full_regression_complete": false,
     "note": "r306: 13 focused registered-evidence and fail-fast tests passed, 2 source metadata cases passed. 43 quick previous r305; r306 full Windows suite unverified.",
     "scope": "Modernize only demonstrably stale legacy tests, keep source/build/sign/publication security gates, restore PackPilot semantic version identity, validate signed-schema2 candidates"
   },
   "test_progress": {
-    "compact_journal": "stage summaries only",
-    "details": "raw test output preserved, all-results filter",
-    "failure_policy": "Expert/Automatic project build tests: --maxfail=1; independent Test Center: optional continue_on_failure",
-    "source": "pytest collection and teardown reports",
-    "verification": "43 quick, 176 selected headless, 4 new regression tests passed separately"
+    "scope": "r441 continuation 04: Stage 1/2/6/7/11, Rust/Tauri, Portable EXE, SDK and toolchain integration",
+    "targeted": {
+      "passed": 243,
+      "skipped": 1,
+      "deselected": 2,
+      "failed": 0
+    },
+    "python_ast": {
+      "files": 1348,
+      "syntax_errors": 0
+    },
+    "no_pythonpath_import": {
+      "generic_exe": "passed",
+      "service_modules": 20,
+      "adapter_modules": 4,
+      "errors": 0
+    },
+    "full_collection": "Blocked by missing PySide6 in 11 Qt modules; not a full regression result",
+    "broader_headless_attempt": "Timed out after 15 minutes; no final count; not a full regression result",
+    "windows_acceptance": "Not run in this environment"
   },
-  "tests": "33 selected tests passed; real Windows EXE build unverified",
-  "version": "1.3.24",
-  "windows_full_regression": "DEFERRED_BY_USER_r400",
-  "windows_qt": "NOT_EXECUTED_r415",
-  "windows_qt_tests": "NOT_RUN_r388",
-  "r438_signing_file_dialog": "External identity editable filename suggestion; dialogs start at registered output folder. 23 related tests passed on Linux, Windows GUI acceptance pending.",
-  "r438_external_signing_chronological_journal": "Six evidenced worker stages; local signature stage 7 gate and review navigation; 87 targeted tests passed; Windows Qt E2E pending"
+  "tests": "243 passed, 1 skipped (tar fixture unavailable), 2 deselected (PySide6 GUI and Windows Rust/Tauri E2E); full regression not completed",
+  "version": "1.3.29",
+  "windows_full_regression": "1 failed, 4942 passed, 78 skipped, 4 warnings, 8 subtests passed in 876.26s (0:14:36)",
+  "source_archive_sha256": "6b9559628dd501caea81a87154f45177fcf44dad2b5a6ada5bd57669c6cdc2ab",
+  "audit_07": {
+    "targeted_passed": 164,
+    "targeted_failed": 0,
+    "targeted_skipped": 0,
+    "new_tests": 28,
+    "windows_acceptance": false,
+    "full_regression_complete": false,
+    "sandbox_cli": "experimental_unverified_on_windows",
+    "production_cache_enabled": false,
+    "release_ready": false
+  },
+  "audit_08": {
+    "targeted_passed": 248,
+    "targeted_failed": 0,
+    "targeted_skipped": 0,
+    "new_tests": 25,
+    "windows_acceptance": false,
+    "full_regression_complete": false,
+    "production_cache_enabled": false,
+    "release_ready": false
+  },
+  "audit_09": {
+    "targeted_passed": 360,
+    "targeted_failed": 0,
+    "targeted_skipped": 0,
+    "new_tests": 23,
+    "scope": "tools/review_fix_09_scope.txt",
+    "windows_acceptance": false,
+    "full_regression_complete": false,
+    "production_cache_enabled": false,
+    "release_ready": false,
+    "new_parser_runtime_dependencies": [
+      "json5",
+      "tomlkit"
+    ],
+    "frozen_runtime_verified": false
+  },
+  "cursor_continuation_01": {
+    "targeted_passed": 474,
+    "targeted_failed_environment": 1,
+    "targeted_deselected_environment": 1,
+    "new_tests": 19,
+    "scope": "tools/cursor_continuation_scope.txt",
+    "full_regression_complete": false,
+    "production_cache_enabled": false,
+    "sandbox_production_enabled": false,
+    "release_set": "local_signed_candidate_review_only",
+    "acceptance_registry": "independent_signed_record_review_only",
+    "authenticode_required_by_default": false,
+    "historical_stage10_windows": "5174 passed, 0 failed, 9 skipped (reported in input, not rerun)"
+  },
+  "cursor_continuation_02": {
+    "targeted_passed": 269,
+    "targeted_failed": 0,
+    "targeted_deselected_environment": 1,
+    "warnings": 16,
+    "new_test_cases": 21,
+    "scope": "SBOM standard-profile output and optional release gate; Sandbox sensitive-input filtering",
+    "sbom": {
+      "cyclonedx": "1.5 profile output; PackPilot metadata in metadata.properties; shipped files as file components",
+      "spdx": "2.3 profile output; shipped files as SPDX files; PackPilot metadata in OTHER annotation",
+      "release_gate": "optional require_sbom policy; verified Setup sidecar automatically added to draft plan and rechecked at publish",
+      "upstream_full_json_schema_validation": false
+    },
+    "sandbox": {
+      "sensitive_paths": "credentials, user profiles, secret/config directories and key/certificate files rejected before transfer",
+      "windows_sandbox_executed": false,
+      "production_pipeline_bound": false
+    },
+    "full_regression_complete": false,
+    "full_windows_verified": false,
+    "production_cache_enabled": false,
+    "sandbox_production_enabled": false,
+    "authenticode_required_by_default": false,
+    "python_ast": {
+      "files": 1343,
+      "errors": 0
+    },
+    "secret_scan": {
+      "findings": 0,
+      "scope": "source tree including tests; harmless sentinel fixture split to avoid false positive"
+    }
+  },
+  "cursor_continuation_03": {
+    "targeted_passed": 281,
+    "targeted_failed": 0,
+    "targeted_deselected_environment": 1,
+    "warnings": 16,
+    "new_test_cases": 12,
+    "scope": "Tauri native NSIS/MSI JSON5/TOML planning, TOML kebab-case config normalization, bundle resources/externalBin source validation, sidecar PE triple architecture validation, WebView2 fixedRuntime static payload validation",
+    "python_files_compiled": 1344,
+    "python_compile_errors": 0,
+    "real_windows_build_verified": false,
+    "real_webview2_verified": false,
+    "sandbox_acceptance_verified": false,
+    "qt_live_verified": false,
+    "full_regression_complete": false,
+    "production_cache_enabled": false,
+    "sandbox_production_enabled": false,
+    "authenticode_required_by_default": false,
+    "release_ready": false
+  },
+  "cursor_continuation_04": {
+    "stage6": {
+      "cache_context": "Source/transform SHA-256, lockfiles, toolchain versions, target architecture/triple, features, framework, script+adapter digest, package/release settings and safe environment are bound to key",
+      "verified_staging": "Full distribution copy to a new cache-external work directory; source and destination inventories rechecked; manifest entrypoint verified",
+      "generic_exe_consumer": "Rust native-script Portable candidate path bound; cache hit re-verifies PE/version/tests/delivery evidence",
+      "production_cache_enabled": false,
+      "verified_recipe_allowlist": 0
+    },
+    "stage7": {
+      "requirements": "Cargo/Rust, Node/package manager, Python, Go, .NET, JDK, Maven/Gradle, CMake, Meson, Flutter/Dart and project pins/ranges",
+      "sdk_selection": "Multiple installed candidates, lowest compatible stable auto-selection, explicit saved user choice, per-build revalidation",
+      "build_environment": "Selected SDK paths applied to the child build process only; unsatisfied declared requirements block preflight",
+      "tool_probes": "Maven/Gradle offline smoke; CMake/Meson C linker; Flutter/Dart Windows; Inno/NSIS/WiX v3/v4; Java/Rust/Go/.NET/Python/Node existing probes",
+      "install_approval": "--approved required; UI sends only after user consent; post-install health probe",
+      "real_windows_sdk_acceptance": false
+    },
+    "stage2_imports": {
+      "no_pythonpath": true,
+      "service_modules": 20,
+      "adapter_modules": 4,
+      "generic_exe": true
+    },
+    "authenticode_required_by_default": false,
+    "sandbox_production_enabled": false,
+    "full_regression_complete": false,
+    "full_windows_verified": false,
+    "release_ready": false
+  },
+  "authenticode_required_by_default": false,
+  "production_cache_enabled": false,
+  "sandbox_production_enabled": false,
+  "source_file_count": 1465,
+  "source_inventory_entries": 1463,
+  "zip_member_count": 1465,
+  "files_modified_from_base03": 35,
+  "files_added_from_base03": 5,
+  "files_deleted_from_base03": 0,
+  "python_source_files": 1348,
+  "release_ready": false,
+  "stage8_acceptance": {
+    "passed": 581,
+    "failed": 0,
+    "skipped": 7,
+    "deselected": 0,
+    "test_files": 43,
+    "duration_seconds": 52.73,
+    "evidence": "evidence/Stage8-targeted-regression.xml",
+    "scope": "official targeted regression; not full project or Windows GUI acceptance"
+  },
+  "stage9_continuation": {
+    "focused_passed": 56,
+    "focused_failed": 0,
+    "deselected": 0,
+    "status": "implementation complete; release acceptance pending: project requirements are unpinned ranges and pip-audit is unavailable for live transitive scan; no eligible Authenticode signing certificate is installed; Windows candidate-signing/timestamp acceptance remains pending",
+    "cve_transitive_coverage": "pip-audit resolves full closure; direct/transitive counts and resolved-tree SHA-256 recorded",
+    "sbom_schema_validation": "pinned upstream CycloneDX 1.5 and SPDX 2.3 Draft 7 JSON schemas; offline; hashes enforced",
+    "schema_notice": "packpilot_core/schemas/sbom/NOTICE.md",
+    "authenticode_environment": "SignTool verified; CurrentUser My eligible current code-signing certificates with private key: 0; no cert installed or used",
+    "latest_stage9_regression": "56 passed, 0 failed: tests/test_stage9_security_policy.py + tests/test_stage11_14_continuation.py + tests/test_r438_stability_metadata_gate.py",
+    "signtool_discovery": "Windows SDK SignTool found outside PATH; UI auto-discovers standard Windows Kits locations; no certificate signing or external timestamp request performed",
+    "osv_lockfile_adapters": [
+      "requirements.txt (pip-audit transitive resolver)",
+      "Cargo.lock (cargo-audit)",
+      "package-lock.json (npm audit; workspace projects fail closed)",
+      "poetry.lock",
+      "uv.lock",
+      "Pipfile.lock",
+      "packages.lock.json",
+      "pubspec.lock",
+      "gradle.lockfile",
+      "pnpm-lock.yaml",
+      "yarn.lock",
+      "bun.lock",
+      "go.sum + go.mod context"
+    ],
+    "osv_query": "Explicit consent received; live audit attempted. No complete pinned lockfile was present; requirements.txt contains ranges and pip-audit was unavailable. No package names or versions were sent to OSV.",
+    "unsupported_cve_inputs": [
+      "bun.lockb",
+      "manifests without a complete resolved lockfile"
+    ],
+    "osv_live_acceptance": "incomplete: consent received, but no complete resolved input was available; source requirements are ranges; pip-audit missing; no external package query sent",
+    "npm_workspaces": "reconstructed from verified package-lock link targets in temporary audit tree; incomplete links fail closed; scripts disabled",
+    "authenticode_verifier": "Windows SDK signtool.exe: SignTool verify /pa /all /tw passed 1 signature, 0 warnings/errors; PackPilot inspect_authenticode Valid and timestamped on the SDK binary only",
+    "authenticode_candidate_acceptance": "blocked: no eligible signing certificate with private key in CurrentUser or LocalMachine; optional Authenticode remains non-default",
+    "live_cve_scan": "incomplete: requirements.txt is not fully pinned; pip-audit unavailable; scan returned an explicit missing-tool error; no package data sent externally",
+    "authenticode_ui": "lists eligible current-user code-signing certs; if none, explains optional status and stops before signing",
+    "eligible_current_user_code_signing_certs": 0,
+    "latest_related_regressions": "602 passed, 0 failed, 7 skipped in official targeted scope (609 tests, 43 files); evidence: evidence/Stage9-targeted-regression-2026-12-16.xml",
+    "authenticode_certificate_stores": [
+      "CurrentUser",
+      "LocalMachine (SignTool /sm)"
+    ],
+    "eligible_code_signing_certificates": {
+      "CurrentUser": 0,
+      "LocalMachine": 0
+    },
+    "full_targeted_regression": {
+      "passed": 602,
+      "failed": 0,
+      "skipped": 7,
+      "selected": 609,
+      "test_files": 43,
+      "duration_seconds": 73.02,
+      "evidence": "evidence/Stage9-targeted-regression-2026-12-16.xml",
+      "windows_acceptance": false
+    }
+  },
+  "delivery_archive_policy": {
+    "excluded": [
+      "__pycache__",
+      "*.pyc",
+      "*.pyo",
+      ".pytest_cache",
+      ".mypy_cache",
+      ".ruff_cache",
+      ".venv",
+      "venv",
+      "node_modules",
+      ".git",
+      "*.tmp"
+    ],
+    "production_cache_enabled": false,
+    "verified_recipe_allowlist": 0
+  },
+  "stage9_acceptance": {
+    "implementation_complete": true,
+    "release_acceptance_complete": false,
+    "reason": "Live transitive CVE scan unavailable for unpinned requirements; no eligible Windows code-signing certificate; real candidate signing/timestamp acceptance pending",
+    "focused_tests_passed": 56,
+    "focused_tests_failed": 0,
+    "full_targeted_passed": 602,
+    "full_targeted_failed": 0,
+    "full_targeted_skipped": 7,
+    "live_osv_authorized": true,
+    "live_osv_packages_sent": 0,
+    "authenticode_default_required": false
+  },
+  "stage10_key_rotation": {
+    "implementation_complete": true,
+    "release_acceptance_complete": false,
+    "status": "source and simulated bridge-chain tests passed; live old-install Windows migration not run",
+    "focused_tests": {
+      "passed": 8,
+      "failed": 0,
+      "scope": "tests/test_stage10_key_rotation.py"
+    },
+    "related_regressions": {
+      "passed": 68,
+      "failed": 0,
+      "scope": [
+        "tests/test_stage10_key_rotation.py",
+        "tests/test_secure_update_1319.py",
+        "tests/test_update_manifest_recovery.py",
+        "tests/test_r443_review_security_integration.py"
+      ]
+    },
+    "official_targeted_regression": {
+      "passed": 605,
+      "failed": 0,
+      "skipped": 7,
+      "selected": 612,
+      "test_files": 43,
+      "duration_seconds": 73.15,
+      "evidence": "evidence/Stage10-targeted-regression-2026-12-16.xml"
+    },
+    "checks": [
+      "old-key attestation authorization",
+      "app identity and key fingerprints",
+      "sequential chain and unique keys",
+      "replay and sequence-gap rejection",
+      "rollback and downgrade rejection",
+      "exact bridge-version gate",
+      "new key accepted for update manifest",
+      "old key rejected after rotation",
+      "failed atomic write preserves prior trusted policy"
+    ],
+    "test_keys": "ephemeral-only; generated in isolated pytest temp workspace; no key material in logs, reports or archive",
+    "user_trust_store_modified": false,
+    "real_old_install_bridge_migration": false,
+    "publication_authorized": false,
+    "release_ready": false
+  },
+  "stage11_sandbox": {
+    "source_implementation_complete": false,
+    "acceptance_complete": false,
+    "status": "blocked; no Windows Sandbox CLI or feature on checked host; no real session launched",
+    "host_status": {
+      "platform": "nt",
+      "windows_build": 26300,
+      "minimum_build": 26100,
+      "wsb_cli": null,
+      "sandbox_feature_present": false,
+      "suitable": false,
+      "cpu_quota_supported": false,
+      "disk_quota_supported": false,
+      "network_default": "Disable",
+      "host_fallback": false,
+      "production_pipeline_bound": false,
+      "acceptance_verified": false
+    },
+    "focused_tests": {
+      "passed": 54,
+      "failed": 0,
+      "skipped": 1,
+      "scope": [
+        "tests/test_r447_sandbox_and_links.py",
+        "tests/test_stage11_sandbox_host.py"
+      ]
+    },
+    "official_targeted_regression": {
+      "passed": 606,
+      "failed": 0,
+      "skipped": 7,
+      "selected": 613,
+      "test_files": 43,
+      "duration_seconds": 77.67,
+      "evidence": "evidence/Stage11-targeted-regression-2026-12-16.xml"
+    },
+    "real_sandbox_session_launched": false,
+    "windows_feature_enabled": false,
+    "expert_auto_pipeline_bound": false,
+    "host_fallback": false,
+    "production_enabled": false,
+    "blocker": "wsb.exe and Windows Sandbox feature absent; no hard CPU/disk quotas; actual Windows session acceptance cannot run"
+  },
+  "stage12_multiarch_channels": {
+    "source_candidate_complete": true,
+    "acceptance_complete": false,
+    "real_architecture_builds": false,
+    "real_install_upgrade_publication": false,
+    "release_set_schema": 3,
+    "release_ready": false,
+    "publication_authorized": false,
+    "blocker": "Real Windows x86/x64/ARM64 compiler, install, upgrade and publication acceptance not performed."
+  },
+  "stage13_acceptance_registry": {
+    "source_implementation_complete": true,
+    "acceptance_complete": false,
+    "statuses": [
+      "verified",
+      "failed",
+      "skipped",
+      "unsupported",
+      "environment_blocked",
+      "not_run",
+      "not_recorded"
+    ],
+    "check_groups": {
+      "6": [
+        "windows_build",
+        "compiler",
+        "linker",
+        "sdk",
+        "tests",
+        "portable",
+        "setup"
+      ],
+      "7": [
+        "clean_install",
+        "launch",
+        "uninstall"
+      ],
+      "8": [
+        "signed_release",
+        "remote_integrity",
+        "upgrade",
+        "data_preserved"
+      ]
+    },
+    "independent_review_required": true,
+    "synthetic_fixtures_promoted": false,
+    "full_windows_regression_complete": false,
+    "full_technology_acceptance_complete": false,
+    "publication_authorized": false,
+    "focused_tests": {
+      "passed": 31,
+      "failed": 0,
+      "scope": "tests/test_stage11_14_continuation.py"
+    },
+    "official_targeted_regression": {
+      "passed": 618,
+      "failed": 0,
+      "skipped": 7,
+      "selected": 625,
+      "test_files": 43,
+      "duration_seconds": 78.47,
+      "evidence": "evidence/Stage13-targeted-regression-2026-12-16.xml"
+    },
+    "technology_families": 8,
+    "architecture_targets": [
+      "x86",
+      "x64",
+      "arm64"
+    ],
+    "matrix_source_code_files": 1356,
+    "matrix_source_code_sha256": "f3df3ecc2b89cf2e477ac1cbeea5528c589b46987a79cc5d0413ad25d770f990",
+    "matrix_not_recorded_checks": 294,
+    "matrix_unsupported_checks": 42,
+    "independent_acceptance_records_verified": 0,
+    "real_windows_technology_acceptance_complete": false
+  },
+  "stage14_delivery": {
+    "source_archive_ready": true,
+    "archive_profile": "clean source candidate; cache/build artifacts excluded",
+    "delivery_date": "2026-12-17",
+    "revision": "r441-stage14-source-delivery-2026-12-17",
+    "final_product_acceptance": false,
+    "official_targeted_regression": {
+      "passed": 618,
+      "failed": 0,
+      "skipped": 7,
+      "selected": 625,
+      "test_files": 43,
+      "duration_seconds": 78.47,
+      "evidence": "evidence/Stage13-targeted-regression-2026-12-16.xml"
+    },
+    "full_regression_complete": false,
+    "full_windows_verified": false,
+    "release_ready": false,
+    "publication_authorized": false,
+    "open_stages": [
+      9,
+      11,
+      12,
+      13
+    ],
+    "stage11_blocker": "Windows Sandbox CLI/feature absent; no real sandbox run.",
+    "stage12_blocker": "No real cross-architecture Windows builds or install/update/publish acceptance.",
+    "stage13_blocker": "No independent signed Windows technology acceptance records."
+  }
 }

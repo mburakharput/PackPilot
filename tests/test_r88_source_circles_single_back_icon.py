@@ -1,12 +1,13 @@
 """Non-Qt contracts for source submission stepper and single-arrow back buttons."""
 import ast
 from pathlib import Path
+from ui_contract_sources import read_contract_module
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def source(name):
-    return (ROOT / name).read_text(encoding='utf-8')
+    return read_contract_module(__file__, name)
 
 
 def test_release_back_button_has_one_icon_and_no_embedded_arrow():
