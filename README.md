@@ -23,3 +23,10 @@ py -3.12 -m venv .venv
 ```
 
 Tam Windows kabulü tamamlanana kadar bu kaynak arşivi ürün kurulum paketi veya yayın onayı sayılmaz.
+
+## License
+
+PackPilot is licensed under the MIT License.
+See the [LICENSE](LICENSE) file for details.
+
+Copyright (c) 2026 Mehmet Burak Harput
