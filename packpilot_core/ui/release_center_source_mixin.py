@@ -290,7 +290,7 @@ class ReleaseCenterSourceMixin:
         """Mirror saved/enabled built-in and custom apps, not static catalog."""
         if not hasattr(self, 'home_application'):
             return
-        from app_badges import make_app_icon
+        from app_badges import app_sort_key, make_app_icon
         previous = self.host.selected_application_id()
         combo = self.home_application
         # Cache identity includes all displayed names, icon paths and category.
@@ -317,7 +317,7 @@ class ReleaseCenterSourceMixin:
                 category_box.setCurrentIndex(match)
             category_box.blockSignals(False)
         is_extension = selected_category == 'Chrome / Edge Eklentileri'
-        for identity, meta in sorted(profiles.items(), key=lambda item: item[1]['name'].casefold()):
+        for identity, meta in sorted(profiles.items(), key=lambda item: app_sort_key(item[1]['name'])):
             if (meta.get('kind') == 'extension') != is_extension:
                 continue
             name = meta['name']
@@ -739,14 +739,14 @@ class ReleaseCenterSourceMixin:
         """Mirror the canonical registered app catalog on the PR screen."""
         if not hasattr(self, 'source_app_choice'):
             return
-        from app_badges import make_app_icon
+        from app_badges import app_sort_key, make_app_icon
         combo = self.source_app_choice
         selected = self.host.selected_application_id()
         combo.blockSignals(True)
         combo.clear()
         combo.addItem('Uygulama seçin…', '')
         for identity, meta in sorted(getattr(self.host, 'project_meta', {}).items(),
-                                     key=lambda pair: pair[1].get('name', '').casefold()):
+                                     key=lambda pair: app_sort_key(pair[1].get('name', ''))):
             name = meta.get('name') or identity
             combo.addItem(make_app_icon(name, identity, kind=meta.get('kind', 'windows'),
                                         logo_path=meta.get('logo')), name, identity)
@@ -1201,7 +1201,7 @@ class ReleaseCenterSourceMixin:
         self.source_repo.clear()
         self.source_repo.addItem('GitHub deposu seçin…', '')
         for item in repositories:
-            from app_badges import make_app_icon
+            from app_badges import app_sort_key, make_app_icon
             repository = item['repository']
             label = repository + (' · Özel' if item.get('private') else ' · Herkese açık')
             self.source_repo.addItem(make_app_icon(item['name'], repository), label, repository)

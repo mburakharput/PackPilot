@@ -518,7 +518,8 @@ class RecoveryPanel(QWidget):
             host.app_choice.clear()
             host.app_choice.addItem('Eklenti seç...' if extension else 'Uygulama seç...')
             selected_row = 0
-            for name, app_id in CATEGORIES.get(category, {}).items():
+            from app_badges import app_sort_key
+            for name, app_id in sorted(CATEGORIES.get(category, {}).items(), key=lambda item: app_sort_key(item[0])):
                 meta = host.project_meta.get(app_id, {})
                 host.app_choice.addItem(make_app_icon(
                     name, app_id, kind=meta.get('kind', 'extension' if extension else 'windows'),

@@ -1163,7 +1163,8 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
             self.app_choice.addItem('Eklenti seç...' if category == 'Chrome / Edge Eklentileri' else 'Uygulama seç...')
             self.app_choice.setIconSize(QSize(18, 18))
             default_kind = 'extension' if category == 'Chrome / Edge Eklentileri' else 'windows'
-            for project_name, project_id in CATEGORIES.get(category, {}).items():
+            from app_badges import app_sort_key
+            for project_name, project_id in sorted(CATEGORIES.get(category, {}).items(), key=lambda item: app_sort_key(item[0])):
                 meta = self.project_meta.get(project_id, {'kind': default_kind, 'logo': None})
                 icon = make_app_icon(project_name, project_id, kind=meta.get('kind', default_kind), logo_path=meta.get('logo'))
                 self.app_choice.addItem(icon, project_name)
