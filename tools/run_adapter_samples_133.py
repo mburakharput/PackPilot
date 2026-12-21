@@ -129,7 +129,7 @@ def main():
         try:
             with log.open('w', encoding='utf-8') as stream:
                 process = run_owned_command([
-                    sys.executable, str(ROOT / 'generic_exe.py'), '--source', str(source),
+                    sys.executable, str(ROOT / 'src' / 'packaging' / 'generic_exe.py'), '--source', str(source),
                     '--output', str(output), '--name', name, '--version', '1.3.3',
                     '--publisher', 'mburakharput', '--package-format', 'setup', '--authorized',
                 ], cwd=ROOT, env=env, stdout=stream, stderr=stream, timeout=1200, check=False)

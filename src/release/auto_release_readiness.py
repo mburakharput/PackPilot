@@ -204,7 +204,7 @@ def assess_candidate(app, source, output_evidence, source_evidence, *, build_com
     if '--source' in build_command:
         source_argument = build_command[build_command.index('--source') + 1]
     builder_path = Path(build_command[1]).resolve() if len(build_command) > 1 else Path()
-    expected_builder_path = Path(__file__).resolve().parents[2] / expected_builder
+    expected_builder_path = Path(__file__).resolve().parents[2] / 'src' / 'packaging' / expected_builder
     build_ok = (build_name == expected_builder
                 and builder_path == expected_builder_path.resolve()
                 and build_command[0] == sys.executable

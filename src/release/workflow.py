@@ -210,14 +210,14 @@ def commands(app, destination, expected_version='', package=True, output=None, p
     if app == SELF_APP:
         if not (local_source and local_entrypoint and package and output):
             raise ValueError('PackPilot için yerel kaynak ve ayrı paket klasörü gerekli')
-        prepare = [sys.executable, str(ROOT / 'local_source_prepare.py'), '--app', app,
+        prepare = [sys.executable, str(ROOT / 'src' / 'packaging' / 'local_source_prepare.py'), '--app', app,
                    '--source', str(local_source), '--destination', str(destination),
                    '--entrypoint', str(local_entrypoint)]
-        check = [sys.executable, str(ROOT / 'packpilot_package.py'), str(destination), expected_version]
+        check = [sys.executable, str(ROOT / 'src' / 'packaging' / 'packpilot_package.py'), str(destination), expected_version]
         return [
             ('Yerel kaynağı hazırla', prepare),
             ('Kaynakları ve sürümü doğrula', check),
-            ('Uygulama testlerini çalıştır', [sys.executable, str(ROOT / 'profile_test_cli.py'),
+            ('Uygulama testlerini çalıştır', [sys.executable, str(ROOT / 'src' / 'packaging' / 'profile_test_cli.py'),
                 '--app', app, '--source', str(destination), '--expected-version', expected_version]),
             ('Yerel test paketini oluştur', [*check, '--output', str(output)]),
         ]
@@ -229,11 +229,11 @@ def commands(app, destination, expected_version='', package=True, output=None, p
         raise ValueError('Bu uygulamada doğrulanmış test paketi tarifi yok; yalnızca ön kontrol yapılabilir')
     destination = str(Path(destination).expanduser().resolve())
     stages = [
-        ('Kaynakları GitHub’dan al / güncelle', [sys.executable, str(ROOT / 'github_sync.py'), '--app', app, '--destination', destination]),
-        ('Kaynakları ve sürümü doğrula', [sys.executable, str(ROOT / 'paketleyici.py'), '--app', app, '--source', destination]),
+        ('Kaynakları GitHub’dan al / güncelle', [sys.executable, str(ROOT / 'src' / 'github' / 'github_sync.py'), '--app', app, '--destination', destination]),
+        ('Kaynakları ve sürümü doğrula', [sys.executable, str(ROOT / 'src' / 'packaging' / 'paketleyici.py'), '--app', app, '--source', destination]),
     ]
     if local_source:
-        prepare = [sys.executable, str(ROOT / 'local_source_prepare.py'), '--source', str(local_source),
+        prepare = [sys.executable, str(ROOT / 'src' / 'packaging' / 'local_source_prepare.py'), '--source', str(local_source),
                    '--destination', destination]
         if local_entrypoint:
             prepare.extend(['--app', app, '--entrypoint', str(local_entrypoint)])
@@ -244,17 +244,17 @@ def commands(app, destination, expected_version='', package=True, output=None, p
         stages[1][1].extend(['--expected-version', expected_version])
     if package:
         stages.append(('Uygulama testlerini çalıştır',
-                       [sys.executable, str(ROOT / 'profile_test_cli.py'), '--app', app,
+                       [sys.executable, str(ROOT / 'src' / 'packaging' / 'profile_test_cli.py'), '--app', app,
                         '--source', destination, '--expected-version', expected_version]))
         if app == 'ogretmen-asistani':
-            build = [sys.executable, str(ROOT / 'profile_build_cli.py'), '--app', app,
+            build = [sys.executable, str(ROOT / 'src' / 'packaging' / 'profile_build_cli.py'), '--app', app,
                      '--source', destination, '--expected-version', expected_version]
         elif app in STANDARD_INNO_APPS:
-            build = [sys.executable, str(ROOT / 'playlist_standard_build.py'), '--app', app, '--source', destination]
+            build = [sys.executable, str(ROOT / 'src' / 'packaging' / 'playlist_standard_build.py'), '--app', app, '--source', destination]
             if publisher:
                 build.extend(['--publisher', publisher])
         else:
-            build = [sys.executable, str(ROOT / 'paketleyici.py'), '--app', app, '--source', destination, '--package']
+            build = [sys.executable, str(ROOT / 'src' / 'packaging' / 'paketleyici.py'), '--app', app, '--source', destination, '--package']
         if app in {'izrota', 'e-okul-yardimcisi'}:
             build.extend(['--output', str(Path(output) if output else default_output(app))])
         if expected_version and app not in STANDARD_INNO_APPS and app != 'ogretmen-asistani':

@@ -106,7 +106,7 @@ def main():
                                   stdout=stream, stderr=stream, timeout=600, check=True)
                 output = report / 'outputs' / kind
                 output.mkdir(parents=True)
-                process = run_owned_command([sys.executable, str(ROOT / 'generic_exe.py'), '--source', str(source),
+                process = run_owned_command([sys.executable, str(ROOT / 'src' / 'packaging' / 'generic_exe.py'), '--source', str(source),
                                              '--output', str(output), '--name', name, '--version', '1.3.3',
                                              '--publisher', 'mburakharput', '--package-format',
                                              'setup' if kind == 'electron' else 'auto', '--authorized'],

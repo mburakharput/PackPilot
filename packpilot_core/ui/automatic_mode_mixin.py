@@ -577,7 +577,7 @@ class AutomaticModeMixin:
             'Windows paketleri (*.exe)')
         if not artifact:
             return
-        command = [sys.executable, str(ROOT / 'recovery_cli.py'), 'import-package',
+        command = [sys.executable, str(ROOT / 'src' / 'release' / 'recovery_cli.py'), 'import-package',
                    '--jobs', str(ROOT / 'Jobs'), '--app', self.current_app(), '--artifact', artifact]
         if self.version.text().strip():
             command.extend(['--expected-version', self.version.text().strip()])

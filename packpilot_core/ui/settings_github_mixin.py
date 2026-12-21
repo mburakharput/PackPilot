@@ -462,7 +462,7 @@ class SettingsGithubMixin:
                 QMessageBox.StandardButton.No)
             if answer != QMessageBox.StandardButton.Yes:
                 return
-        command = [sys.executable, str(ROOT / 'local_github_pr.py'), '--app', app, '--source', source,
+        command = [sys.executable, str(ROOT / 'src' / 'github' / 'local_github_pr.py'), '--app', app, '--source', source,
                    '--require-private', '--source-mode', source_mode, '--expected-repository', repo]
         if sync:
             command.extend(['--sync', '--allow-workflows'])
@@ -507,7 +507,7 @@ class SettingsGithubMixin:
             default_pr, 1, 999999)
         if not accepted:
             return
-        self._launch([sys.executable, str(ROOT / 'github_pr_gate.py'),
+        self._launch([sys.executable, str(ROOT / 'src' / 'github' / 'github_pr_gate.py'),
                       '--app', app, '--pr', str(number)], 'GitHub PR ve CI ön kontrolü')
 
     def _merge_github_pr(self):
@@ -538,7 +538,7 @@ class SettingsGithubMixin:
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
             return
-        self._launch([sys.executable, str(ROOT / 'github_pr_merge.py'),
+        self._launch([sys.executable, str(ROOT / 'src' / 'github' / 'github_pr_merge.py'),
                       '--app', app, '--pr', str(number), '--expected-sha', sha, '--expected-repo', repo],
                      'Onaylı GitHub PR birleştirme')
 
@@ -546,7 +546,7 @@ class SettingsGithubMixin:
         if self.thread is not None:
             self._open_required_tools_settings()
             return
-        self._launch([sys.executable, str(ROOT / 'tool_check.py')], 'Gerekli araçların kontrolü')
+        self._launch([sys.executable, str(ROOT / 'src' / 'packaging' / 'tool_check.py')], 'Gerekli araçların kontrolü')
 
     def _install_tool(self):
         tool = self.install_choice.currentData()
@@ -570,7 +570,7 @@ class SettingsGithubMixin:
             QMessageBox.StandardButton.No)
         if answer != QMessageBox.StandardButton.Yes:
             return
-        self._launch([sys.executable, str(ROOT / 'tool_install.py'),
+        self._launch([sys.executable, str(ROOT / 'src' / 'packaging' / 'tool_install.py'),
                       '--tool', tool, '--approved'], f'Kullanıcı onaylı araç kurulumu: {label}')
 
     def _set_github_connection_ui(self, status, *, checked=True):

@@ -152,7 +152,7 @@ if not any(arg in ('-x', '--exitfirst') or arg.startswith('--maxfail=') for arg 
 # Keep live counters independent from unit tests that deliberately reset the
 # public packaging_test_progress module's test fixtures.
 import importlib.util
-live_path = root / 'packaging_test_progress.py'
+live_path = root / 'src' / 'packaging' / 'packaging_test_progress.py'
 live_spec = importlib.util.spec_from_file_location('packaging_test_progress_live', live_path)
 live_progress = importlib.util.module_from_spec(live_spec)
 live_spec.loader.exec_module(live_progress)

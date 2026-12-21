@@ -134,7 +134,7 @@ class ReleaseWorkflowActionsMixin:
                 'Mevcut taslağın dosyaları farklıysa üzerine yazılmayacak. Resmî yayın yapılmaz. Devam edilsin mi?',
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
-        self._launch([sys.executable, str(ROOT / 'local_delivery.py'), '--app', owner['app'],
+        self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'local_delivery.py'), '--app', owner['app'],
                       '--version', owner['version'], '--job', str(path), '--approve-draft'],
                      'Yerel adayın GitHub yüklemesini yeniden dene ve uzak dosyaları doğrula')
 
@@ -156,7 +156,7 @@ class ReleaseWorkflowActionsMixin:
                 'Aynı işi yeniden derlemek için kaynakları yeniden seçmek gerekir. Devam edilsin mi?',
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
-        self._launch([sys.executable, str(ROOT / 'local_delivery.py'), '--app', owner['app'],
+        self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'local_delivery.py'), '--app', owner['app'],
                       '--version', owner['version'], '--job', str(path), '--cleanup-source', '--authorized'],
                      'Uzak aday dosyalarını doğrula ve yalnız geçici kaynak kopyasını temizle')
 
@@ -202,7 +202,7 @@ class ReleaseWorkflowActionsMixin:
             QMessageBox.StandardButton.No)
         if answer != QMessageBox.StandardButton.Yes:
             return
-        self._launch([sys.executable, str(ROOT / 'managed_candidate_sign_cli.py'),
+        self._launch([sys.executable, str(ROOT / 'src' / 'signing' / 'managed_candidate_sign_cli.py'),
                       '--job', str(path), '--config', str(SIGNING_SETTINGS),
                       '--trusted-public-key', trusted, '--authorized'],
                      'Yönetilen Setup için Ed25519 imzalama ve bağımsız anahtar doğrulaması')
@@ -251,7 +251,7 @@ class ReleaseWorkflowActionsMixin:
             QMessageBox.StandardButton.No)
         if response != QMessageBox.StandardButton.Yes:
             return
-        self._launch([sys.executable, str(ROOT / 'bridge_sign_cli.py'), '--job', str(path),
+        self._launch([sys.executable, str(ROOT / 'src' / 'signing' / 'bridge_sign_cli.py'), '--job', str(path),
                       '--config', str(SIGNING_SETTINGS), '--legacy-private-key', old_key,
                       '--authorized'], 'Mizansen: eski güven anahtarıyla köprü manifest imzası')
 
@@ -286,7 +286,7 @@ class ReleaseWorkflowActionsMixin:
                                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                                 QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
             return
-        self._launch([sys.executable, str(ROOT / 'automatic_draft_pipeline.py'),
+        self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'automatic_draft_pipeline.py'),
                       '--job', str(path), '--app', owner['app'],
                       '--version', owner['version'],
                       '--config', str(SIGNING_SETTINGS), '--trusted-key', key,
@@ -298,7 +298,7 @@ class ReleaseWorkflowActionsMixin:
             return
         job = self._select_release_job()
         if job:
-            self._launch([sys.executable, str(ROOT / 'release_job_cli.py'), 'inspect', '--job', job,
+            self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'release_job_cli.py'), 'inspect', '--job', job,
                           '--app', self.current_app()], 'Yayın adayının yerel doğrulaması')
 
     def _create_release_draft(self):
@@ -335,7 +335,7 @@ class ReleaseWorkflowActionsMixin:
                                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                                 QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
             return
-        self._launch([sys.executable, str(ROOT / 'release_job_cli.py'), 'draft', '--job', job,
+        self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'release_job_cli.py'), 'draft', '--job', job,
                       '--app', self.current_app(), '--trusted-key', key, '--approve-draft',
                       '--notes', notes],
                      'GitHub taslak Release ve uzak dosya doğrulaması')
@@ -346,7 +346,7 @@ class ReleaseWorkflowActionsMixin:
             return
         key = self._release_public_key()
         if key:
-            self._launch([sys.executable, str(ROOT / 'release_job_cli.py'), 'verify-draft', '--job', job,
+            self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'release_job_cli.py'), 'verify-draft', '--job', job,
                           '--app', self.current_app(), '--trusted-key', key],
                          'GitHub taslak dosyalarının uzak bütünlük kontrolü')
 
@@ -378,7 +378,7 @@ class ReleaseWorkflowActionsMixin:
         test_args = publication_windows_test_args(self, context, typed)
         if test_args is None:
             return
-        self._launch([sys.executable, str(ROOT / 'release_job_cli.py'), 'publish', '--job', job,
+        self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'release_job_cli.py'), 'publish', '--job', job,
             '--app', self.current_app(), '--trusted-key', key, '--approval', typed,
             *(['--first-release'] if first_release else []), *test_args],
             'Onaylı GitHub yayını')

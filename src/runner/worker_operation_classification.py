@@ -44,8 +44,8 @@ def classify_operation(command, root):
     match the original MainWindow._launch behavior.
     """
     root = Path(root)
-    generic = len(command) > 1 and Path(command[1]) == root / 'generic_exe.py'
-    diagnostics = len(command) > 1 and Path(command[1]) == root / 'tool_check.py'
+    generic = len(command) > 1 and Path(command[1]) == root / 'src' / 'packaging' / 'generic_exe.py'
+    diagnostics = len(command) > 1 and Path(command[1]) == root / 'src' / 'packaging' / 'tool_check.py'
     program = ('contract_delta_draft_cli.py' if len(command) > 1 and
                str(command[1]) == '--packpilot-delta-draft' else
                'contract_delivery_command.py' if len(command) > 1 and

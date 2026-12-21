@@ -42,7 +42,7 @@ def main(argv=None):
                               icon=None, window=True, cancel_file=None, use_installed_dependencies=True)
     with tempfile.TemporaryDirectory(prefix='.packpilot-build-', dir=ROOT.parent) as directory:
         try:
-            executable, _ = python_build(options, Path(directory), ROOT, ROOT / 'frozen_bootstrap.py', payload_only=True)
+            executable, _ = python_build(options, Path(directory), ROOT, ROOT / 'src' / 'packaging' / 'frozen_bootstrap.py', payload_only=True)
         except CalledProcessError as error:
             raise SystemExit(f'PackPilot derlemesi başarısız (kod {error.returncode}). '
                              f'Python: {sys.executable}. İlk hatayı yukarıdaki günlükte kontrol edin.') from None

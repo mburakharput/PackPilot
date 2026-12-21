@@ -509,7 +509,7 @@ class MainWorkflowActionsMixin:
         except ValueError as exc:
             QMessageBox.warning(self, 'Üretim yöntemi desteklenmiyor', str(exc))
             return
-        command = [sys.executable, str(ROOT / 'generic_exe.py'), *source_args,
+        command = [sys.executable, str(ROOT / 'src' / 'packaging' / 'generic_exe.py'), *source_args,
                    '--name', filename, '--output', destination, '--authorized',
                    '--use-suite-source-identity',
                    '--package-format', effective_format, '--delivery-mode', mode_code,

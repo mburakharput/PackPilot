@@ -1415,7 +1415,7 @@ class RecoveryPanel(QWidget):
         if not self.host._require_application():
             return
         app = self.host.current_app()
-        command = [sys.executable, str(self.root / 'recovery_cli.py'), action]
+        command = [sys.executable, str(self.root / 'src' / 'release' / 'recovery_cli.py'), action]
         if action == 'source':
             command += ['--app', app, '--version', self.host.version.text().strip()]
         else:

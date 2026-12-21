@@ -418,7 +418,7 @@ class SigningActionsMixin:
             'context': context, 'artifact': chosen, 'sha256': receipt['sha256'],
             'app': app, 'config': str(SIGNING_SETTINGS), 'recovered': recovered,
             'detached': recovered, 'version': receipt['version']}
-        self._launch([sys.executable, str(ROOT / 'signing_cli.py'), '--config', str(SIGNING_SETTINGS), '--app', app,
+        self._launch([sys.executable, str(ROOT / 'src' / 'signing' / 'signing_cli.py'), '--config', str(SIGNING_SETTINGS), '--app', app,
                       '--artifact', chosen, '--expected-sha256', receipt['sha256']],
                      'Doğrulanmış derleme çıktısının yerel Ed25519 imzası')
 
@@ -443,7 +443,7 @@ class SigningActionsMixin:
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
             return
-        self._launch([sys.executable, str(ROOT / 'candidate_signing_cli.py'),
+        self._launch([sys.executable, str(ROOT / 'src' / 'signing' / 'candidate_signing_cli.py'),
             '--config', str(SIGNING_SETTINGS), '--app', app, '--artifact', artifact,
             '--candidate', candidate, '--trusted-public-key', public_key,
             '--operator-approved'], 'Doğrulanmış adayın yerel imzalanması')

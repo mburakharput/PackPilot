@@ -391,7 +391,7 @@ class ExpertSourceMixin:
         preflight = ['--preflight-build'] if automatic and automatic['phase'] == 'test' else []
         if preflight and automatic.get('reuse_test'):
             preflight.append('--reuse-test-evidence')
-        self._launch([sys.executable, str(ROOT / 'generic_exe.py'), *source, '--test-only', '--authorized', *preflight],
+        self._launch([sys.executable, str(ROOT / 'src' / 'packaging' / 'generic_exe.py'), *source, '--test-only', '--authorized', *preflight],
                      'Proje testlerini çalıştır', workflow_stages=['Kaynağı hazırla', 'Testleri çalıştır'])
 
     def _check_expert_source(self):

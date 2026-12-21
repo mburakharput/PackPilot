@@ -771,7 +771,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         if QMessageBox.question(self, 'Hazır paketten GitHub taslağına devam onayı', question,
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
-        self._launch([sys.executable, str(ROOT / 'ready_package_pipeline.py'),
+        self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'ready_package_pipeline.py'),
             '--artifact', pending['artifact'], '--app', pending['app'],
             '--expected-version', version, '--jobs', str(ROOT / 'Jobs'),
             '--config', str(SIGNING_SETTINGS), '--trusted-key', key, '--approve-draft'],
@@ -943,7 +943,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         if not accepted or label not in labels:
             return
         app = APPLICATIONS[self.app_choice.currentText()]
-        command = [sys.executable, str(ROOT / 'version_suggestion_cli.py'), app, labels[label]]
+        command = [sys.executable, str(ROOT / 'src' / 'release' / 'version_suggestion_cli.py'), app, labels[label]]
         self._launch(command, 'Son kararlı sürüm önerisi (sonuç işlem günlüğünde)')
 
 
@@ -1275,7 +1275,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         if self.category_choice.currentText() != 'Chrome / Edge Eklentileri':
             QMessageBox.warning(self, 'Paket doğrulama', 'Bu kontrol yalnızca tarayıcı eklentileri içindir.')
             return
-        self._launch([sys.executable, str(ROOT / 'extension_zip_review.py'),
+        self._launch([sys.executable, str(ROOT / 'src' / 'packaging' / 'extension_zip_review.py'),
                       '--folder', str(self._output_destination(app))],
                      'Yerel eklenti ZIP / Manifest V3 doğrulama')
 
@@ -1336,7 +1336,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
                                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                                 QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
             return
-        self._launch([sys.executable, str(ROOT / 'github_pr_merge.py'),
+        self._launch([sys.executable, str(ROOT / 'src' / 'github' / 'github_pr_merge.py'),
                       '--app', app, '--pr', str(number), '--expected-sha', sha,
                       '--expected-repo', repo],
                      'Onaylı GitHub PR birleştirme')
@@ -1354,7 +1354,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         if local_args is None:
             return
         if local_args:
-            self._launch([sys.executable, str(ROOT / 'local_source_prepare.py'),
+            self._launch([sys.executable, str(ROOT / 'src' / 'packaging' / 'local_source_prepare.py'),
                           '--source', local_args[1], '--destination', destination],
                          'Yerel kaynak çalışma kopyası')
             return
@@ -1366,18 +1366,18 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
             return
-        self._launch([sys.executable, str(ROOT / 'github_sync.py'), '--app', app,
+        self._launch([sys.executable, str(ROOT / 'src' / 'github' / 'github_sync.py'), '--app', app,
                       '--destination', destination], 'GitHub kaynak eşitleme')
 
 
     def _runner_preflight(self):
         app = APPLICATIONS[self.app_choice.currentText()]
-        self._launch([sys.executable, str(ROOT / 'runner_preflight.py'), '--app', app],
+        self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_preflight.py'), '--app', app],
                      'Runner kurulum ön kontrolü (salt okunur, kayıt yapılmaz)')
 
     def _runner_setup_plan(self):
         app = APPLICATIONS[self.app_choice.currentText()]
-        self._launch([sys.executable, str(ROOT / 'runner_setup_plan.py'), '--app', app],
+        self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_setup_plan.py'), '--app', app],
                      'Runner kurulum rehberi (yalnızca bilgi; kayıt yapılmaz)')
 
     def _runner_bundle_verify(self):
@@ -1398,7 +1398,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
             QMessageBox.warning(self, 'Geçersiz SHA-256',
                                 'GitHub üzerinde doğruladığın 64 haneli SHA-256 değeri gerekli.')
             return
-        self._launch([sys.executable, str(ROOT / 'runner_bundle.py'),
+        self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_bundle.py'),
                       '--zip', chosen, '--sha256', digest.strip()],
                      'Runner ZIP güvenlik doğrulaması (kurulum veya kayıt yapılmaz)')
 
@@ -1419,7 +1419,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
             QMessageBox.warning(self, 'Geçersiz SHA-256',
                                 '64 haneli SHA-256 değeri gerekli.')
             return
-        self._launch([sys.executable, str(ROOT / 'runner_stage.py'),
+        self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_stage.py'),
                       '--zip', chosen, '--sha256', digest.strip()],
                      'Runner geçici dosya kontrolü (kaydetme, kayıt veya çalıştırma yok)')
 
@@ -1452,7 +1452,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
             QMessageBox.StandardButton.No)
         if decision != QMessageBox.StandardButton.Yes:
             return
-        self._launch([sys.executable, str(ROOT / 'runner_install.py'),
+        self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_install.py'),
                       '--zip', chosen, '--sha256', digest.strip(),
                       '--destination', destination],
                      'Onaylı runner dosyası kurulumu (kayıt ve çalıştırma yok)')
@@ -1463,13 +1463,13 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
             self, 'Kurulmuş runner klasörünü seç', str(Path.home()))
         if not folder:
             return
-        self._launch([sys.executable, str(ROOT / 'runner_registration.py'),
+        self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_registration.py'),
                       '--app', app, '--directory', folder],
                      'Runner kayıt hazırlığı kontrol ediliyor (kayıt veya Actions yok)')
 
     def _workflow_preflight(self):
         app = APPLICATIONS[self.app_choice.currentText()]
-        self._launch([sys.executable, str(ROOT / "runner_workflow_check.py"), "--app", app],
+        self._launch([sys.executable, str(ROOT / "src" / "runner" / "runner_workflow_check.py"), "--app", app],
                      "GitHub iş akışı salt okunur ön kontrolü; başlatma kapalı")
 
     def _workflow_policy_check(self):
@@ -1478,7 +1478,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
             str(Path.home()), 'YAML (*.yml *.yaml)')
         if not chosen:
             return
-        self._launch([sys.executable, str(ROOT / 'runner_workflow_policy.py'),
+        self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_workflow_policy.py'),
                       '--file', chosen],
                      'Yalnızca elle başlatılan, özel runner workflow politikası kontrolü')
 
@@ -1493,24 +1493,24 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         if not re.fullmatch(r'[0-9a-fA-F]{40}', sha):
             QMessageBox.warning(self, 'Geçersiz commit', '40 karakterlik Git SHA gerekli.')
             return
-        self._launch([sys.executable, str(ROOT / 'runner_live_preflight.py'),
+        self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_live_preflight.py'),
                       '--app', app, '--commit', sha],
                      'GitHub commit ve runner salt okunur kontrolü (Actions başlatılmaz)')
 
     def _prepare_live_job_plan(self):
         app = APPLICATIONS[self.app_choice.currentText()]
-        self._launch([sys.executable, str(ROOT / 'runner_plan_live.py'),
+        self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_plan_live.py'),
                       '--app', app],
                      'GitHub dalı, commit, workflow ve runner kontrolü; derleme BAŞLATILMAZ')
 
     def _monitor_runs(self):
         app = APPLICATIONS[self.app_choice.currentText()]
-        self._launch([sys.executable, str(ROOT / 'runner_monitor.py'), '--app', app],
+        self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_monitor.py'), '--app', app],
                      'GitHub Actions salt okunur durum ve artifact listesi (paket indirilmez)')
 
     def _review_candidate(self):
         app = APPLICATIONS[self.app_choice.currentText()]
-        self._launch([sys.executable, str(ROOT / 'runner_candidate_review.py'), '--app', app],
+        self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_candidate_review.py'), '--app', app],
                      'GitHub artifact ve iş kanıtı birlikte denetleniyor; imza/yayın YOK')
 
     def _bridge_local_candidate(self):
@@ -1529,7 +1529,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         if not re.fullmatch(r'[a-fA-F0-9]{64}', digest):
             QMessageBox.warning(self, 'Geçersiz SHA-256', '64 karakterlik SHA-256 gerekli.')
             return
-        self._launch([sys.executable, str(ROOT / 'candidate_bridge_review.py'),
+        self._launch([sys.executable, str(ROOT / 'src' / 'signing' / 'candidate_bridge_review.py'),
                       '--app', app, '--artifact', path, '--independent-sha256', digest],
                      'Canlı GitHub kanıtı ve yerel paket kontrolü; imza/yayın YOK')
 
@@ -1547,7 +1547,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         if not re.fullmatch(r'[0-9a-fA-F]{40}', sha):
             QMessageBox.warning(self, 'Geçersiz commit', '40 karakterlik Git SHA gerekli.')
             return
-        self._launch([sys.executable, str(ROOT / 'runner_evidence_review.py'),
+        self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_evidence_review.py'),
                       '--app', app, '--run-id', str(run_id), '--commit', sha],
                      'GitHub derleme kanıtları salt okunur inceleniyor; imza/yayın YOK')
 
@@ -1571,25 +1571,25 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         if not re.fullmatch(r'[0-9a-fA-F]{40}', commit.strip()) or not re.fullmatch(r'[0-9a-fA-F]{64}', expected.strip()):
             QMessageBox.warning(self, 'Geçersiz bilgi', 'Commit 40, SHA-256 ise 64 onaltılık karakter olmalıdır.')
             return
-        self._launch([sys.executable, str(ROOT / 'runner_artifact_verify.py'), '--app', app,
+        self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_artifact_verify.py'), '--app', app,
                       '--archive', path, '--commit', commit.strip(), '--sha256', expected.strip(),
                       '--run-id', str(run_id)], 'Artifact yerel güvenlik kontrolü (yayın yapılmaz)')
 
     def _select_latest_artifact(self):
         app = APPLICATIONS[self.app_choice.currentText()]
-        self._launch([sys.executable, str(ROOT / 'runner_artifact_select.py'),
+        self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_artifact_select.py'),
                       '--app', app],
                      'GitHub son başarılı manuel derleme paketini bul (yalnızca metadata)')
 
     def _inspect_latest_artifact(self):
         app = APPLICATIONS[self.app_choice.currentText()]
-        self._launch([sys.executable, str(ROOT / 'runner_artifact_auto.py'), '--app', app],
+        self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_artifact_auto.py'), '--app', app],
                      'Son başarılı GitHub artifact adayını geçici indir ve doğrula (imza/yayın YOK)')
 
     def _import_actions_candidate(self):
         app = APPLICATIONS[self.app_choice.currentText()]
         destination = Path.home() / 'Downloads' / 'Paketleme-Merkezi' / 'Actions'
-        self._launch([sys.executable, str(ROOT / 'github_actions_import.py'), '--app', app,
+        self._launch([sys.executable, str(ROOT / 'src' / 'github' / 'github_actions_import.py'), '--app', app,
                       '--destination', str(destination)],
                      'Son başarılı GitHub Actions adayını indir ve ZIP kontrolü yap (imza/yayın YOK)')
 
@@ -1603,7 +1603,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
                                                         str(Path.home() / 'Downloads'))
         if not destination:
             return
-        self._launch([sys.executable, str(ROOT / 'github_actions_import.py'), '--app', app,
+        self._launch([sys.executable, str(ROOT / 'src' / 'github' / 'github_actions_import.py'), '--app', app,
                       '--destination', destination, '--local-zip', archive],
                      'Seçilen ZIP dosyasını GitHub Actions derleme kimliği ve SHA-256 ile eşleştir (imza/yayın YOK)')
 
@@ -1622,7 +1622,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
                                         'Paket ve derleme kayıtları için yeni inceleme klasörü:', text=str(default))
         if not ok or not dest.strip():
             return
-        self._launch([sys.executable, str(ROOT / 'actions_setup_review.py'), '--app', app,
+        self._launch([sys.executable, str(ROOT / 'src' / 'github' / 'actions_setup_review.py'), '--app', app,
                       '--archive', archive, '--report', report, '--destination', dest.strip()],
                      'Doğrulanmış paket → SHA-256 ve derleme kanıtlarını incele (imza/yayın YOK)')
 
@@ -1650,7 +1650,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
             return
-        self._launch([sys.executable, str(ROOT / 'release_job_cli.py'), 'link-review',
+        self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'release_job_cli.py'), 'link-review',
                       '--job', str(path), '--app', owner['app'], '--review-directory', folder],
                      'İnceleme kanıtlarını yönetilen yayın adayına bağla (imza/yayın YOK)')
 
@@ -1666,7 +1666,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         except (ValueError, OSError, KeyError) as exc:
             QMessageBox.warning(self, 'Sonraki güvenli adım', str(exc))
             return
-        self._launch([sys.executable, str(ROOT / 'release_job_cli.py'), 'evidence-next',
+        self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'release_job_cli.py'), 'evidence-next',
                       '--job', str(path), '--app', owner['app']],
                      'Eksik kanıtları ve sonraki güvenli adımı göster (imza/yayın YOK)')
 
@@ -1715,7 +1715,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         if not re.fullmatch(r'[0-9a-fA-F]{40}', commit.strip()):
             QMessageBox.warning(self, 'Geçersiz commit', 'Tam 40 haneli commit SHA gerekli.')
             return
-        self._launch([sys.executable, str(ROOT / 'runner_artifact_download.py'),
+        self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_artifact_download.py'),
                       '--app', app, '--run-id', str(run_id), '--artifact-id', str(artifact_id),
                       '--commit', commit.strip()],
                      'GitHub artifact geçici indirme ve aday ZIP kontrolü (imza/yayın YOK)')

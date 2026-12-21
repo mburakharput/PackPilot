@@ -158,9 +158,9 @@ def build_distribution_context(
     script = _script_path(source, recipe)
     package_root = Path(__file__).resolve().parents[1]
     project_root = Path(__file__).resolve().parents[2]
-    core_scripts = [Path(__file__).resolve(), project_root / 'generic_exe.py',
+    core_scripts = [Path(__file__).resolve(), project_root / 'src' / 'packaging' / 'generic_exe.py',
                     project_root / 'release_config_binding.py',
-                    project_root / 'candidate_validation.py',
+                    project_root / 'src' / 'signing' / 'candidate_validation.py',
                     package_root / 'modules' / 'project_windows_payload.py',
                     package_root / 'modules' / 'generic_build_plan.py',
                     package_root / 'modules' / 'portable_exe_support.py']

@@ -597,7 +597,7 @@ class ReleaseCenterSourceMixin:
         import sys
         from pathlib import Path
         app, repo = self._source_pr_context
-        self.host._launch([sys.executable, str(Path(__file__).resolve().parents[2] / 'github_pr_gate.py'),
+        self.host._launch([sys.executable, str(Path(__file__).resolve().parents[2] / 'src' / 'github' / 'github_pr_gate.py'),
                            '--app', app, '--pr', str(record['number']), '--expected-repo', repo],
                           'GitHub PR ve CI durum kontrolü',
                           workflow_stages=['GitHub PR kaydını oku', 'Değişen dosyaları ve CI sonucunu göster'])
@@ -719,10 +719,10 @@ class ReleaseCenterSourceMixin:
             return
         root = Path(__file__).resolve().parents[2]
         if action == 'merge':
-            command = [sys.executable, str(root / 'github_pr_merge.py'),
+            command = [sys.executable, str(root / 'src' / 'github' / 'github_pr_merge.py'),
                        '--app', app, '--pr', str(number), '--expected-sha', sha, '--expected-repo', repo]
         else:
-            command = [sys.executable, str(root / 'github_pr_management.py'),
+            command = [sys.executable, str(root / 'src' / 'github' / 'github_pr_management.py'),
                        '--app', app, '--repo', repo, '--pr', str(number),
                        '--expected-sha', sha, '--action', action]
             if action == 'delete-branch':
@@ -991,7 +991,7 @@ class ReleaseCenterSourceMixin:
         except (ValueError, OSError) as exc:
             QMessageBox.warning(self, 'İş doğrulaması başarısız', str(exc))
             return
-        command = [sys.executable, str(Path(__file__).resolve().parents[2] / 'recovery_cli.py'),
+        command = [sys.executable, str(Path(__file__).resolve().parents[2] / 'src' / 'release' / 'recovery_cli.py'),
                    'resume-review', '--job', str(candidate), '--app', app]
         self.host._launch(command, 'Yerel iş kanıtlarını incele')
 
@@ -1019,7 +1019,7 @@ class ReleaseCenterSourceMixin:
                 'Test, derleme veya yayın otomatik başlatılmayacak.',
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
-        command = [sys.executable, str(Path(__file__).resolve().parents[2] / 'recovery_cli.py'),
+        command = [sys.executable, str(Path(__file__).resolve().parents[2] / 'src' / 'release' / 'recovery_cli.py'),
                    'recover-local-lock', *options, '--confirm-processes-stopped']
         self.host._launch(command, 'Kesilen yerel işin kilidini kurtar')
 

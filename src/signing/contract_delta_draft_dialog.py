@@ -52,7 +52,7 @@ def draft_cli_command(values, *, approval=None, expected_app=None, executable=No
     if frozen is None:
         frozen = bool(getattr(sys, 'frozen', False))
     return ([str(executable), '--packpilot-delta-draft', *args] if frozen else
-            [str(executable), str(ROOT / 'contract_delta_draft_cli.py'), *args])
+            [str(executable), str(ROOT / 'src' / 'signing' / 'contract_delta_draft_cli.py'), *args])
 
 
 class DeltaDraftDialog(QDialog):

@@ -58,7 +58,7 @@ def _generic_command(project, package, *, output_folder=None):
         if not (source.is_file() or source.is_dir()):
             raise ValueError('Kayıtlı yerel kaynak bulunamadı')
         source_args = ['--source', str(source)]
-    command = [sys.executable, str(ROOT / 'generic_exe.py'),
+    command = [sys.executable, str(ROOT / 'src' / 'packaging' / 'generic_exe.py'),
                *source_args, '--authorized']
     if not package:
         return command + ['--inspect-only']

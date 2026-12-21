@@ -518,7 +518,7 @@ def python_project_checks(python_cmd, source, entry, env, work, args, *, include
         # Test Center may continue to collect every failure by operator choice.
         pytest_args = ['-v', '--tb=short', '--show-capture=no', '--maxfail=1', 'tests',
                        '-p', 'packaging_test_progress']
-        shutil.copy2(Path(__file__).resolve().parents[2] / 'packaging_test_progress.py', work / 'packaging_test_progress.py')
+        shutil.copy2(Path(__file__).resolve().parents[2] / 'src' / 'packaging' / 'packaging_test_progress.py', work / 'packaging_test_progress.py')
         env = {**env, 'PYTHONPATH': str(work) + os.pathsep + env.get('PYTHONPATH', '')}
         if pilotage_suite:
             command = [*python_cmd, str(source / 'tools/run_audit_tests.py'), *pytest_args,
