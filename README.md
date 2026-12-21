@@ -45,6 +45,27 @@ powershell -ExecutionPolicy Bypass -File .\Test-PackPilot.ps1
 
 ---
 
+## Proje Yapısı
+
+```text
+PackPilot/
+├── main.py                  # Ana uygulama giriş noktası
+├── src/
+│   ├── ui/                  # PySide6 paneller, diyaloglar, tema ve navigasyon (40 modül)
+│   ├── runner/              # Yerel/uzak koşucu, kuyruk ve Windows deneme modülleri (30 modül)
+│   ├── release/             # Yayın, taslak, teslimat, kurtarma ve güncelleyici (32 modül)
+│   ├── github/              # GitHub eşitleme, PR kapısı ve Actions inceleme (9 modül)
+│   ├── signing/             # İmzalama, makbuz, aday doğrulama ve ikili yama (24 modül)
+│   └── packaging/           # Paketleme, derleme, kaynak inceleme ve profiller (37 modül)
+├── packpilot_core/          # Çekirdek sözleşmeler, adaptörler ve servisler
+├── tests/                   # Otomatik test paketi
+├── assets/                  # Simge ve görsel kaynaklar
+├── tools/                   # Derleme ve yardımcı CLI araçları
+└── build-windows.ps1        # Windows derleme betiği
+```
+
+---
+
 ## Önemli Belgeler
 
 - [GELISTIRME_DURUMU.md](GELISTIRME_DURUMU.md) — Güncel aşama ve kabul tablosu

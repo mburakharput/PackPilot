@@ -1,6 +1,14 @@
 """PackPilot — non-publishing PySide6 desktop launcher."""
 import sys as _sys
 from pathlib import Path as _Path
+import sys as _pp_boot_sys
+from pathlib import Path as _pp_boot_Path
+_pp_boot_root = str(_pp_boot_Path(__file__).resolve().parent)
+if _pp_boot_root not in _pp_boot_sys.path:
+    _pp_boot_sys.path.insert(0, _pp_boot_root)
+from src._paths import ensure_paths as _ensure_pp_paths
+_ensure_pp_paths()
+
 _CORE_MODULES_DIR = str(_Path(__file__).resolve().parent / 'packpilot_core' / 'modules')
 if _CORE_MODULES_DIR not in _sys.path:
     _sys.path.insert(0, _CORE_MODULES_DIR)

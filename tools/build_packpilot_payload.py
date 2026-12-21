@@ -9,6 +9,14 @@ import tempfile
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
+import sys as _pp_boot_sys
+from pathlib import Path as _pp_boot_Path
+_pp_boot_root = str(_pp_boot_Path(__file__).resolve().parents[1])
+if _pp_boot_root not in _pp_boot_sys.path:
+    _pp_boot_sys.path.insert(0, _pp_boot_root)
+from src._paths import ensure_paths as _ensure_pp_paths
+_ensure_pp_paths()
+
 sys.path.insert(0, str(ROOT))
 if (ROOT / 'packpilot_core' / 'modules').is_dir():
     sys.path.insert(0, str(ROOT / 'packpilot_core' / 'modules'))

@@ -9,6 +9,14 @@ import pytest
 _QT_APP = None
 _QT_FONTS_LOADED = False
 ROOT = Path(__file__).parent
+import sys as _pp_boot_sys
+from pathlib import Path as _pp_boot_Path
+_pp_boot_root = str(_pp_boot_Path(__file__).resolve().parent)
+if _pp_boot_root not in _pp_boot_sys.path:
+    _pp_boot_sys.path.insert(0, _pp_boot_root)
+from src._paths import ensure_paths as _ensure_pp_paths
+_ensure_pp_paths()
+
 _CORE_MODULES_DIR = str(ROOT / 'packpilot_core' / 'modules')
 if _CORE_MODULES_DIR not in sys.path:
     sys.path.insert(0, _CORE_MODULES_DIR)
