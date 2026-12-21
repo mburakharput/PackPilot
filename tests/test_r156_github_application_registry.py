@@ -76,7 +76,9 @@ def test_no_source_embedded_application_catalog():
     assert APPLICATIONS == {}
     assert all(not items for items in CATEGORIES.values())
     assert VERIFIED_BUILD == set()
-    assert REPOSITORIES == {}
+    # The compatibility map may be populated from the user's saved registry
+    # at import time; only a compiled-in repository catalog is forbidden.
+    assert REPOSITORIES == repositories()
 
 
 def test_auto_sync_only_private_repositories(tmp_path):

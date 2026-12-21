@@ -303,7 +303,7 @@ class TestCenterPanel(QWidget):
         return cmd
 
     def resume_interrupted(self):
-        from test_center_runner import completed_nodeids, test_sources_digest
+        from test_center_runner import completed_nodeids, sources_digest
         report = next((r for r in self._reports if r.get('status') in ('cancelled', 'timeout')
                        and r.get('report_directory') and r.get('selected_files')), None)
         if self.running or report is None:
@@ -315,7 +315,7 @@ class TestCenterPanel(QWidget):
             QMessageBox.information(self, 'Test Merkezi', 'Kesilen çalışmanın test dosyaları güncel kaynakla eşleşmiyor.')
             return None
         try:
-            current_digest = test_sources_digest(Path(self.source.text().strip()), files)
+            current_digest = sources_digest(Path(self.source.text().strip()), files)
         except OSError:
             QMessageBox.information(self, 'Test Merkezi', 'Kesilen çalışmanın test kaynakları okunamıyor; devam edilemedi.')
             return None

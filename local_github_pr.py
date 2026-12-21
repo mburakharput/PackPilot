@@ -73,6 +73,33 @@ def run(*args, cwd=None, timeout=180):
     return result.stdout.strip()
 
 
+def github_commit_identity():
+    """Return the authenticated GitHub user's commit identity.
+
+    Use GitHub's stable numeric account ID + login noreply address so commits
+    are attributed to the authenticated account without exposing a private email.
+    """
+    try:
+        account = json.loads(run('gh', 'api', 'user'))
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired, ValueError) as exc:
+        raise ValueError('GitHub commit kimliği doğrulanamadı; kaynak gönderimi durduruldu.') from exc
+    login = account.get('login') if isinstance(account, dict) else None
+    account_id = account.get('id') if isinstance(account, dict) else None
+    display_name = account.get('name') if isinstance(account, dict) else None
+    if (not isinstance(login, str) or not re.fullmatch(r'[A-Za-z0-9-]+', login)
+            or not isinstance(account_id, int) or account_id <= 0):
+        raise ValueError('GitHub hesap bilgileri geçersiz; commit oluşturulmadı.')
+    # GitHub profile names are user-controlled. Keep commit metadata to one
+    # printable line so a newline/control character cannot inject malformed
+    # author headers or make the resulting commit identity ambiguous.
+    candidate = display_name.strip() if isinstance(display_name, str) else ''
+    if candidate and not any(ord(char) < 32 or ord(char) == 127 for char in candidate):
+        name = candidate
+    else:
+        name = login
+    return name, f'{account_id}+{login}@users.noreply.github.com'
+
+
 def stage_git_paths(clone, paths, *, update_only=False, force=False):
     """Stage only approved paths without exceeding Windows process argument limits.
 
@@ -447,7 +474,8 @@ def prepare_local_pr(app, source, upload=False, *, require_private=False, source
                     raise ValueError('Önceki taslak PR tekil olarak doğrulanamadı.')
                 url = open_prs[0]['url']
         else:
-            run('git', '-c', 'user.name=Paketleme Merkezi', '-c', 'user.email=paketleme-merkezi@users.noreply.github.com',
+            commit_name, commit_email = github_commit_identity()
+            run('git', '-c', 'user.name=' + commit_name, '-c', 'user.email=' + commit_email,
                 'commit', '-m', 'chore: review local project changes', cwd=clone)
             head = run('git', 'rev-parse', 'HEAD', cwd=clone)
             verify_private_source_repository(app, expected_repository=repo,

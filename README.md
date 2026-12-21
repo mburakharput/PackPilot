@@ -1,32 +1,56 @@
-# PackPilot 1.3.29
+<h1 align="center">PackPilot</h1>
 
-PackPilot, Python ve PySide6 tabanlı; Windows uygulamalarını test etme, paketleme ve kontrollü yayın hazırlığı için kullanılan bir masaüstü aracıdır.
+<p align="center">
+  <strong>Farklı yazılım teknolojileri için Windows derleme, otomatik regresyon testi, sandbox doğrulama, paketleme ve kontrollü yayın yönetim merkezi.</strong>
+</p>
 
-## Durum ve devam
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12" />
+  <img src="https://img.shields.io/badge/PySide6-Qt6-41CD52?logo=qt&logoColor=white" alt="PySide6" />
+  <img src="https://img.shields.io/badge/Platform-Windows%2011-0078D6?logo=windows&logoColor=white" alt="Windows 11" />
+  <img src="https://img.shields.io/badge/License-MIT-indigo" alt="MIT License" />
+</p>
 
-Bu arşiv `r441-stage14-source-delivery-2026-12-17` kaynak adayıdır. Son hedefli regresyon **618 geçti, 0 başarısız, 7 atlandı**; tam regresyon ve ürün kabulü değildir. Windows Sandbox CLI/özelliği, gerçek çoklu mimari kurulum/yükseltme ve bağımsız teknoloji kabul kayıtları eksiktir. Üretim cache kapalıdır; Sandbox başarısızlığında ana sisteme fallback yoktur. `release_ready=false` ve `publication_authorized=false`.
+---
 
-- Güncel aşama ve kabul tablosu: [GELISTIRME_DURUMU.md](GELISTIRME_DURUMU.md)
-- Sonraki işler için tek liste: [CODEX_KALAN_ISLER.txt](CODEX_KALAN_ISLER.txt)
-- Son teslim ve sınırlamalar: [evidence/STAGE14_FINAL_DELIVERY_2026-12-17.md](evidence/STAGE14_FINAL_DELIVERY_2026-12-17.md)
-- Test kanıtları: [evidence](evidence/)
-- Güvenlik ilkeleri: [GUVENLIK.md](GUVENLIK.md) ve [docs/SECURITY.md](docs/SECURITY.md)
+## Öne Çıkan Özellikler
 
-## Çalıştırma
+- **Çoklu Teknoloji Derleme & Paketleme:** Python, PySide6, Electron, Rust/Tauri ve diğer Windows projelerini tek merkezden derleme ve paketleme.
+- **Kontrollü Regresyon & Doğrulama:** Kapsamlı otomatik test paketi (600+ test), SHA-256 dosya bütünlüğü doğrulaması ve kanıt raporlaması.
+- **Windows Sandbox İzolasyonu:** Kurulum ve yükseltme senaryolarını ana sisteme dokunmadan izole Windows Sandbox ortamında test etme (`SANDBOX_BUILD.md`).
+- **Yayın Güvenliği:** İmza/manifest kontrolleri, yayın onayı kapıları ve geri alma güvenliği ([GUVENLIK.md](GUVENLIK.md)).
 
-Windows 11 ve Python 3.12 önerilir. Geliştirme ortamında bağımlılıkları kurup `main.py` çalıştırın:
+---
+
+## Kurulum & Çalıştırma
+
+> **Gereksinimler:** Windows 11, Python 3.12+
 
 ```powershell
+git clone https://github.com/mburakharput/PackPilot.git
+cd PackPilot
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-test.txt
 .\.venv\Scripts\python.exe main.py
 ```
 
-Tam Windows kabulü tamamlanana kadar bu kaynak arşivi ürün kurulum paketi veya yayın onayı sayılmaz.
+### Testleri Çalıştırma
+```powershell
+powershell -ExecutionPolicy Bypass -File .\Test-PackPilot.ps1
+```
 
-## License
+---
 
-PackPilot is licensed under the MIT License.
-See the [LICENSE](LICENSE) file for details.
+## Önemli Belgeler
 
-Copyright (c) 2026 Mehmet Burak Harput
+- [GELISTIRME_DURUMU.md](GELISTIRME_DURUMU.md) — Güncel aşama ve kabul tablosu
+- [GUVENLIK.md](GUVENLIK.md) — Yayın ve paketleme güvenlik ilkeleri
+- [SANDBOX_BUILD.md](SANDBOX_BUILD.md) — Windows Sandbox derleme/test akışı
+- [TEKNOLOJI.md](TEKNOLOJI.md) — Desteklenen proje teknolojileri
+- [REGRESYON.md](REGRESYON.md) — Regresyon test kapsamı
+
+---
+
+## Lisans
+
+Bu proje [MIT Lisansı](LICENSE) altında lisanslanmıştır.

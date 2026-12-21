@@ -218,3 +218,31 @@ def test_private_source_gate_rejects_wrong_identity_even_in_preview(tmp_path, mo
     monkeypatch.setattr(module, 'copy_project', lambda *a: pytest.fail('unsafe source copied'))
     with pytest.raises(ValueError, match='ÖZEL'):
         module.prepare_local_pr('app', tmp_path)
+
+
+def test_github_commit_identity_uses_authenticated_account_noreply(monkeypatch):
+    import local_github_pr as module
+    monkeypatch.setattr(module, 'run', lambda *a, **k: '{"login":"mburakharput","id":336268245,"name":"Mehmet Burak Harput"}')
+    assert module.github_commit_identity() == (
+        'Mehmet Burak Harput', '336268245+mburakharput@users.noreply.github.com')
+
+
+def test_github_commit_identity_falls_back_to_login(monkeypatch):
+    import local_github_pr as module
+    monkeypatch.setattr(module, 'run', lambda *a, **k: '{"login":"mburakharput","id":336268245,"name":null}')
+    assert module.github_commit_identity() == (
+        'mburakharput', '336268245+mburakharput@users.noreply.github.com')
+
+
+def test_github_commit_identity_rejects_multiline_display_name(monkeypatch):
+    import local_github_pr as module
+    monkeypatch.setattr(module, 'run', lambda *a, **k: '{"login":"mburakharput","id":336268245,"name":"Burak\\nInjected"}')
+    assert module.github_commit_identity() == (
+        'mburakharput', '336268245+mburakharput@users.noreply.github.com')
+
+
+def test_github_commit_identity_fails_closed_on_invalid_account(monkeypatch):
+    import local_github_pr as module
+    monkeypatch.setattr(module, 'run', lambda *a, **k: '{"login":"bad login","id":0}')
+    with pytest.raises(ValueError, match='geçersiz'):
+        module.github_commit_identity()

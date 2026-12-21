@@ -96,7 +96,7 @@ def failed_nodeids(cases, allowed_files):
     return result
 
 
-def test_sources_digest(root, selected_files):
+def sources_digest(root, selected_files):
     """Fingerprint the exact selected test sources used by a run."""
     root = Path(root).absolute()
     manifest = {}
@@ -379,7 +379,7 @@ class RegressionRunner:
                     environment['PYTEST_QT_API'] = 'pyside6'
             report['command'] = command
             report['selected_files'] = list(selected)
-            report['test_sources_sha256'] = test_sources_digest(root, selected)
+            report['test_sources_sha256'] = sources_digest(root, selected)
             if (request.expected_test_sources_sha256
                     and report['test_sources_sha256'] != request.expected_test_sources_sha256):
                 raise ValueError('Kesilen çalışmanın test içeriği değişmiş; devam isteği geçersiz.')
@@ -451,7 +451,7 @@ class RegressionRunner:
                                 else 'completed' if report['returncode'] == 0 else 'failed')
             if request.expected_test_sources_sha256:
                 try:
-                    unchanged = test_sources_digest(root, selected) == request.expected_test_sources_sha256
+                    unchanged = sources_digest(root, selected) == request.expected_test_sources_sha256
                 except OSError:
                     unchanged = False
                 if not unchanged:

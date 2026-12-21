@@ -83,13 +83,13 @@ def package(source, output, version):
         # Old compiled helper is a generated artifact, not required source.
         if relative.parts[:2] == ('assets', 'updater'):
             continue
-        if ((relative.suffix.lower() == '.md' and name not in {'README.md', 'TEKNIK_RAPOR.md'})
+        if ((relative.suffix.lower() == '.md' and name != 'README.md')
                 or name == 'Test-PackPilot-Build.ps1' or name in OTHER_PROJECT_TOOLS):
             continue
         if relative.parts[0] == 'tools' and relative.name in HISTORICAL_TOOLS:
             continue
         if (len(relative.parts) == 1 and relative.suffix in {'.py', '.bat', '.ps1'}
-                or name in {'README.md', 'TEKNIK_RAPOR.md'} or name == '.gitignore' or name in SOURCE_BUILD_FILES
+                or name == 'README.md' or name == '.gitignore' or name in SOURCE_BUILD_FILES
                 or name in REQUIRED or name in {'requirements-build.txt', 'requirements-test.txt',
                                              'packpilot-tests.json', 'packpilot-package.json', 'update-policy.json', 'package-pilotage-update.pub'}
                 or (relative.parts[:2] == ('.github', 'workflows') and relative.suffix in {'.yml', '.yaml'})

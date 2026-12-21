@@ -38,7 +38,8 @@ def test_duplicate_manifest_is_rejected(tmp_path):
     path = tmp_path / 'src.zip'
     with ZipFile(path, 'w') as z:
         z.writestr('VERSION.txt', '1.0.0')
-        z.writestr('VERSION.txt', '9.9.9')
+        with pytest.warns(UserWarning, match=r"Duplicate name: 'VERSION\.txt'"):
+            z.writestr('VERSION.txt', '9.9.9')
     with pytest.raises(ValueError):
         preview_version(path)
 

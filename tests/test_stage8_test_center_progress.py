@@ -1,4 +1,5 @@
-﻿"""Stage 8: real Test Center progress, failed-only rerun and interruption resume."""
+"""Stage 8: real Test Center progress, failed-only rerun and interruption resume."""
+import time
 from pathlib import Path
 
 from test_center_runner import ProgressTracker, completed_nodeids, failed_nodeids
@@ -149,6 +150,7 @@ def test_live_panel_progress_label_and_empty_rerun(tmp_path, monkeypatch):
     try:
         panel = TestCenterPanel(window, source_root=Path(__file__).resolve().parents[1],
                                 history_root=tmp_path / 'h')
+        window.regression_test_panel = panel
         panel.signals.progress.emit({'total': None, 'done': 3, 'percent': None, 'current': 'a::b',
                                      'passed': 2, 'failed': 1, 'skipped': 0})
         app.processEvents()
@@ -162,5 +164,13 @@ def test_live_panel_progress_label_and_empty_rerun(tmp_path, monkeypatch):
         assert panel.resume_interrupted() is None
         panel.close()
     finally:
-        window.close()
+        panel.close()
+        deadline = time.monotonic() + 10.0
+        while not window.close():
+            if time.monotonic() >= deadline:
+                raise RuntimeError(
+                    'Test Merkezi worker işlemleri kapanış süresinde tamamlanmadı.'
+                )
+            app.processEvents()
+            time.sleep(0.025)
         app.processEvents()

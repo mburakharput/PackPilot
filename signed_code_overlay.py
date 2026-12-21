@@ -126,9 +126,15 @@ def package_python_files(source):
                     raise ValueError('Python paket dizini geçersiz')
                 if directory == '__pycache__':
                     dirs.remove(directory)
-            if '__init__.py' not in files:
+            # Non-Python resources may live under a package root (for example
+            # JSON schemas). They are distributed as ordinary source assets,
+            # but must not enter the signed Python-code overlay.
+            python_files = [filename for filename in files if filename.lower().endswith('.py')]
+            if not python_files:
+                continue
+            if '__init__.py' not in python_files:
                 raise ValueError('Python paketinde __init__.py eksik')
-            for filename in sorted(files):
+            for filename in sorted(python_files):
                 file = no_links(folder / filename)
                 relative = file.relative_to(source).as_posix()
                 if not _valid_code_path(relative, PACKAGE_SCHEMA) or not file.is_file():

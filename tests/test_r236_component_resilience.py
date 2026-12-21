@@ -51,6 +51,7 @@ def test_duplicate_archive_member_is_rejected_before_any_optional_icon_read(tmp_
         archive.writestr('apps/ui/package.json', '{"name":"UI"}')
         archive.writestr('apps/api/package.json', '{"name":"API"}')
         archive.writestr('apps/ui/icon.png', b'a')
-        archive.writestr('apps/ui/icon.png', b'b')
+        with pytest.warns(UserWarning, match=r"Duplicate name: 'apps/ui/icon\.png'"):
+            archive.writestr('apps/ui/icon.png', b'b')
     with pytest.raises(ValueError, match='aynı dosya yolu'):
         inspect_profile(path, component='apps/ui', include_icon=True)

@@ -141,7 +141,12 @@ def test_cleaned_self_source_preserves_unique_verified_recipe():
     assert len(actual['commands']) == 1
     assert (source / 'Test-Tam-Regresyon.ps1').is_file()
     assert (source / 'Testi-Baslat.bat').is_file()
-    assert (source / 'docs' / 'GELISTIRME_GECMISI.md').is_file()
+    assert (source / 'README.md').is_file()
+    generated_dirs = {'.git', '.venv', 'venv', 'env', '.tox', '.nox', 'node_modules',
+                      '.pytest_cache', '__pycache__', '.mypy_cache', '.ruff_cache', '.cache'}
+    markdown_files = [path.relative_to(source).as_posix() for path in source.rglob('*.md')
+                      if not any(part.casefold() in generated_dirs for part in path.relative_to(source).parts)]
+    assert markdown_files == ['README.md']
     assert not list(source.glob('R[0-9]*.md'))
     assert all(not file.name.startswith(('Test-r', 'Test-Kalan-'))
                for file in _test_entry_inventory(source))

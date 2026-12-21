@@ -1,6 +1,7 @@
 """r238 safe optional logo choices and bounded family contract regressions."""
 import io
 import zipfile
+import pytest
 from pathlib import Path
 
 from source_logo_selection import available_icons, reconcile_icon_choice, apply_icon_choice
@@ -48,7 +49,8 @@ def test_archive_choice_duplicate_member_is_not_accepted(tmp_path):
     source = tmp_path / 'app.zip'
     with zipfile.ZipFile(source, 'w') as archive:
         archive.writestr('app.png', PNG)
-        archive.writestr('app.png', PNG)
+        with pytest.warns(UserWarning, match=r"Duplicate name: 'app\.png'"):
+            archive.writestr('app.png', PNG)
     result = apply_icon_choice({'name': 'Demo', '_source_intelligence': snapshot('app.png')},
                                source=str(source), mode='computer', choice='app.png')
     assert result['name'] == 'Demo'

@@ -96,6 +96,8 @@ def test_sync_draft_requires_exact_preview_and_stages_deletions(tmp_path, monkey
 
     def fake_run(*args, **kwargs):
         recorded['calls'].append(args)
+        if args == ('gh', 'api', 'user'):
+            return '{\"login\":\"test-user\",\"id\":12345,\"name\":\"Test User\"}'
         if args[:3] == ('gh', 'repo', 'clone'):
             # The Windows sandbox cannot create an MSYS named object for a real
             # local `git clone`; preserve the real repository and its history

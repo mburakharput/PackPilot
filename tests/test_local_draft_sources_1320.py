@@ -65,8 +65,12 @@ def test_explicit_entry_cannot_escape(project, entry):
 def test_preview_and_extraction_reject_same_unsafe_inventory(tmp_path, names):
     path = tmp_path / 'bad.zip'
     with ZipFile(path, 'w') as archive:
-        for name in names:
-            archive.writestr(name, 'untrusted')
+        for index, name in enumerate(names):
+            if name == 'main.py' and name in names[:index]:
+                with pytest.warns(UserWarning, match=r"Duplicate name: 'main\.py'"):
+                    archive.writestr(name, 'untrusted')
+            else:
+                archive.writestr(name, 'untrusted')
     from generic_exe import unpack_project
     with pytest.raises(ValueError):
         describe(path)
