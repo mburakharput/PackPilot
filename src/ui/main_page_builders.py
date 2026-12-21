@@ -636,7 +636,7 @@ class MainPageBuildersMixin:
             self.expert_profile_inspection_warning = QLabel('')
             self.expert_profile_inspection_warning.setObjectName('expertProfileInspectionWarning')
             self.expert_profile_inspection_warning.setWordWrap(True)
-            self.expert_profile_inspection_warning.setStyleSheet('color: #f0b95a;')
+            self.expert_profile_inspection_warning.setObjectName('expertProfileInspectionWarning')
             self.expert_profile_inspection_warning.hide()
             config_section['field_layout'].addWidget(self.expert_profile_inspection_warning)
             self.expert_configuration_result = QLabel('')

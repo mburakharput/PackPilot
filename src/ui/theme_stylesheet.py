@@ -24,7 +24,7 @@ def build_main_stylesheet(*, dark, bg, surface, foreground, muted, accent, borde
             /* Keep the small status check centered: do not paint a large hover strip. */
             QPushButton#sidebarUpdateButton:hover:enabled {{ background: {hover}; border-color: {accent}; }}
             QPushButton#sidebarUpdateButton:pressed:enabled {{ background: {button_press}; }}
-            QPushButton#sidebarUpdateButton[updateState="current"] {{ color: #22c55e; }}
+            QPushButton#sidebarUpdateButton[updateState="current"] {{ color: {'#22c55e' if dark else '#15803d'}; }}
             QPushButton#sidebarUpdateButton[updateState="available"] {{ color: {accent}; }}
             QPushButton#compactNavigationButton {{ padding: 7px 13px; font-weight: 600; }}
             QPushButton#primaryNavigationButton:hover {{ background: {hover}; }}
@@ -115,7 +115,7 @@ def build_main_stylesheet(*, dark, bg, surface, foreground, muted, accent, borde
             QLabel#registeredApplicationTechnology, QLabel#registeredApplicationVersion {{ background: transparent; color: {muted}; font-size: 11px; }}
             QWidget#registeredApplicationVersionCell {{ background: transparent; border: none; }}
             QWidget#registeredApplicationRow QLabel#registeredApplicationVersion[hasVersion="true"] {{
-                background-color: rgba(42, 170, 111, 0.10); color: #a7f3d0;
+                background-color: rgba(42, 170, 111, 0.10); color: {'#a7f3d0' if dark else '#0f6b43'};
                 border: 1px solid #3bb987; border-radius: 11px;
                 padding: 2px 9px; min-height: 20px;
                 font-size: 11px; font-weight: 700;
@@ -205,14 +205,14 @@ def build_main_stylesheet(*, dark, bg, surface, foreground, muted, accent, borde
             QFrame#expertStageProgressConnector[completedConnector="true"] {{ background: #27AE6C; }}
             QPushButton#expertStageProgressDot[completedStageDot="true"] {{
                 background: #229F61; border-color: #229F61; color: white; }}
-            QLabel#expertStageProgressCaption[completedStageCaption="true"] {{ color: #38D88B; }}
+            QLabel#expertStageProgressCaption[completedStageCaption="true"] {{ color: {'#38D88B' if dark else '#157347'}; }}
             QWidget#expertStageProgressItem {{ background: transparent; border: none; }}
             QLabel#expertStageProgressCaption {{ background: transparent; color: {muted};
                 font-size: 12px; font-weight: 500; padding: 0; }}
             QLabel#expertStageProgressCaption[currentStageCaption="true"] {{
                 color: {foreground}; font-weight: 700; }}
             QFrame#expertSourceProgressDivider {{ background: {border}; border: none; }}
-            QFrame#expertSourceIdentityDivider {{ background: #637A9A; border: none; }}
+            QFrame#expertSourceIdentityDivider {{ background: {'#637A9A' if dark else border}; border: none; }}
             QFrame#expertSourceIdentityCard {{ background: {surface}; border: 1px solid {border}; border-radius: 10px; }}
             QFrame#automaticLocalProfileCard {{ background: {surface}; border: 1px solid {border}; border-radius: 10px; }}
             QFrame#automaticLocalProfileCard QWidget {{ background: transparent; }}
@@ -233,8 +233,9 @@ def build_main_stylesheet(*, dark, bg, surface, foreground, muted, accent, borde
                 color: {muted}; border-color: {border}; }}
             QLabel#expertSourceReadyBadge {{ color: {muted}; font-size: 11px;
                 border: 1px solid {border}; border-radius: 9px; padding: 3px 8px; }}
-            QLabel#expertSourceReadyBadge[sourceSelected="true"] {{ color: #38D88B;
-                border-color: #27734B; background: {'#143328' if dark else '#E2F7EA'}; }}
+            QLabel#expertSourceReadyBadge[sourceSelected="true"] {{ color: {'#38D88B' if dark else '#11653e'};
+                border-color: {'#27734B' if dark else '#1b8a5a'}; background: {'#143328' if dark else '#E2F7EA'}; }}
+            QLabel#expertProfileInspectionWarning {{ color: {'#f0b95a' if dark else '#9a5b00'}; background: transparent; }}
             QLabel#expertSourceTechnicalMetadata {{ color: {muted}; font-size: 11px;
                 border-left: 1px solid {border}; padding: 0 0 0 12px; }}
             QLabel#expertSourceStatusTitle {{ font-size: 16px; font-weight: 700; color: {foreground}; }}

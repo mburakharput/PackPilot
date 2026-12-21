@@ -53,7 +53,7 @@ def test_ui_has_visible_explicit_action_and_revalidation():
 
 
 def test_publish_not_triggered_directly_by_continuation():
-    s = Path('release_center_panel.py').read_text(encoding='utf-8')
+    s = Path('src/ui/release_center_panel.py').read_text(encoding='utf-8')
     start = s.index('    def _continue_verified_artifact_publish(self):')
     end = s.index('    def _reflow_artifact_actions(self):', start)
     body = s[start:end]

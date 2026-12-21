@@ -6,6 +6,8 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root))
+from src._paths import ensure_paths as _ensure_pp_paths
+_ensure_pp_paths()
 sys.path.insert(0, str(root / "packpilot_core" / "modules"))
 # An explicit basetemp inherits the test workspace ACL. Never override os.mkdir
 # or grant broad permissions on every directory created by application code.

@@ -143,7 +143,7 @@ def test_ui_recovery_args_are_read_only_and_bind_identity(job):
 def test_ui_wires_explicit_recovery_no_default_approval():
     root = Path(__file__).resolve().parents[1]
     source = '\n'.join((root / f).read_text(encoding='utf-8') for f in (
-        'release_center_panel.py', 'packpilot_core/ui/release_center_tabs_mixin.py',
+        'src/ui/release_center_panel.py', 'packpilot_core/ui/release_center_tabs_mixin.py',
         'packpilot_core/ui/release_center_source_mixin.py'))
     assert 'recover_job.clicked.connect(self._recover_previous_job)' in source
     method = source.split('    def _recover_previous_job(self):', 1)[1].split('    def _adopt_previous_job', 1)[0]

@@ -39,7 +39,7 @@ def test_execution_paths_reject_unselected_application():
     assert 'return self._open_generic_package(automatic=False)' in _method('_start')
     launch = (ROOT / 'src/runner/worker_operation_start.py').read_text(encoding='utf-8')
     classification = (ROOT / 'src/runner/worker_operation_classification.py').read_text(encoding='utf-8')
-    assert "Path(command[1]) == root / 'src/packaging/generic_exe.py'" in classification
+    assert "Path(command[1]) == root / 'src' / 'packaging' / 'generic_exe.py'" in classification
     assert 'if not (generic or tool_diagnostics or release_app) and not self._require_application():' in launch
 
 

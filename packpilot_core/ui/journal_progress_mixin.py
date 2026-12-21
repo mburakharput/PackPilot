@@ -248,7 +248,8 @@ class JournalProgressMixin:
         for line in lines:
             if not self.log.document().isEmpty():
                 cursor.insertText('\n')
-            color, bold = line_style(line)
+            dark = getattr(self, 'theme', None) is None or self.theme.currentIndex() == 0
+            color, bold = line_style(line, dark=dark)
             formatting = QTextCharFormat()
             if color:
                 formatting.setForeground(QColor(color))

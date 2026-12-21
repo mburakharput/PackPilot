@@ -72,8 +72,8 @@ def read_builder_sources(test_file):
 
 
 def read_contract_module(test_file, name):
-    if name == 'main.py':
+    if Path(name).name == 'main.py':
         return read_window_sources(test_file)
-    if name == 'release_center_panel.py':
+    if Path(name).name == 'release_center_panel.py':
         return read_release_sources(test_file)
     return _resolve_source(Path(test_file).resolve().parents[1], name).read_text(encoding='utf-8-sig')

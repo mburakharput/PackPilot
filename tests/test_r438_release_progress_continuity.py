@@ -24,8 +24,8 @@ def test_approval_footer_is_status_not_success_authority():
 
 
 def test_gui_consumes_stage_and_approval_without_granting_publication():
-    events = __import__('pathlib').Path('worker_event_handlers.py').read_text(encoding='utf-8')
-    approval = __import__('pathlib').Path('workflow_substep_journal.py').read_text(encoding='utf-8')
+    events = __import__('pathlib').Path('src/runner/worker_event_handlers.py').read_text(encoding='utf-8')
+    approval = __import__('pathlib').Path('src/publishing/workflow_substep_journal.py').read_text(encoding='utf-8')
     assert "release_stage_heading(message, getattr(self, '_workflow_stage_plan', ()))" in events
     assert 'self.progress_phase_title.setText(heading)' in events
     assert 'release_approval_heading(state, label)' in approval
@@ -92,8 +92,8 @@ def test_fixed_release_rows_follow_the_bound_receipt_across_worker_sessions():
 
 def test_gui_finalization_sets_receipt_based_footer_and_clears_stale_context():
     from pathlib import Path
-    events = Path('worker_event_handlers.py').read_text(encoding='utf8')
-    start = Path('worker_operation_start.py').read_text(encoding='utf8')
+    events = Path('src/runner/worker_event_handlers.py').read_text(encoding='utf8')
+    start = Path('src/runner/worker_operation_start.py').read_text(encoding='utf8')
     main = Path('packpilot_core/ui/journal_progress_mixin.py').read_text(encoding='utf8')
     assert "self.progress_phase_title.setText(release_close['heading'])" in events
     assert 'self._release_verified_completion = release_close' in events

@@ -91,7 +91,7 @@ def test_home_cards_route_to_existing_workflows():
         assert label in MAIN
     assert 'self._automatic_build, QStyle.SP_DialogSaveButton' in PAGE
     assert 'button.clicked.connect(handler)' in PAGE
-    assert "str(ROOT / 'src/publishing/recovery_cli.py'), 'import-package'" in MAIN
+    assert "str(ROOT / 'src' / 'publishing' / 'recovery_cli.py'), 'import-package'" in MAIN
     assert 'self._open_history_page(automatic=True)' in MAIN
     assert "QLabel('Hedef sürüm')" in MAIN
     assert 'self._suggest_version' in MAIN

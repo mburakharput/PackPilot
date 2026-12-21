@@ -9,9 +9,10 @@ import sys
 import tempfile
 
 ROOT_MODULES = (
-    'config_persistence.py', 'theme_tokens.py', 'journal_presentation.py',
-    'responsive_layout_rules.py', 'navigation_controller.py',
-    'workflow_label_rules.py', 'theme_stylesheet.py',
+    'src/packaging/config_persistence.py', 'src/ui/theme_tokens.py',
+    'src/ui/journal_presentation.py', 'src/ui/responsive_layout_rules.py',
+    'src/packaging/navigation_controller.py', 'src/publishing/workflow_label_rules.py',
+    'src/ui/theme_stylesheet.py',
 )
 
 

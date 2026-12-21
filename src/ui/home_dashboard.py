@@ -72,10 +72,12 @@ class HomeDashboard(QScrollArea):
             ('Uygulamalarım', 'GitHub depolarını ve kayıtları yönetin.', 'projects', '#15997D', 'release-center'),
         )
         self.mode_cards = []
+        self._mode_accents = []
         self.mode_grid = mode_grid
+        initial_dark = host.theme.currentIndex() == 0
         for index, (name, description, mode, accent, symbol) in enumerate(mode_entries):
             card = QPushButton(f'{name}\n\n{description}    →')
-            card.setIcon(navigation_icon(symbol, dark=host.theme.currentIndex() == 0))
+            card.setIcon(navigation_icon(symbol, dark=initial_dark))
             card.setIconSize(QSize(24, 24))
             card.setObjectName('dashboardModeCard')
             card.setProperty('navigationOnly', True)
@@ -83,13 +85,14 @@ class HomeDashboard(QScrollArea):
             card.setMinimumHeight(70)
             card.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
             card.setCursor(Qt.PointingHandCursor)
-            card.setStyleSheet(self._card_css(accent))
+            card.setStyleSheet(self._card_css(accent, dark=initial_dark))
             if mode == 'projects':
                 card.clicked.connect(lambda checked=False: host._open_recovery())
             else:
                 card.clicked.connect(lambda checked=False, value=mode: host._set_usage_mode(value))
             mode_grid.addWidget(card, 0, index)
             self.mode_cards.append(card)
+            self._mode_accents.append(accent)
         layout.addLayout(mode_grid)
 
         self.metrics_grid = QGridLayout()
@@ -185,14 +188,16 @@ class HomeDashboard(QScrollArea):
         for section in (source_group, self.activity, recent, result, outputs):
             section.setObjectName('dashboardSection')
         layout.addStretch(1)
-        self._apply_dashboard_style()
+        self._apply_dashboard_style(dark=initial_dark)
         self.last_source = ''
         self.can_retry = False
         self.recent_buttons = []
 
     def refresh_navigation_icons(self, dark):
-        for card, key in zip(self.mode_cards, ('automatic', 'manual', 'release-center')):
+        self._apply_dashboard_style(dark=dark)
+        for card, key, accent in zip(self.mode_cards, ('automatic', 'manual', 'release-center'), self._mode_accents):
             card.setIcon(navigation_icon(key, dark=dark))
+            card.setStyleSheet(self._card_css(accent, dark=dark))
         for button, key in zip(self.quick_buttons, ('release-center', 'test-center', 'history', 'release-center')):
             button.setIcon(navigation_icon(key, dark=dark))
 
@@ -203,35 +208,64 @@ class HomeDashboard(QScrollArea):
         return frame
 
     @staticmethod
-    def _card_css(accent):
-        return (f'QPushButton#dashboardModeCard {{ background-color: #152841; '
+    def _card_css(accent, dark=True):
+        if dark:
+            return (f'QPushButton#dashboardModeCard {{ background-color: #152841; '
+                    f'border: 1px solid {accent}; border-radius: 15px; '
+                    'color: #F4F8FF; text-align: left; padding: 9px 12px; '
+                    'font-size: 15px; font-weight: 700; }'
+                    f'QPushButton#dashboardModeCard:hover {{ background-color: #203D61; border: 2px solid {accent}; }}')
+        return (f'QPushButton#dashboardModeCard {{ background-color: #ffffff; '
                 f'border: 1px solid {accent}; border-radius: 15px; '
-                'color: #F4F8FF; text-align: left; padding: 9px 12px; '
+                'color: #19293b; text-align: left; padding: 9px 12px; '
                 'font-size: 15px; font-weight: 700; }'
-                f'QPushButton#dashboardModeCard:hover {{ background-color: #203D61; border: 2px solid {accent}; }}')
+                f'QPushButton#dashboardModeCard:hover {{ background-color: #ebf2fa; border: 2px solid {accent}; }}')
 
-    def _apply_dashboard_style(self):
-        self.setStyleSheet("""
-            QFrame#dashboardHero { background: #142640; border: 1px solid #375679;
-                border-radius: 16px; }
-            QLabel#dashboardHeroTitle { color: #F4F8FF; font-size: 21px;
-                font-weight: 800; background: transparent; }
-            QLabel#dashboardSubtitle { color: #C1D0E6; font-size: 12px;
-                background: transparent; }
-            QLabel#dashboardSystemStatus { color: #6CE6B4; font-size: 12px;
-                font-weight: 600; background: transparent; }
-            QFrame#dashboardMetric { background: #172941; border: 1px solid #344F73;
-                border-radius: 14px; }
-            QLabel#dashboardMetricLabel { color: #D9E5F5; font-weight: 600;
-                font-size: 12px; background: transparent; }
-            QLabel#dashboardSectionTitle { color: #F5F8FF; font-size: 15px;
-                font-weight: 700; background: transparent; }
-            QPushButton#dashboardQuickAction { background: #192F4B; color: #EAF2FF;
-                border: 1px solid #375679; border-radius: 12px; font-size: 12px;
-                font-weight: 600; padding: 10px; }
-            QPushButton#dashboardQuickAction:hover { background: #25466C;
-                border-color: #478DDE; }
-        """)
+    def _apply_dashboard_style(self, dark=True):
+        if dark:
+            self.setStyleSheet("""
+                QFrame#dashboardHero { background: #142640; border: 1px solid #375679;
+                    border-radius: 16px; }
+                QLabel#dashboardHeroTitle { color: #F4F8FF; font-size: 21px;
+                    font-weight: 800; background: transparent; }
+                QLabel#dashboardSubtitle { color: #C1D0E6; font-size: 12px;
+                    background: transparent; }
+                QLabel#dashboardSystemStatus { color: #6CE6B4; font-size: 12px;
+                    font-weight: 600; background: transparent; }
+                QFrame#dashboardMetric { background: #172941; border: 1px solid #344F73;
+                    border-radius: 14px; }
+                QLabel#dashboardMetricLabel { color: #D9E5F5; font-weight: 600;
+                    font-size: 12px; background: transparent; }
+                QLabel#dashboardSectionTitle { color: #F5F8FF; font-size: 15px;
+                    font-weight: 700; background: transparent; }
+                QPushButton#dashboardQuickAction { background: #192F4B; color: #EAF2FF;
+                    border: 1px solid #375679; border-radius: 12px; font-size: 12px;
+                    font-weight: 600; padding: 10px; }
+                QPushButton#dashboardQuickAction:hover { background: #25466C;
+                    border-color: #478DDE; }
+            """)
+        else:
+            self.setStyleSheet("""
+                QFrame#dashboardHero { background: #ffffff; border: 1px solid #cbd5e1;
+                    border-radius: 16px; }
+                QLabel#dashboardHeroTitle { color: #19293b; font-size: 21px;
+                    font-weight: 800; background: transparent; }
+                QLabel#dashboardSubtitle { color: #475569; font-size: 12px;
+                    background: transparent; }
+                QLabel#dashboardSystemStatus { color: #11703e; font-size: 12px;
+                    font-weight: 600; background: transparent; }
+                QFrame#dashboardMetric { background: #ffffff; border: 1px solid #cbd5e1;
+                    border-radius: 14px; }
+                QLabel#dashboardMetricLabel { color: #334155; font-weight: 600;
+                    font-size: 12px; background: transparent; }
+                QLabel#dashboardSectionTitle { color: #19293b; font-size: 15px;
+                    font-weight: 700; background: transparent; }
+                QPushButton#dashboardQuickAction { background: #ffffff; color: #19293b;
+                    border: 1px solid #cbd5e1; border-radius: 12px; font-size: 12px;
+                    font-weight: 600; padding: 10px; }
+                QPushButton#dashboardQuickAction:hover { background: #ebf2fa;
+                    border-color: #245FA8; }
+            """)
 
     @staticmethod
     def _move_widgets(grid, widgets, columns):

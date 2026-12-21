@@ -123,7 +123,7 @@ def test_windows_helper_waits_rechecks_and_locks_launch_path(bundle, tmp_path, m
     if os.name != 'nt':
         pytest.skip('Windows handle locks require Windows')
     (tmp_path / 'VERSION.txt').write_text('1.3.19')
-    monkeypatch.setattr(helper, '__file__', str(tmp_path / 'independent_updater.py'))
+    monkeypatch.setattr(helper, '__file__', str(tmp_path / 'src' / 'signing' / 'independent_updater.py'))
     directory = update.stage(bundle.path, '1.3.19', tmp_path / 'downloads',
         {'raw': bundle.raw, 'signature': bundle.signature}, fetch=lambda *a: bundle.payload)
     parent = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(.5)'],

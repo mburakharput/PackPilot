@@ -79,6 +79,6 @@ def test_gui_has_local_only_build_entry_and_shared_cli():
     text = read_release_sources(__file__)
     assert 'binary_patch_build_button' in text
     assert 'from local_binary_patch_ui import build_local_binary_patch_exe' in text
-    ui = (panel.parent / 'src/signing/local_binary_patch_ui.py').read_text(encoding='utf-8')
+    ui = (Path(__file__).resolve().parents[1] / 'src/signing/local_binary_patch_ui.py').read_text(encoding='utf-8')
     assert "'--confirm-local-build'" in ui
     assert 'host._launch' in ui
