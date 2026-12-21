@@ -215,7 +215,7 @@ def build_main_stylesheet(*, dark, bg, surface, foreground, muted, accent, borde
             QLabel#expertStageProgressCaption[currentStageCaption="true"] {{
                 color: {foreground}; font-weight: 700; }}
             QFrame#expertSourceProgressDivider {{ background: {border}; border: none; }}
-            QFrame#expertSourceIdentityDivider {{ background: {'#637A9A' if dark else border}; border: none; }}
+            QFrame#expertSourceIdentityDivider {{ background: #637A9A; border: none; }}
             QFrame#expertSourceIdentityCard {{ background: {surface}; border: 1px solid {border}; border-radius: 10px; }}
             QFrame#automaticLocalProfileCard {{ background: {surface}; border: 1px solid {border}; border-radius: 10px; }}
             QFrame#automaticLocalProfileCard QWidget {{ background: transparent; }}

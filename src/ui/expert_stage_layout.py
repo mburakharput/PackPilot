@@ -243,8 +243,7 @@ def create_stage(host, navigation, title, controls, *, extra=None, note=None):
             glyph_label.setObjectName('expertSourceFactIcon')
             glyph_label.setProperty('factGlyph', glyph)
             glyph_label.setFixedSize(15, 15)
-            fact_dark = theme is None or theme.currentIndex() == 0
-            glyph_label.setPixmap(identity_fact_icon(glyph, '#94B8DF' if fact_dark else '#245FA8').pixmap(14, 14))
+            glyph_label.setPixmap(identity_fact_icon(glyph, '#94B8DF').pixmap(14, 14))
             fact_row.addWidget(glyph_label)
             value = QLabel('Henüz belirlenmedi')
             value.setObjectName('expertSourceFactValue')
