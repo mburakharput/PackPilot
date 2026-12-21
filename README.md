@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/packpilot-logo.png" alt="PackPilot Logo" width="96" height="96" />
+</p>
+
 <h1 align="center">PackPilot</h1>
 
 <p align="center">
