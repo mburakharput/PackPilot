@@ -5,8 +5,8 @@ read = lambda name: (ROOT / name).read_text(encoding='utf8')
 
 
 def test_global_standardizer_excludes_responsive_registered_controls():
-    panel = read('recovery_panel.py')
-    buttons = read('action_layout.py')
+    panel = read('src/ui/recovery_panel.py')
+    buttons = read('src/ui/action_layout.py')
     for name in ('registeredClearSelectionButton', 'registeredProjectActionButton', 'registeredApplicationFilter'):
         assert name in buttons
         assert name in panel
@@ -15,7 +15,7 @@ def test_global_standardizer_excludes_responsive_registered_controls():
 
 
 def test_compact_actions_use_available_width_and_only_wrap_when_needed():
-    code = read('recovery_panel.py')
+    code = read('src/ui/recovery_panel.py')
     assert 'horizontal_card, columns = card_layout_for_width(width)' in code
     assert 'self.project_actions_container.setMaximumWidth(16777215)' in code
     from registered_card_breakpoints import card_layout_for_width
@@ -26,7 +26,7 @@ def test_compact_actions_use_available_width_and_only_wrap_when_needed():
 
 
 def test_test_center_home_is_equal_card_chooser():
-    source = read('test_center_workspace.py')
+    source = read('src/ui/test_center_workspace.py')
     assert 'def open_test_center_overview(host):\n    """Show the approved eight equal Test Merkezi cards' in source
     assert '_open_legacy_test_area_chooser(host)' in source
     assert 'ExpertChooserCard(' in source

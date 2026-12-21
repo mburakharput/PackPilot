@@ -86,7 +86,7 @@ def test_hash_changes_when_content_changes(tmp_path):
 
 def test_build_routes_share_candidate_validator():
     code = '\n'.join((Path(__file__).resolve().parents[1] / name).read_text('utf-8')
-                     for name in ('generic_exe.py','packpilot_core/adapters/planned_builder.py','packpilot_core/adapters/python_builder.py'))
+                     for name in ('src/packaging/generic_exe.py','packpilot_core/adapters/planned_builder.py','packpilot_core/adapters/python_builder.py'))
     assert "verify_candidate(artifact, 'python')" in code
     assert 'verify_candidate(folder, adapter, output_kind=kind)' in code
     assert "'web-build-candidate': [source / 'out', source / 'dist', source / 'build', source / '.next']" in code
@@ -95,7 +95,7 @@ def test_build_routes_share_candidate_validator():
 def test_compact_progress_and_journal_actions_follow_current_layout():
     """Protect the current layout rather than an obsolete status-bar location."""
     code = '\n'.join((Path(__file__).resolve().parents[1] / name).read_text('utf-8')
-                     for name in ('operation_journal_setup.py', 'main.py', 'packpilot_core/ui/journal_progress_mixin.py'))
+                     for name in ('src/ui/operation_journal_setup.py', 'main.py', 'packpilot_core/ui/journal_progress_mixin.py'))
     assert 'progress_title_row.addWidget(self.progress_stage_count, 0, Qt.AlignRight)' in code
     assert 'self.statusBar().hide()' in code
     assert "self.log_toggle = QPushButton('Ayrıntılı günlük')" in code

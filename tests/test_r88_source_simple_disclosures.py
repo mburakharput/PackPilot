@@ -2,8 +2,8 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
-STYLE = (ROOT / 'theme_stylesheet.py').read_text(encoding='utf-8')
+SOURCE = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
+STYLE = (ROOT / 'src/ui/theme_stylesheet.py').read_text(encoding='utf-8')
 
 
 def test_four_simple_rows_have_short_help_and_start_collapsed():

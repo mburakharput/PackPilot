@@ -53,7 +53,7 @@ def test_real_producers_emit_test_start_before_recipe_execution():
     src = read_builder_sources(__file__)
     assert "PROJECT_TESTS_STARTED=project-recipe" in src
     assert "PROJECT_TESTS_STARTED=managed-prebuild" in src
-    electron = Path(__file__).resolve().parents[1].joinpath('next_electron_adapter.py').read_text(encoding='utf-8')
+    electron = Path(__file__).resolve().parents[1].joinpath('src/packaging/next_electron_adapter.py').read_text(encoding='utf-8')
     assert 'PROJECT_TESTS_STARTED=next-electron-recipe' in electron
 
 

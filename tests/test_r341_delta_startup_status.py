@@ -70,7 +70,7 @@ def test_transaction_parent_not_inside_install(tmp_path):
 
 def test_ui_has_async_read_only_status_and_never_auto_commits():
     from pathlib import Path
-    source = (Path(__file__).resolve().parents[1] / 'app_update_panel.py').read_text(encoding='utf-8')
+    source = (Path(__file__).resolve().parents[1] / 'src/ui/app_update_panel.py').read_text(encoding='utf-8')
     assert 'class DeltaStartupWorker' in source
     assert 'self.delta_recovery_blocked' in source
     assert 'self.delta_recovery_notice' in source

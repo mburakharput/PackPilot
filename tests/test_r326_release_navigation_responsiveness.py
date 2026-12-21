@@ -17,7 +17,7 @@ def test_sidebar_reselection_does_not_refresh_or_rebuild_active_page():
 
 
 def test_initial_refresh_does_not_double_rebuild_source_preview():
-    source = (ROOT / 'release_center_panel.py').read_text('utf-8')
+    source = (ROOT / 'src/ui/release_center_panel.py').read_text('utf-8')
     ast.parse(source)
     method = source.split('    def refresh(self, *, force=True):', 1)[1].split('    def sync_application(', 1)[0]
     assert 'self.sync_application(self.host.selected_application_id())' in method

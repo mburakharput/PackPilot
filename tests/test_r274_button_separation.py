@@ -1,8 +1,8 @@
 """Protect independent button geometry on the application registry page."""
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-P=(ROOT/'recovery_panel.py').read_text('utf-8')
-Q=(ROOT/'theme_stylesheet.py').read_text('utf-8')
+P=(ROOT/'src/ui/recovery_panel.py').read_text('utf-8')
+Q=(ROOT/'src/ui/theme_stylesheet.py').read_text('utf-8')
 
 def test_category_filters_are_fixed_and_physically_separated():
     assert 'filter_cell_layout.setContentsMargins(6, 0, 6, 0)' in P

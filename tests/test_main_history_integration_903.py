@@ -56,7 +56,7 @@ def test_failed_workflow_persists_retry_workspace_location(tmp_path):
 def test_settings_target_is_real_settings_page():
     text = "\n".join(
         (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', *WINDOW_MIXINS, 'worker_event_handlers.py')
+        for filename in ('main.py', *WINDOW_MIXINS, 'src/runner/worker_event_handlers.py')
     )
     segment = text.split('    def _open_settings(self):')[1].split('    def _settings_form_values', 1)[0]
     assert 'self.stage_stack.indexOf(self.settings_page)' in segment
@@ -89,7 +89,7 @@ def test_main_workflow_persists_verified_github_commit_in_job_detail():
 def test_main_workflow_attaches_local_source_receipt_to_persistent_job():
     text = "\n".join(
         (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', *WINDOW_MIXINS, 'worker_event_handlers.py')
+        for filename in ('main.py', *WINDOW_MIXINS, 'src/runner/worker_event_handlers.py')
     )
     assert 'source_receipt = getattr(self, \'_local_source_receipt\', None)' in text
     assert 'source_evidence=source_receipt' in text

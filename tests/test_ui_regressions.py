@@ -6,7 +6,7 @@ SOURCE = read_window_sources(__file__)
 
 
 def test_each_page_owns_scroll_area():
-    stage = Path(__file__).resolve().parents[1].joinpath('expert_stage_layout.py').read_text(encoding='utf-8')
+    stage = Path(__file__).resolve().parents[1].joinpath('src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
     stage += (Path(__file__).resolve().parents[1] / 'packpilot_core/ui/stage_chrome.py').read_text(encoding='utf8')
     assert 'host.stage_stack.addWidget(page)' in stage
     assert 'page._scroll = scroll' in stage
@@ -16,7 +16,7 @@ def test_each_page_owns_scroll_area():
 def test_signing_actions_have_single_parent_layout():
     # Signing stage construction moved from main.py to expert_stage_controls.py.
     # Ensure each signing action is owned by the stage, not inserted into its extra row.
-    stage = Path(__file__).resolve().parents[1].joinpath('expert_stage_controls.py').read_text(encoding='utf-8')
+    stage = Path(__file__).resolve().parents[1].joinpath('src/ui/expert_stage_controls.py').read_text(encoding='utf-8')
     for expression in ('signing_row.addWidget(register', 'signing_row.addWidget(generate',
                        'signing_row.addWidget(self.sign_button'):
         assert expression not in stage
@@ -40,7 +40,7 @@ def test_windows_python_output_is_utf8(monkeypatch, tmp_path):
     assert "encoding='utf-8', errors='replace'" in SOURCE
 
 def test_sidebar_labels_short_and_full_titles_preserved():
-    stage = Path(__file__).resolve().parents[1].joinpath('expert_stage_layout.py').read_text(encoding='utf-8')
+    stage = Path(__file__).resolve().parents[1].joinpath('src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
     stage += (Path(__file__).resolve().parents[1] / 'packpilot_core/ui/stage_chrome.py').read_text(encoding='utf8')
     assert "'expert-package', 'Paketleme Merkezi'" in stage
     assert 'self.current_stage_title.setText(self.stage_titles[index])' in SOURCE

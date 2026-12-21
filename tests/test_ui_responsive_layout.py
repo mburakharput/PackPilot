@@ -4,7 +4,7 @@ from pathlib import Path
 
 SOURCE = "\n".join(
     (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', *WINDOW_MIXINS, 'main_navigation_workspace.py', 'operation_journal_setup.py')
+    for filename in ('main.py', *WINDOW_MIXINS, 'src/ui/main_navigation_workspace.py', 'src/ui/operation_journal_setup.py')
 )
 
 
@@ -21,7 +21,7 @@ def test_log_can_expand_without_losing_navigation():
     assert "QKeySequence('Ctrl+L')" in SOURCE
     method = SOURCE.split('    def _toggle_log_height(self):', 1)[1].split('    def ', 1)[0]
     assert 'toggle_detail_log(self)' in method
-    journal = (Path(__file__).resolve().parents[1] / 'journal_actions.py').read_text(encoding='utf-8')
+    journal = (Path(__file__).resolve().parents[1] / 'src/ui/journal_actions.py').read_text(encoding='utf-8')
     assert 'window._set_detail_log_visible(not window.log_detail_visible)' in journal
     assert 'QDialog(self)' not in method
     assert 'journal_layout.addWidget(self.log)' in SOURCE

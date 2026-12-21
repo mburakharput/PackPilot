@@ -3,7 +3,7 @@ from pathlib import Path
 from expert_build_summary import build_context
 
 ROOT = Path(__file__).resolve().parents[1]
-STAGES = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+STAGES = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
 MAIN = (ROOT / 'main.py').read_text(encoding='utf-8')
 
 def test_build_summary_keeps_source_and_user_target_separate():
@@ -21,6 +21,6 @@ def test_expert_page_uses_exact_verified_package_options_and_context():
     assert 'source_version=source_version, target_version=target_version' in STAGES
 
 def test_build_command_still_uses_explicit_package_target():
-    actions = (ROOT / 'main_workflow_actions.py').read_text(encoding='utf-8')
+    actions = (ROOT / 'src/ui/main_workflow_actions.py').read_text(encoding='utf-8')
     assert "version = field(target_version)" in actions
     assert "target_version = str(package_values.get('version') or '').strip()" in actions

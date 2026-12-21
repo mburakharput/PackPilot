@@ -1,5 +1,5 @@
 from pathlib import Path
-SOURCE = (Path(__file__).resolve().parents[1] / 'precheck_panel_actions.py').read_text(encoding='utf-8')
+SOURCE = (Path(__file__).resolve().parents[1] / 'src/ui/precheck_panel_actions.py').read_text(encoding='utf-8')
 
 def test_precheck_uses_four_visual_cards():
     assert "checks = (" in SOURCE

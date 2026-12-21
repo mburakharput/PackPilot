@@ -4,7 +4,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_recovery_is_embedded_not_dialog():
-    panel = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
+    panel = (ROOT / 'src/ui/recovery_panel.py').read_text(encoding='utf-8')
     main = read_contract_module(__file__, 'main.py')
     assert 'class RecoveryPanel(QWidget)' in panel
     assert 'self.stage_stack.addWidget(self.recovery_panel)' in main
@@ -14,7 +14,7 @@ def test_recovery_is_embedded_not_dialog():
 
 
 def test_managed_actions_are_embedded_in_expert_stages_not_legacy_tabs():
-    panel = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
+    panel = (ROOT / 'src/ui/recovery_panel.py').read_text(encoding='utf-8')
     main = read_contract_module(__file__, 'main.py')
     assert "tabs.addTab(actions_tab, 'İşlem adımları')" not in panel
     assert "tabs.addTab(scrollable_content(job_tab), 'İş klasörü')" not in panel
@@ -24,5 +24,5 @@ def test_managed_actions_are_embedded_in_expert_stages_not_legacy_tabs():
 
 
 def test_management_page_remains_visible_for_extensions():
-    source = (ROOT / 'main_workflow_actions.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/ui/main_workflow_actions.py').read_text(encoding='utf-8')
     assert 'visible_indexes.update(range(7, len(self.stage_panels)))' in source

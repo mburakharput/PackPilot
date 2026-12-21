@@ -102,7 +102,7 @@ def test_auto_sync_only_private_repositories(tmp_path):
 
 def test_public_repositories_remain_visible_in_explicit_picker():
     from pathlib import Path
-    source = (Path(__file__).resolve().parents[1] / 'recovery_panel.py').read_text(encoding='utf-8')
+    source = (Path(__file__).resolve().parents[1] / 'src/ui/recovery_panel.py').read_text(encoding='utf-8')
     assert "candidates = [p for p in repos if p['repository'].casefold() not in stored]" in source
     assert "' · Özel' if repo['private'] else ' · Herkese açık'" in source
     release = read_release_sources(__file__)

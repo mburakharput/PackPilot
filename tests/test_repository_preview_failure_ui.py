@@ -23,8 +23,8 @@ def test_preview_has_bounded_ui_wait_and_refuses_late_unverified_registration():
 
 
 def test_preview_has_network_budget_and_github_connection_hides_console():
-    preview = (ROOT / 'github_repository_preview.py').read_text(encoding='utf-8')
-    account = (ROOT / 'github_account.py').read_text(encoding='utf-8')
+    preview = (ROOT / 'src/github/github_repository_preview.py').read_text(encoding='utf-8')
+    account = (ROOT / 'src/github/github_account.py').read_text(encoding='utf-8')
     import re
     match = re.search(r'^PREVIEW_TOTAL_TIMEOUT\s*=\s*(\d+)\s*$', preview, re.MULTILINE)
     assert match and 5 <= int(match.group(1)) <= 45

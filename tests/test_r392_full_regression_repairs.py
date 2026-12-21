@@ -29,7 +29,7 @@ def test_failed_progress_keeps_explicit_failed_status():
 
 
 def test_release_safety_still_requires_previous_release_and_windows_evidence():
-    source = (ROOT / 'release_preparation_dialog.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/ui/release_preparation_dialog.py').read_text(encoding='utf-8')
     assert 'not check_update_available(host, package, context)' in source
     assert 'publication_windows_test_args(host, context, typed)' in source
     assert "'--approval', typed" in source

@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_project_row_renders_one_icon_and_retains_all_three_columns():
-    code = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
+    code = (ROOT / 'src/ui/recovery_panel.py').read_text(encoding='utf-8')
     assert "item = QListWidgetItem()" in code
     assert "item.setData(Qt.UserRole, p['id'])" in code
     assert "item.setToolTip('\\n'.join(summary))" in code
@@ -16,7 +16,7 @@ def test_project_row_renders_one_icon_and_retains_all_three_columns():
 
 
 def test_expert_fact_column_is_visible_and_wraps_without_clipping():
-    code = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+    code = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
     assert 'facts_panel.setMinimumWidth(270)' in code
     assert 'facts_panel.setMaximumWidth(430)' in code
     assert 'facts_panel.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)' in code

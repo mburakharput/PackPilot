@@ -23,7 +23,7 @@ def test_all_twelve_groups_exactly_once_and_in_two_columns():
     assert [g['key'] for g in result['groups']] == [g[0] for g in GROUPS]
     assert result['total'] == 3
     assert result['conflicts'] == 1 and result['technologies'] == 1
-    ui = (ROOT / 'source_intelligence_detail.py').read_text(encoding='utf-8')
+    ui = (ROOT / 'src/packaging/source_intelligence_detail.py').read_text(encoding='utf-8')
     assert 'i % 6, i // 6' in ui
 
 
@@ -45,14 +45,14 @@ def test_untrusted_and_unavailable_snapshots_are_not_evidence():
 
 
 def test_reader_never_authorizes_build_signing_or_release():
-    text = (ROOT / 'source_intelligence_detail.py').read_text(encoding='utf-8')
+    text = (ROOT / 'src/packaging/source_intelligence_detail.py').read_text(encoding='utf-8')
     assert 'execution_authorized' in text
     assert 'derleme, imza veya yayın onayı değildir' in text
     assert 'eval(' not in text and 'subprocess.' not in text and 'os.system(' not in text
 
 
 def test_source_stage_inline_analysis_and_sticky_actions():
-    layout = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+    layout = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
     assert "outer.addWidget(analysis_panel.frame)" in layout
     assert "outer.addWidget(primary_widget)" in layout
     assert "analysis_panel = SourceAnalysisPanel(page)" in layout

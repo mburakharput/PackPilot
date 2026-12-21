@@ -7,8 +7,8 @@ def test_source_threads_use_weak_signals_and_track_lifecycle():
     assert 'self._inspection_threads = set()' in source
     assert 'self._inspection_threads_lock = threading.Lock()' in source
     assert 'self._inspection_shutting_down = threading.Event()' in source
-    worker = (Path(__file__).resolve().parents[1] / 'source_inspection_worker.py').read_text(encoding='utf-8')
-    profile = (Path(__file__).resolve().parents[1] / 'expert_profile_actions.py').read_text(encoding='utf-8').split('def _refresh_expert_profile(', 1)[1]
+    worker = (Path(__file__).resolve().parents[1] / 'src/packaging/source_inspection_worker.py').read_text(encoding='utf-8')
+    profile = (Path(__file__).resolve().parents[1] / 'src/packaging/expert_profile_actions.py').read_text(encoding='utf-8').split('def _refresh_expert_profile(', 1)[1]
     assert 'start_source_inspection(' in profile
     assert 'shutdown=self._inspection_shutting_down' in profile
     for needle in ('weakref.ref(signals)', 'except RuntimeError as exc:',
@@ -26,7 +26,7 @@ def test_window_close_detaches_read_only_inspection_but_keeps_qt_workers():
     source = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
     close = source.split('def closeEvent(self, event):', 1)[1].split('\n    @staticmethod', 1)[0]
     assert 'active_close_blockers(self, include_operation=False, include_inspections=False)' in close
-    inventory = (Path(__file__).resolve().parents[1] / 'qt_close_state.py').read_text(encoding='utf-8')
+    inventory = (Path(__file__).resolve().parents[1] / 'src/ui/qt_close_state.py').read_text(encoding='utf-8')
     assert 'worker.is_alive()' in inventory
     assert 'event.ignore()' in close
     assert 'self._inspection_shutting_down.set()' in close

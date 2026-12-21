@@ -125,7 +125,7 @@ class SignedCodeArchitectureTests(unittest.TestCase):
     def test_real_builder_uses_stable_bootstrap(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / 'tools' / 'build_packpilot_payload.py').read_text(encoding='utf-8')
-        self.assertIn("ROOT / 'frozen_bootstrap.py', payload_only=True", script)
+        self.assertIn("ROOT / 'src/packaging/frozen_bootstrap.py', payload_only=True", script)
         generic = (root / 'packpilot_core/adapters/python_builder.py').read_text(encoding='utf-8')
         self.assertIn("'--hidden-import', 'main'", generic)
 

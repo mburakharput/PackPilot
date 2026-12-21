@@ -48,7 +48,7 @@ def test_failed_tests_stop_build_and_publish(tmp_path):
 def test_gui_has_explicit_nonpublishing_button():
     src = "\n".join(
         (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', 'expert_stage_controls.py', 'release_workflow_actions.py')
+        for filename in ('main.py', 'src/ui/expert_stage_controls.py', 'src/release/release_workflow_actions.py')
     )
     assert 'self.candidate_pipeline_button.clicked.connect(self._prepare_managed_candidate)' in src
     assert '_start_automatic_stages(release=False, target_version=version, setup=True)' in src

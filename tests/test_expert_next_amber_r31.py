@@ -3,7 +3,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = read_ui_contract(Path(__file__).resolve().parents[1])
-STAGE = (ROOT / "expert_stage_layout.py").read_text(encoding="utf-8")
+STAGE = (ROOT / "src/ui/expert_stage_layout.py").read_text(encoding="utf-8")
 
 
 def test_every_stage_uses_amber_next_button_and_44_px_geometry():

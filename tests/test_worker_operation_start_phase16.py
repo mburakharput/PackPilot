@@ -3,7 +3,7 @@ import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULE = ROOT / 'worker_operation_start.py'
+MODULE = ROOT / 'src/runner/worker_operation_start.py'
 
 
 def _function(filename, function_name, *, owner=None):

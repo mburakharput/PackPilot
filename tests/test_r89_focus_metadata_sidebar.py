@@ -5,8 +5,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_application_list_preserves_selection_without_native_focus_artifact():
-    code = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
-    style = (ROOT / 'theme_stylesheet.py').read_text(encoding='utf-8')
+    code = (ROOT / 'src/ui/recovery_panel.py').read_text(encoding='utf-8')
+    style = (ROOT / 'src/ui/theme_stylesheet.py').read_text(encoding='utf-8')
     assert 'class _ApplicationListDelegate(QStyledItemDelegate):' in code
     delegate = code.split('class _ApplicationListDelegate', 1)[1].split('class RecoveryPanel', 1)[0]
     assert 'def paint(self, painter, option, index):' in delegate
@@ -18,7 +18,7 @@ def test_application_list_preserves_selection_without_native_focus_artifact():
 
 
 def test_metadata_wraps_full_values_without_elision():
-    code = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+    code = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
     assert 'value.setWordWrap(True)' in code
     assert 'fact_label.setText(readable)' in code
     assert r"fact_text.replace('/', '/\u200b')" in code
@@ -29,7 +29,7 @@ def test_metadata_wraps_full_values_without_elision():
 def test_sidebar_update_keeps_safe_handler_and_compact_status():
     code = "\n".join(
         (ROOT / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', *WINDOW_MIXINS, 'main_navigation_workspace.py')
+        for filename in ('main.py', *WINDOW_MIXINS, 'src/ui/main_navigation_workspace.py')
     )
     assert 'self.sidebar_update_indicator = self.sidebar_update_button' in code
     assert 'self.sidebar_update_button.setFixedSize(30, 30)' in code

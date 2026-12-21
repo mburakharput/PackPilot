@@ -8,7 +8,7 @@ EXPECTED_SETUP_AST_SHA256 = "72a513f256d9f68e1cc13294f1504f6c7567a4ec5344dc459f3
 
 
 def test_journal_setup_preserves_phase11_statements():
-    module = ast.parse((ROOT / 'operation_journal_setup.py').read_text(encoding='utf-8'))
+    module = ast.parse((ROOT / 'src/ui/operation_journal_setup.py').read_text(encoding='utf-8'))
     builder = next(x for x in module.body if isinstance(x, ast.FunctionDef) and x.name == 'initialize_operation_journal')
     code = ast.dump(ast.Module(body=builder.body, type_ignores=[]), include_attributes=False)
     # The journal's layout is intentionally responsive, so an exact AST hash
@@ -36,7 +36,7 @@ def test_main_window_calls_journal_setup_once_after_panels():
 
 
 def test_journal_module_does_not_import_main_or_launch_processes():
-    source = (ROOT / 'operation_journal_setup.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/ui/operation_journal_setup.py').read_text(encoding='utf-8')
     module = ast.parse(source)
     assert all(not (isinstance(node, ast.ImportFrom) and node.module == 'main') for node in ast.walk(module))
     assert 'subprocess.Popen' not in source and 'github' not in source.lower().split('def initialize_operation_journal')[0]

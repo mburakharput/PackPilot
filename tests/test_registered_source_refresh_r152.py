@@ -60,7 +60,7 @@ def test_github_inspection_errors_have_safe_actionable_status():
 
 
 def test_registered_project_refresh_is_async_and_keeps_repository_identity():
-    source = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/ui/recovery_panel.py').read_text(encoding='utf-8')
     tree = ast.parse(source)
     classes = {n.name: n for n in tree.body if isinstance(n, ast.ClassDef)}
     worker = classes['RegisteredSourceRefreshWorker']

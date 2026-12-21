@@ -17,7 +17,7 @@ def test_only_complementary_fields_occupy_right_column():
 
 
 def test_compact_identity_retains_full_profile_as_tooltip():
-    source = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
     assert 'technical.setMaximumWidth(320)' in source
     assert 'metadata.setText(identity_card_facts(' in source
     assert 'metadata.setToolTip(technical_summary(' in source

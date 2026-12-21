@@ -46,7 +46,7 @@ def test_only_selected_app(tmp_path):
 
 def test_lifecycle_panel_is_read_only():
     from pathlib import Path
-    text = (Path(__file__).resolve().parents[1] / 'release_status_panel_dialog.py').read_text(encoding='utf-8')
+    text = (Path(__file__).resolve().parents[1] / 'src/ui/release_status_panel_dialog.py').read_text(encoding='utf-8')
     assert 'lifecycle(self.queue_path)' in text
     assert 'for step in STEPS' in text
     assert 'Önerilen sonraki adım' in text

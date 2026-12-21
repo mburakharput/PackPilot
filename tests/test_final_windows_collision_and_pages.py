@@ -36,7 +36,7 @@ def test_rebuild_preserves_previous_file_and_receipt(tmp_path):
 def test_history_and_release_are_embedded():
     main = "\n".join(
         (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', 'integrated_tool_pages.py', 'operation_journal_setup.py')
+        for filename in ('main.py', 'src/ui/integrated_tool_pages.py', 'src/ui/operation_journal_setup.py')
     )
     assert "('_history_page')" not in main or 'self._open_history_page' in main
     assert 'self._queue_dialog.embedded_history_callback = self._open_history_page' in main

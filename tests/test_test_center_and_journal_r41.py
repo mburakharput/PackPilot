@@ -4,9 +4,9 @@ from ui_contract_sources import read_ui_contract
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-STAGES = (ROOT / "expert_stage_layout.py").read_text(encoding="utf-8")
+STAGES = (ROOT / "src/ui/expert_stage_layout.py").read_text(encoding="utf-8")
 MAIN = read_ui_contract(Path(__file__).resolve().parents[1])
-CATALOG = (ROOT / "expert_action_catalog.py").read_text(encoding="utf-8")
+CATALOG = (ROOT / "src/packaging/expert_action_catalog.py").read_text(encoding="utf-8")
 
 def test_test_center_matches_approved_compact_structure():
     assert "'expert-test': ('Test yöntemi', 'Test kapsamı', 'Test sonucu', 'Kanıt')" in STAGES

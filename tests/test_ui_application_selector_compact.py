@@ -3,7 +3,7 @@ from pathlib import Path
 
 SOURCE = "\n".join(
     (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', *WINDOW_MIXINS, 'main_page_builders.py', 'main_window_chrome.py')
+    for filename in ('main.py', *WINDOW_MIXINS, 'src/ui/main_page_builders.py', 'src/ui/main_window_chrome.py')
 )
 
 

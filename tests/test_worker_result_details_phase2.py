@@ -51,7 +51,7 @@ def test_details_are_pure_and_dont_mutate_inputs():
 
 def test_finished_retains_queue_write_and_calls_extracted_formatter():
     root = Path(__file__).resolve().parents[1]
-    source = (root / 'worker_event_handlers.py').read_text(encoding='utf-8')
+    source = (root / 'src/runner/worker_event_handlers.py').read_text(encoding='utf-8')
     assert 'from worker_result_details import prepare_history_details' in source
     assert 'details, queue_stages = prepare_history_details(' in source
     assert 'queue.record_external_result(' in source

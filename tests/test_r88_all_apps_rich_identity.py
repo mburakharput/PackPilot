@@ -39,7 +39,7 @@ def test_unknown_repository_name_readable_without_changing_address():
 def test_existing_expert_inspection_keeps_user_edits_and_native_name():
     main = "\n".join(
         (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', 'expert_profile_actions.py')
+        for filename in ('main.py', 'src/packaging/expert_profile_actions.py')
     )
     from expert_profile_state import inspected_profile
     facts, values = inspected_profile({'name':'Demo'},
@@ -51,7 +51,7 @@ def test_existing_expert_inspection_keeps_user_edits_and_native_name():
 
 
 def test_shared_card_uses_rich_technical_fields_on_all_stages():
-    source = (Path(__file__).resolve().parents[1] / 'expert_stage_layout.py').read_text('utf-8')
+    source = (Path(__file__).resolve().parents[1] / 'src/ui/expert_stage_layout.py').read_text('utf-8')
     assert "for section in host._expert_stage_sections.values():" in source
     assert 'technical_summary(' in source
     assert "repository = source if context[1] == 'github' else ''" in source

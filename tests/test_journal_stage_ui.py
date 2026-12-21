@@ -5,7 +5,7 @@ from ui_contract_sources import read_ui_contract
 from pathlib import Path
 from operation_result_summary import stage_summary
 
-SOURCE = read_window_sources(__file__) + '\n' + (Path(__file__).resolve().parents[1] / 'operation_journal_setup.py').read_text(encoding='utf-8')
+SOURCE = read_window_sources(__file__) + '\n' + (Path(__file__).resolve().parents[1] / 'src/ui/operation_journal_setup.py').read_text(encoding='utf-8')
 
 def test_journal_shows_state_rows_without_requiring_detail_expansion():
     assert "self.journal_stage_panel = QFrame(journal)" in SOURCE

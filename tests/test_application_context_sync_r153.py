@@ -51,7 +51,7 @@ def test_successful_inspection_does_not_use_old_cache():
 
 
 def test_selected_repository_action_does_not_route_to_general_task():
-    source = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/ui/recovery_panel.py').read_text(encoding='utf-8')
     route = source.split('def open_repository_settings(self):', 1)[1].split(
         'def _sync_host_projects', 1)[0]
     assert 'self.selected()' in route
@@ -60,7 +60,7 @@ def test_selected_repository_action_does_not_route_to_general_task():
 
 
 def test_application_controls_use_short_refresh_label_and_two_column_grid():
-    source = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/ui/recovery_panel.py').read_text(encoding='utf-8')
     assert "QPushButton('Kaynak bilgisini yenile')" in source
     assert "QPushButton('Kaynak bilgisi ve simgeyi yenile')" not in source
     assert 'card_layout_for_width(width)' in source
@@ -71,7 +71,7 @@ def test_application_controls_use_short_refresh_label_and_two_column_grid():
 
 
 def test_expert_inspection_remains_fail_closed_after_cache():
-    source = (ROOT / 'expert_profile_actions.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/packaging/expert_profile_actions.py').read_text(encoding='utf-8')
     assert 'cached_profile_on_inspection_error' in source
     assert 'self._expert_source_error = bool(inspection_error)' in source
     assert 'if inspection_error:' in source

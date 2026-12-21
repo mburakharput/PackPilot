@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_navigation_controller_owns_all_eight_live_methods():
-    tree = ast.parse((ROOT / 'navigation_controller.py').read_text(encoding='utf-8'))
+    tree = ast.parse((ROOT / 'src/packaging/navigation_controller.py').read_text(encoding='utf-8'))
     cls = next(x for x in tree.body if isinstance(x, ast.ClassDef) and x.name == 'NavigationControllerMixin')
     names = {x.name for x in cls.body if isinstance(x, ast.FunctionDef)}
     required = {'_open_nested_navigation', '_navigation_can_leave', '_navigation_activate_primary',
@@ -23,7 +23,7 @@ def test_navigation_controller_owns_all_eight_live_methods():
 
 
 def test_settings_and_history_guards_remain_in_controller():
-    code = (ROOT / 'navigation_controller.py').read_text(encoding='utf-8')
+    code = (ROOT / 'src/packaging/navigation_controller.py').read_text(encoding='utf-8')
     for guard in ('_settings_form_values()', '_navigation_can_leave(previous[0])',
                   "_navigation_can_leave('home')", "target_group != 'settings'",
                   'self._navigation_history[-50:]', '_navigation_restoring = True'):
@@ -40,8 +40,8 @@ def test_workflow_captions_are_pure_and_mode_dependent():
 
 
 def test_new_modules_are_project_root_python_files_for_bundling():
-    for name in ('navigation_controller.py', 'workflow_label_rules.py', 'theme_tokens.py',
-                 'config_persistence.py', 'journal_presentation.py', 'responsive_layout_rules.py'):
+    for name in ('src/packaging/navigation_controller.py', 'src/release/workflow_label_rules.py', 'src/ui/theme_tokens.py',
+                 'src/packaging/config_persistence.py', 'src/ui/journal_presentation.py', 'src/ui/responsive_layout_rules.py'):
         assert (ROOT / name).is_file()
     source = (ROOT / 'main.py').read_text(encoding='utf-8')
     assert 'from navigation_controller import NavigationControllerMixin' in source

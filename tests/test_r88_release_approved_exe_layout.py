@@ -49,7 +49,7 @@ def test_compact_layout_and_light_dark_styles():
     assert 'def _reflow_artifact_actions(self):' in SRC
     assert 'columns = 1 if self.width() < 665 else 2' in SRC
     assert 'self._set_artifact_active_step(3)' in SRC
-    css = (ROOT / 'theme_stylesheet.py').read_text('utf-8')
+    css = (ROOT / 'src/ui/theme_stylesheet.py').read_text('utf-8')
     for key in ('releaseArtifactStepsPanel', 'releaseArtifactStepDot',
                 'releaseArtifactInspectionCard', 'releaseArtifactPrimaryButton',
                 'releaseArtifactNotice'):

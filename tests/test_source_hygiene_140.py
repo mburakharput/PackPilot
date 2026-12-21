@@ -17,6 +17,6 @@ def test_test_outputs_are_ignored_by_git():
     assert 'regresyon-*.xml' in lines
 
 def test_source_packaging_keeps_required_entrypoints():
-    text = (ROOT / 'packpilot_package.py').read_text(encoding='utf-8')
+    text = (ROOT / 'src/packaging/packpilot_package.py').read_text(encoding='utf-8')
     assert "'PackPilot.bat'" in text
     assert "'build-windows.ps1'" in text

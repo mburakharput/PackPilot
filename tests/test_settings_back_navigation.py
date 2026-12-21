@@ -13,7 +13,7 @@ def _method(name):
 
 
 def test_settings_footer_contains_back_button():
-    builder = (ROOT / 'main_page_builders.py').read_text(encoding='utf-8')
+    builder = (ROOT / 'src/ui/main_page_builders.py').read_text(encoding='utf-8')
     method = next(node for node in ast.walk(ast.parse(builder))
                   if isinstance(node, ast.FunctionDef) and node.name == '_build_settings_page')
     source = ast.get_source_segment(builder, method)

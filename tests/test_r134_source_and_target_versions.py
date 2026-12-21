@@ -2,9 +2,9 @@
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 MAIN=(ROOT/'main.py').read_text(encoding='utf8')
-BUILD=(ROOT/'main_workflow_actions.py').read_text(encoding='utf8')
-PAGE=(ROOT/'main_page_builders.py').read_text(encoding='utf8')
-PACKAGE=(ROOT/'package_customization_panel.py').read_text(encoding='utf8')
+BUILD=(ROOT/'src/ui/main_workflow_actions.py').read_text(encoding='utf8')
+PAGE=(ROOT/'src/ui/main_page_builders.py').read_text(encoding='utf8')
+PACKAGE=(ROOT/'src/ui/package_customization_panel.py').read_text(encoding='utf8')
 
 def test_project_version_is_readonly_and_declared():
     assert "('version', 'Kaynak sürümü')" in PAGE

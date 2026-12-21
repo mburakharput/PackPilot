@@ -44,7 +44,7 @@ def test_display_keeps_registered_name_and_verified_evidence_separate():
 def test_main_and_expert_use_same_registry_source():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
-    expert = (root / 'expert_profile_actions.py').read_text(encoding='utf-8')
+    expert = (root / 'src/packaging/expert_profile_actions.py').read_text(encoding='utf-8')
     main = (root / 'main.py').read_text(encoding='utf-8')
     assert 'project_source(registered)' in expert
     assert 'self.registered_projects[p[\'id\']] = p' in main

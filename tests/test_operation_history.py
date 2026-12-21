@@ -53,6 +53,6 @@ def test_missing_file_is_not_valid_evidence(tmp_path):
 
 def test_history_dialog_contract():
     from pathlib import Path
-    ui = (Path(__file__).resolve().parents[1] / 'operation_queue_dialog.py').read_text(encoding='utf-8')
+    ui = (Path(__file__).resolve().parents[1] / 'src/ui/operation_queue_dialog.py').read_text(encoding='utf-8')
     assert 'İşlem Geçmişi ve Kanıt Merkezi' in ui
     assert 'OperationHistoryDialog(self.queue.path' in ui

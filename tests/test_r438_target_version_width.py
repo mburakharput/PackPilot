@@ -1,7 +1,7 @@
 """Regression: target version must expand like adjacent identity fields."""
 from pathlib import Path
 
-PANEL = (Path(__file__).resolve().parents[1] / 'package_customization_panel.py').read_text(encoding='utf-8')
+PANEL = (Path(__file__).resolve().parents[1] / 'src/ui/package_customization_panel.py').read_text(encoding='utf-8')
 
 
 def test_target_version_field_uses_same_editor_constraints_as_identity_rows():

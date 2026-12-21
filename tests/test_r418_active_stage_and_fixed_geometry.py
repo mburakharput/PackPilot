@@ -21,7 +21,7 @@ def test_detail_mode_cannot_resize_outer_journal():
             assert journal_height(count, detail=True, window_height=height) == journal_height(count, detail=False, window_height=height)
 
 def test_gui_worker_consumes_observed_test_stage_without_stale_source():
-    worker = (ROOT / 'worker_event_handlers.py').read_text(encoding='utf-8')
+    worker = (ROOT / 'src/runner/worker_event_handlers.py').read_text(encoding='utf-8')
     assert "self.progress_stage_count.setText('Aşama 2 / 2')" in worker
     assert "self.progress_phase_title.setText('Proje testleri çalıştırılıyor')" in worker
     assert 'self.progress_estimate_hint.clear()' in worker

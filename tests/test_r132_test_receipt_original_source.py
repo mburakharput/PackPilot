@@ -63,7 +63,7 @@ def test_unauthorized_iss_edits_cannot_reuse_original_proof(tmp_path):
 
 
 def test_test_gate_happens_before_release_retarget():
-    source=(Path(__file__).resolve().parents[1]/'generic_exe.py').read_text(encoding='utf-8')
+    source=(Path(__file__).resolve().parents[1]/'src/packaging/generic_exe.py').read_text(encoding='utf-8')
     assert source.index('preexisting_test_receipt, preexisting_test_reason = verified_receipt(source)') < source.index('retarget_release(')
     assert 'original_source_files, _ = _file_manifest(source)' in source
     assert 'baseline_files=original_source_files' in source

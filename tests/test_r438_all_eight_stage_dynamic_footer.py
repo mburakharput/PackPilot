@@ -61,7 +61,7 @@ def test_waiting_for_publish_approval_has_an_explicit_footer():
 
 
 def test_renderer_writes_only_dynamic_footer_not_fixed_row_title():
-    source = (Path(__file__).resolve().parents[1] / 'workflow_substep_journal.py').read_text('utf-8')
+    source = (Path(__file__).resolve().parents[1] / 'src/release/workflow_substep_journal.py').read_text('utf-8')
     assert 'host.progress_phase_title.setText(message)' in source
     assert "widget.setText(item['title'])" in source
     assert 'current_substep_footer(ledger, route, rows)' in source

@@ -35,8 +35,8 @@ def test_network_timeout_tree_and_manifest_are_distinct():
 
 
 def test_expert_ui_records_source_result_and_shows_actual_reason():
-    actions = (ROOT / 'expert_profile_actions.py').read_text(encoding='utf8')
-    stage = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf8')
+    actions = (ROOT / 'src/packaging/expert_profile_actions.py').read_text(encoding='utf8')
+    stage = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf8')
     main = read_window_sources(__file__)
     assert 'def _record_source_inspection_event' in actions
     assert "self._record_source_inspection_event('HATA · '" in actions

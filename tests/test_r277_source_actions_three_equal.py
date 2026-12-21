@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PANEL = read_release_sources(__file__)
-LAYOUT = (ROOT / 'action_layout.py').read_text(encoding='utf-8')
+LAYOUT = (ROOT / 'src/ui/action_layout.py').read_text(encoding='utf-8')
 
 
 def test_source_actions_are_three_equal_columns_at_usable_width():

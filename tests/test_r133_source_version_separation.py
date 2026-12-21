@@ -4,8 +4,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = read_window_sources(__file__)
-PROFILE = (ROOT / 'expert_profile_actions.py').read_text(encoding='utf8')
-STAGES = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf8')
+PROFILE = (ROOT / 'src/packaging/expert_profile_actions.py').read_text(encoding='utf8')
+STAGES = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf8')
 
 def test_inspection_keeps_unchanged_source_profile():
     assert 'self._expert_source_detected_profile = dict(detected)' in PROFILE

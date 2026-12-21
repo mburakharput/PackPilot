@@ -39,7 +39,7 @@ def test_pytest_emits_genuine_live_counter_with_reserved_work_segment(capsys):
 
 
 def test_form_uses_single_size_contract_without_clipping_notes():
-    source = (ROOT / 'package_form_layout.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/ui/package_form_layout.py').read_text(encoding='utf-8')
     assert 'FORM_CONTROL_HEIGHT = 40' in source
     assert 'FORM_ROW_SPACING = 8' in source
     assert 'FORM_LABEL_WIDTH = 174' in source
@@ -48,6 +48,6 @@ def test_form_uses_single_size_contract_without_clipping_notes():
     assert 'QSizePolicy.Expanding, QSizePolicy.Preferred' in source
     main = "\n".join(
         (ROOT / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', 'generic_package_page.py', 'main_window_chrome.py')
+        for filename in ('main.py', 'src/packaging/generic_package_page.py', 'src/ui/main_window_chrome.py')
     )
     assert 'standardize_form_controls(form)' in main

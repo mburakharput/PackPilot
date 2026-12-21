@@ -7,7 +7,7 @@ def test_section_heading_is_visible_in_compact_mode():
     main = read_window_sources(__file__)
     assert "self.journal_stage_heading.setVisible(compact and not report_open)" in main
     assert "ANA AŞAMA · {section}" in main
-    setup = (ROOT / "operation_journal_setup.py").read_text(encoding="utf-8")
+    setup = (ROOT / "src/ui/operation_journal_setup.py").read_text(encoding="utf-8")
     assert "self.journal_stage_heading.setFixedHeight(20)" in setup
 
 def test_running_and_finished_states_are_named_not_generic():
@@ -20,13 +20,13 @@ def test_running_and_finished_states_are_named_not_generic():
     assert "self.progress_status.setText(f'%{model.percent()}')" in main
     assert "'Tamamlandı' if result == 0" in main
     assert "'Tamamlanamadı' if result is not None" in main
-    worker = (ROOT / "worker_event_handlers.py").read_text(encoding="utf-8")
+    worker = (ROOT / "src/runner/worker_event_handlers.py").read_text(encoding="utf-8")
     assert "f'{section} başarıyla tamamlandı'" in worker
     assert "f'{section} başarısız oldu'" in worker
     assert "f'{section} · Kısmen tamamlandı'" in worker
 
 def test_operation_label_does_not_claim_success_from_individual_step():
-    source = (ROOT / "worker_event_handlers.py").read_text(encoding="utf-8")
+    source = (ROOT / "src/runner/worker_event_handlers.py").read_text(encoding="utf-8")
     assert "if result == 0" in source
     assert "if result == 2 and self_archive" in source
     assert "if result == 130" in source

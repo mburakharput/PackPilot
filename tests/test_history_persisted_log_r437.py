@@ -40,6 +40,6 @@ def test_large_log_is_bounded_and_tail_preserved(tmp_path):
 
 def test_history_ui_exposes_log_and_copy():
     from pathlib import Path
-    source = (Path(__file__).resolve().parents[1]/'operation_history_dialog.py').read_text(encoding='utf-8')
+    source = (Path(__file__).resolve().parents[1]/'src/ui/operation_history_dialog.py').read_text(encoding='utf-8')
     assert 'self.history.read_log' in source
     assert 'self.copy_selected_log' in source

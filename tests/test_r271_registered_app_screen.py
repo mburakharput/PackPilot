@@ -35,7 +35,7 @@ def test_sort_preserves_contiguous_groups_in_reverse():
 
 
 def test_presentational_controls_and_no_fabricated_last_updated():
-    source = (Path(__file__).resolve().parents[1] / 'recovery_panel.py').read_text('utf-8')
+    source = (Path(__file__).resolve().parents[1] / 'src/ui/recovery_panel.py').read_text('utf-8')
     assert 'self.selected_project_panel.setVisible(selected)' in source
     assert 'self.projects.setCurrentRow(-1)' in source
     assert "('all', 'Tümü'), ('windows', 'Windows'), ('extension', 'Eklenti')" in source

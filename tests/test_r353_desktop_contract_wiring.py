@@ -22,7 +22,7 @@ def _calls(node):
 
 
 def test_generic_expert_delta_uses_signed_entry_not_generic_setup():
-    node = _method('main_workflow_actions.py', '_start_generic_package')
+    node = _method('src/ui/main_workflow_actions.py', '_start_generic_package')
     calls = _calls(node)
     assert '_launch_signed_delta_contract' in calls
     assert 'generic_setup_gate' in calls
@@ -35,7 +35,7 @@ def test_automatic_delta_uses_identical_signed_entry():
 
 
 def test_dialog_requires_explicit_evidence_and_no_publish_action():
-    source = (ROOT/'contract_delivery_ui.py').read_text(encoding='utf-8')
+    source = (ROOT/'src/signing/contract_delivery_ui.py').read_text(encoding='utf-8')
     for marker in ('capability_path', 'signature_path', 'public_key',
                    'old_root', 'new_root', 'installed_updater', 'signing_private_key'):
         assert marker in source
@@ -43,7 +43,7 @@ def test_dialog_requires_explicit_evidence_and_no_publish_action():
 
 
 def test_cli_never_includes_remote_publish():
-    source = (ROOT/'contract_delivery_command.py').read_text(encoding='utf-8')
+    source = (ROOT/'src/signing/contract_delivery_command.py').read_text(encoding='utf-8')
     assert 'verified_publishing_handoff' in source
     assert 'enqueue_verified_delivery' in source
     assert 'run_verified_delivery' in source
@@ -51,8 +51,8 @@ def test_cli_never_includes_remote_publish():
 
 
 def test_frozen_launcher_has_non_publishing_child_dispatch():
-    source = (ROOT/'frozen_bootstrap.py').read_text(encoding='utf-8')
+    source = (ROOT/'src/packaging/frozen_bootstrap.py').read_text(encoding='utf-8')
     assert '--packpilot-contract-delta' in source
     assert 'contract_delivery_command' in source
-    classifier = (ROOT/'worker_operation_classification.py').read_text(encoding='utf-8')
+    classifier = (ROOT/'src/runner/worker_operation_classification.py').read_text(encoding='utf-8')
     assert "'contract_delta'" in classifier

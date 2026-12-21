@@ -4,11 +4,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = ("\n".join((
     read_window_sources(__file__),
-    (ROOT/'main_page_builders.py').read_text(encoding='utf-8'),
-    (ROOT/'main_workflow_actions.py').read_text(encoding='utf-8'),
-    (ROOT/'source_drop_widgets.py').read_text(encoding='utf-8'),
+    (ROOT/'src/ui/main_page_builders.py').read_text(encoding='utf-8'),
+    (ROOT/'src/ui/main_workflow_actions.py').read_text(encoding='utf-8'),
+    (ROOT/'src/ui/source_drop_widgets.py').read_text(encoding='utf-8'),
 )))
-STAGE = (ROOT/'expert_stage_layout.py').read_text(encoding='utf-8')
+STAGE = (ROOT/'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
 
 
 def test_application_and_source_share_520x44_frame():

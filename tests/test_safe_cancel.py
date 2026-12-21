@@ -6,27 +6,27 @@ from safe_cancel_policy import can_cancel
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "\n".join(
     (ROOT / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', 'main_window_chrome.py', 'worker_operation_start.py')
+    for filename in ('main.py', 'src/ui/main_window_chrome.py', 'src/runner/worker_operation_start.py')
 )
 
 
 def test_readonly_checks_may_be_cancelled():
-    for name in ('tool_check.py','runner_status.py','runner_preflight.py',
-                 'runner_workflow_check.py', 'runner_workflow_policy.py'):
+    for name in ('src/packaging/tool_check.py','src/runner/runner_status.py','src/runner/runner_preflight.py',
+                 'src/runner/runner_workflow_check.py', 'src/runner/runner_workflow_policy.py'):
         assert can_cancel([sys.executable, str(ROOT / name)], ROOT)
 
 
 def test_mutating_and_publishing_scripts_cannot_be_cancelled():
-    for name in ('github_sync.py', 'signing_cli.py', 'candidate_signing_cli.py',
-                 'tool_install.py', 'runner_install.py', 'runner_artifact_download.py',
-                 'runner_artifact_auto.py'):
+    for name in ('src/github/github_sync.py', 'src/signing/signing_cli.py', 'src/signing/candidate_signing_cli.py',
+                 'src/packaging/tool_install.py', 'src/runner/runner_install.py', 'src/runner/runner_artifact_download.py',
+                 'src/runner/runner_artifact_auto.py'):
         assert not can_cancel([sys.executable, str(ROOT / name)], ROOT)
 
 
 def test_unknown_commands_and_shells_cannot_be_cancelled(tmp_path):
-    bogus = tmp_path / 'tool_check.py'
+    bogus = tmp_path / 'src/packaging/tool_check.py'
     bogus.write_text('')
-    assert not can_cancel(['powershell.exe', str(ROOT / 'tool_check.py')], ROOT)
+    assert not can_cancel(['powershell.exe', str(ROOT / 'src/packaging/tool_check.py')], ROOT)
     assert not can_cancel([sys.executable, str(bogus)], ROOT)
     assert not can_cancel('python tool_check.py', ROOT)
     assert not can_cancel([], ROOT)

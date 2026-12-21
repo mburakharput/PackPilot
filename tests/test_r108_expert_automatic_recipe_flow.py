@@ -91,8 +91,8 @@ def test_build_uses_source_snapshot_without_secondary_prompt():
 
 
 def test_profile_preview_is_read_only_and_connected():
-    code = (ROOT / 'expert_project_profile.py').read_text(encoding='utf-8')
+    code = (ROOT / 'src/packaging/expert_project_profile.py').read_text(encoding='utf-8')
     assert 'from expert_recipe_preview import preview' in code
     assert "data['_discovered_build_plan'] = recipe['build']" in code
-    actions = (ROOT / 'expert_profile_actions.py').read_text(encoding='utf-8')
+    actions = (ROOT / 'src/packaging/expert_profile_actions.py').read_text(encoding='utf-8')
     assert "self._expert_detected_profile[key] = detected[key]" in actions

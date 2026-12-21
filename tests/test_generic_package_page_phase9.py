@@ -20,14 +20,14 @@ def test_page_mixin_is_live_and_source_has_no_cycle():
     assert any(isinstance(n, ast.ImportFrom) and n.module == 'generic_package_page'
                and any(a.name == 'GenericPackagePageMixin' for a in n.names)
                for n in main_tree.body)
-    extracted = _tree('generic_package_page.py')
+    extracted = _tree('src/packaging/generic_package_page.py')
     assert not any(isinstance(n, ast.ImportFrom) and n.module == 'main'
                    for n in ast.walk(extracted))
 
 
 def test_builder_present_only_in_page_owner():
     main = _cls(_tree('main.py'), 'MainWindow')
-    page = _cls(_tree('generic_package_page.py'), 'GenericPackagePageMixin')
+    page = _cls(_tree('src/packaging/generic_package_page.py'), 'GenericPackagePageMixin')
     assert not any(isinstance(n, ast.FunctionDef) and n.name == '_open_generic_package' for n in main.body)
     methods = [n for n in page.body if isinstance(n, ast.FunctionDef) and n.name == '_open_generic_package']
     assert len(methods) == 1
@@ -36,7 +36,7 @@ def test_builder_present_only_in_page_owner():
 
 
 def test_source_selection_keeps_review_and_requires_explicit_start():
-    source = (ROOT / 'generic_package_page.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/packaging/generic_package_page.py').read_text(encoding='utf-8')
     for expected in ('ProjectSourceField()', 'refresh_readiness', 'self._start_generic_package(',
                      'self._expert_profile_context()', 'self._mark_primary_navigation('):
         assert expected in source
@@ -46,7 +46,7 @@ def test_source_selection_keeps_review_and_requires_explicit_start():
 
 
 def test_build_source_includes_new_module():
-    packaging = (ROOT / 'packpilot_package.py').read_text(encoding='utf-8')
+    packaging = (ROOT / 'src/packaging/packpilot_package.py').read_text(encoding='utf-8')
     assert "source.glob('*.py')" in packaging
-    for filename in ('main.py', 'generic_package_page.py', 'main_page_builders.py'):
+    for filename in ('main.py', 'src/packaging/generic_package_page.py', 'src/ui/main_page_builders.py'):
         compile((ROOT / filename).read_text(encoding='utf-8'), filename, 'exec')

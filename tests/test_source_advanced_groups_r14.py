@@ -3,9 +3,9 @@ from ui_contract_sources import read_ui_contract
 
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
-STAGE = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+STAGE = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
 MAIN = read_ui_contract(Path(__file__).resolve().parents[1])
-ACTION = (ROOT / 'action_layout.py').read_text(encoding='utf-8')
+ACTION = (ROOT / 'src/ui/action_layout.py').read_text(encoding='utf-8')
 
 
 def test_progress_dots_use_numbers_not_icons_and_stage_heading_has_icon():

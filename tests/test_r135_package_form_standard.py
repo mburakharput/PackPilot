@@ -1,7 +1,7 @@
 """Package customization editor controls follow Expert form size and wrap contracts."""
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-CODE=(ROOT/'package_customization_panel.py').read_text(encoding='utf8')
+CODE=(ROOT/'src/ui/package_customization_panel.py').read_text(encoding='utf8')
 
 def test_inputs_share_expert_height_and_max_width():
     assert 'from editor_form_standard import EDITOR_HEIGHT, EXPERT_ROW_SPACING, normalize_editor_form' in CODE

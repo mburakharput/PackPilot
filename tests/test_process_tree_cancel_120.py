@@ -11,7 +11,7 @@ from process_tree import force_stop_owned_tree, popen_group_options
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "\n".join(
     (ROOT / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', *WINDOW_MIXINS, 'operation_journal_setup.py', 'worker_operation_start.py')
+    for filename in ('main.py', *WINDOW_MIXINS, 'src/ui/operation_journal_setup.py', 'src/runner/worker_operation_start.py')
 )
 
 

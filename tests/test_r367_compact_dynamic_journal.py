@@ -55,9 +55,9 @@ def test_compact_result_only_not_long_section_label():
     main = (ROOT / 'main.py').read_text(encoding='utf-8')
     assert "'Tamamlandı' if result == 0" in main
     assert "f'{section} · Başarılı' if result == 0" not in main
-    setup = (ROOT / 'operation_journal_setup.py').read_text(encoding='utf-8')
+    setup = (ROOT / 'src/ui/operation_journal_setup.py').read_text(encoding='utf-8')
     assert 'self.progress_status.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)' in setup
     assert 'self.progress_status.setMaximumWidth(160)' in setup
-    label = (ROOT / 'stage_status_label.py').read_text(encoding='utf-8')
+    label = (ROOT / 'src/ui/stage_status_label.py').read_text(encoding='utf-8')
     assert 'min(160, QFontMetrics' in label
     assert 'Onay bekliyor' in label

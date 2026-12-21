@@ -3,7 +3,7 @@ from pathlib import Path
 import ast
 
 ROOT = Path(__file__).resolve().parents[1]
-CODE = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+CODE = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
 CODE += '\n' + (ROOT / 'packpilot_core/ui/stage_chrome.py').read_text(encoding='utf-8')
 TREE = ast.parse(CODE)
 

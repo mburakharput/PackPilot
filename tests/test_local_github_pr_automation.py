@@ -78,7 +78,7 @@ def test_zip_archive_cannot_hide_a_private_key_in_compressed_member(tmp_path):
 
 def test_ui_has_local_draft_pr_controls():
     src = read_window_sources(__file__)
-    expert_controls = (Path(__file__).resolve().parents[1] / 'expert_stage_controls.py').read_text(encoding='utf-8')
+    expert_controls = (Path(__file__).resolve().parents[1] / 'src/ui/expert_stage_controls.py').read_text(encoding='utf-8')
     assert 'GitHub’da değişiklik taslağı aç' in expert_controls
     assert 'self.local_pr_upload_button.clicked.connect(lambda: self._local_to_github_pr(True))' in expert_controls
     assert "if self.source_mode != 'computer':" in src

@@ -59,7 +59,7 @@ def test_bound_and_safe_untrusted_text():
 def test_ui_wiring_uses_shared_contract():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
-    expert = (root / 'expert_profile_actions.py').read_text(encoding='utf-8')
+    expert = (root / 'src/packaging/expert_profile_actions.py').read_text(encoding='utf-8')
     release = (root / 'packpilot_core/ui/release_center_source_mixin.py').read_text(encoding='utf-8')
     automatic = (root / 'packpilot_core/ui/automatic_mode_mixin.py').read_text(encoding='utf-8')
     assert 'def current_source_information(self):' in expert

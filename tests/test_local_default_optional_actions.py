@@ -3,7 +3,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTROLS = (ROOT / 'main.py').read_text(encoding='utf-8') + (
-    ROOT / 'main_workflow_actions.py').read_text(encoding='utf-8')
+    ROOT / 'src/ui/main_workflow_actions.py').read_text(encoding='utf-8')
 
 
 def test_windows_workflow_has_separate_local_and_actions_modes():

@@ -4,13 +4,13 @@ from pathlib import Path
 import ast
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = read_window_sources(__file__)
-LAYOUT = (ROOT/'expert_stage_layout.py').read_text(encoding='utf-8')
+LAYOUT = (ROOT/'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
 LAYOUT += '\n' + (ROOT / 'packpilot_core/ui/stage_chrome.py').read_text(encoding='utf-8')
-NAV = (ROOT/'navigation_controller.py').read_text(encoding='utf-8')
+NAV = (ROOT/'src/packaging/navigation_controller.py').read_text(encoding='utf-8')
 
 def test_seven_cards_replace_horizontal_tabs_in_stage_view():
     assert "card = ExpertChooserCard(route, name," in MAIN
-    assert "self.setObjectName('expertStageCard')" in (ROOT/'expert_chooser_card.py').read_text(encoding='utf-8')
+    assert "self.setObjectName('expertStageCard')" in (ROOT/'src/ui/expert_chooser_card.py').read_text(encoding='utf-8')
     assert "self.stage_stack.setCurrentWidget(self.expert_overview_page)" in MAIN
     assert "self.section_tabs_scroll.hide()" in MAIN
     assert "self.section_heading.setText(next(" in NAV

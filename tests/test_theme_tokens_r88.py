@@ -31,12 +31,12 @@ def test_theme_change_keeps_widget_update_and_qss_in_main_window():
     assert 'from theme_tokens import colors_for_theme' in source
     assert 'bg, surface, foreground, muted, accent, border, sidebar, hover, button_hover, button_press = colors_for_theme(dark)' in source
     assert 'self.setStyleSheet(build_main_stylesheet(' in source
-    assert 'QMainWindow, QWidget' in (Path(__file__).resolve().parents[1] / 'theme_stylesheet.py').read_text(encoding='utf-8')
+    assert 'QMainWindow, QWidget' in (Path(__file__).resolve().parents[1] / 'src/ui/theme_stylesheet.py').read_text(encoding='utf-8')
     assert 'mark.set_theme(dark)' in source
     assert 'self._refresh_button_presentation()' in source
 
 
 def test_theme_tokens_are_qt_independent():
-    source = (Path(__file__).resolve().parents[1] / 'theme_tokens.py').read_text(encoding='utf-8')
+    source = (Path(__file__).resolve().parents[1] / 'src/ui/theme_tokens.py').read_text(encoding='utf-8')
     assert 'PySide6' not in source
     assert 'QApplication' not in source

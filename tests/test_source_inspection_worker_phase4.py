@@ -81,7 +81,7 @@ def test_shutdown_during_inspection_drops_result_and_drains_thread():
 
 def test_main_guards_both_request_and_source_selection():
     from pathlib import Path
-    main=(Path(__file__).resolve().parents[1]/'expert_profile_actions.py').read_text(encoding='utf8')
+    main=(Path(__file__).resolve().parents[1]/'src/packaging/expert_profile_actions.py').read_text(encoding='utf8')
     callback=main.split('def _on_profile_inspected(',1)[1].split('def _refresh_expert_profile(',1)[0]
     assert 'request_id != self._profile_inspection_id' in callback
     assert 'context != self._expert_profile_context()' in callback

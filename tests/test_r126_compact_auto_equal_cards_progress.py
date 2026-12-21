@@ -5,14 +5,14 @@ import ast
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = read_window_sources(__file__)
-STAGES = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+STAGES = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
 
 
 def _method(name):
     for filename, owner in [('packpilot_core/ui/automatic_mode_mixin.py', 'AutomaticModeMixin'),
                  ('packpilot_core/ui/expert_source_mixin.py', 'ExpertSourceMixin'),
-                 ('main.py', 'MainWindow'), ('main_page_builders.py', 'MainPageBuildersMixin'),
-                            ('generic_package_page.py', 'GenericPackagePageMixin')]:
+                 ('main.py', 'MainWindow'), ('src/ui/main_page_builders.py', 'MainPageBuildersMixin'),
+                            ('src/packaging/generic_package_page.py', 'GenericPackagePageMixin')]:
         source = (ROOT / filename).read_text(encoding='utf-8')
         tree = ast.parse(source)
         cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == owner)

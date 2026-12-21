@@ -6,12 +6,12 @@ from navigation_structure import NAVIGATION_GROUPS
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = read_window_sources(__file__)
-ICONS = (ROOT / 'navigation_icons.py').read_text(encoding='utf-8')
+ICONS = (ROOT / 'src/ui/navigation_icons.py').read_text(encoding='utf-8')
 
 
 def _method(name):
-    locations = [('packpilot_core/ui/expert_source_mixin.py', 'ExpertSourceMixin'), ('navigation_controller.py', 'NavigationControllerMixin'),
-                 ('main.py', 'MainWindow'), ('main_page_builders.py', 'MainPageBuildersMixin')]
+    locations = [('packpilot_core/ui/expert_source_mixin.py', 'ExpertSourceMixin'), ('src/packaging/navigation_controller.py', 'NavigationControllerMixin'),
+                 ('main.py', 'MainWindow'), ('src/ui/main_page_builders.py', 'MainPageBuildersMixin')]
     for filename, owner in locations:
         source = (ROOT / filename).read_text(encoding='utf-8')
         tree = ast.parse(source)
@@ -35,7 +35,7 @@ def test_all_eight_stages_have_distinct_routes_and_consistent_icons():
     assert all(not label[0].isdigit() for _, label in stages)
     overview = _method('_open_expert_overview')
     assert "card = ExpertChooserCard(route, name," in overview
-    component = (ROOT / "expert_chooser_card.py").read_text(encoding="utf-8")
+    component = (ROOT / "src/ui/expert_chooser_card.py").read_text(encoding="utf-8")
     assert "self.setObjectName('expertStageCard')" in component
     assert "self.setProperty('navigationRoute', route)" in component
     assert "self.mark = ExpertStageMark(route, 36" in component

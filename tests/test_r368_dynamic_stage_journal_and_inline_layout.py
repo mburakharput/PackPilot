@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_source_expansion_uses_one_scroll_for_cards_and_details():
-    source = (ROOT/'source_intelligence_detail.py').read_text(encoding='utf8')
+    source = (ROOT/'src/packaging/source_intelligence_detail.py').read_text(encoding='utf8')
     assert 'group_layout.addWidget(card_container)' in source
     assert 'group_layout.addWidget(self.evidence)' in source
     assert 'body_layout.addWidget(self.evidence)' not in source
@@ -61,7 +61,7 @@ def test_identity_reset_prevents_stale_green_rows():
 
 
 def test_worker_live_events_feed_journal_renderer():
-    text=(ROOT/'worker_event_handlers.py').read_text(encoding='utf8')
+    text=(ROOT/'src/runner/worker_event_handlers.py').read_text(encoding='utf8')
     assert 'changed_routes = observe_all_stage_events(ledger, message)' in text
     assert 'display_expert_substeps(self, r)' in text
     assert len(ROUTES)==8 and all(ACTIVITIES[r] for r in ROUTES)

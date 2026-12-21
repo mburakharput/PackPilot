@@ -3,7 +3,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = read_window_sources(__file__)
-PAGE_SOURCE = (ROOT / 'main_page_builders.py').read_text(encoding='utf-8')
+PAGE_SOURCE = (ROOT / 'src/ui/main_page_builders.py').read_text(encoding='utf-8')
 
 def test_signing_directory_is_in_developer_profile_not_appearance():
     section = PAGE_SOURCE.split('def _build_settings_page(self, setup_row):', 1)[1]

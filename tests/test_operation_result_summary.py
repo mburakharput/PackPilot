@@ -36,11 +36,11 @@ def test_cancelled_operation_summary_never_claims_failure_or_success(tmp_path):
 def test_main_ui_has_result_panel():
     source = "\n".join(
         (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', 'release_workflow_actions.py', 'worker_event_handlers.py', 'worker_operation_start.py')
+        for filename in ('main.py', 'src/release/release_workflow_actions.py', 'src/runner/worker_event_handlers.py', 'src/runner/worker_operation_start.py')
     )
     assert "self.result_panel.setVisible(False)" in source
     assert "getattr(self, 'operation_kind', None)" in source
-    finished = (Path(__file__).resolve().parents[1] / 'worker_event_handlers.py').read_text(encoding='utf-8').split('    def _finished(self, result):', 1)[1].split('    def ', 1)[0]
+    finished = (Path(__file__).resolve().parents[1] / 'src/runner/worker_event_handlers.py').read_text(encoding='utf-8').split('    def _finished(self, result):', 1)[1].split('    def ', 1)[0]
     assert 'self.stage_stack.setCurrentWidget(self.result_panel)' not in finished
     assert 'self._journal_report_ready = True' in finished
     assert 'self.result_description.setPlainText(compact_result_display(summary))' in finished
@@ -76,15 +76,15 @@ def test_setup_review_failure_does_not_claim_success(tmp_path):
 def test_gui_final_result_status_colored():
     source = "\n".join(
         (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', 'release_workflow_actions.py', 'worker_event_handlers.py', 'worker_operation_start.py')
+        for filename in ('main.py', 'src/release/release_workflow_actions.py', 'src/runner/worker_event_handlers.py', 'src/runner/worker_operation_start.py')
     )
     from worker_operation_classification import classify_operation
     root = Path(__file__).resolve().parents[1]
-    assert classify_operation(['python', str(root / 'actions_setup_review.py')], root).kind == 'actions_setup_review'
+    assert classify_operation(['python', str(root / 'src/github/actions_setup_review.py')], root).kind == 'actions_setup_review'
     assert 'self.operation_kind = operation.kind' in source
-    assert "QColor('#48d597' if result == 0 else '#f87171')" in (root / 'worker_event_handlers.py').read_text(encoding='utf-8')
-    assert 'final_detail = message +' in (root / 'worker_event_handlers.py').read_text(encoding='utf-8')
-    assert "self.operation_log_lines.extend(('', final_detail))" in (root / 'worker_event_handlers.py').read_text(encoding='utf-8')
+    assert "QColor('#48d597' if result == 0 else '#f87171')" in (root / 'src/runner/worker_event_handlers.py').read_text(encoding='utf-8')
+    assert 'final_detail = message +' in (root / 'src/runner/worker_event_handlers.py').read_text(encoding='utf-8')
+    assert "self.operation_log_lines.extend(('', final_detail))" in (root / 'src/runner/worker_event_handlers.py').read_text(encoding='utf-8')
 
 
 def test_sign_without_new_exe_is_not_marked_missing(tmp_path):
@@ -139,12 +139,12 @@ def test_unstructured_output_does_not_claim_stage_success():
 def test_job_selector_says_what_to_pick():
     main = "\n".join(
         (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', 'release_workflow_actions.py', 'worker_event_handlers.py', 'worker_operation_start.py')
+        for filename in ('main.py', 'src/release/release_workflow_actions.py', 'src/runner/worker_event_handlers.py', 'src/runner/worker_operation_start.py')
     )
     assert 'Jobs/job-... (Setup klasörü değil)' in main
     from worker_operation_classification import classify_operation
     root = Path(__file__).resolve().parents[1]
-    assert classify_operation(['python', str(root / 'signing_cli.py')], root).kind == 'local_sign'
+    assert classify_operation(['python', str(root / 'src/signing/signing_cli.py')], root).kind == 'local_sign'
     assert 'self.operation_kind = operation.kind' in main
 
 

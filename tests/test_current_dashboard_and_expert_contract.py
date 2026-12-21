@@ -12,7 +12,7 @@ def source(name):
 
 
 def test_dashboard_uses_real_data_and_hidden_legacy_form():
-    home = source('home_dashboard.py')
+    home = source('src/ui/home_dashboard.py')
     assert 'OperationHistory(self.host._queue_dialog.queue.path)' in home
     assert "item.get('status') == 'completed'" in home
     assert "self.metric_values['tests'].setText('—')" in home
@@ -21,7 +21,7 @@ def test_dashboard_uses_real_data_and_hidden_legacy_form():
 
 
 def test_dashboard_routes_are_current_and_not_duplicated():
-    home = source('home_dashboard.py')
+    home = source('src/ui/home_dashboard.py')
     assert "host._set_usage_mode(value)" in home
     assert "host._open_recovery()" in home
     assert "('Test Merkezi', 'test-center', lambda: host._navigation_activate_route('tests-home'))" in home
@@ -32,7 +32,7 @@ def test_dashboard_routes_are_current_and_not_duplicated():
 
 
 def test_dashboard_responsive_current_columns():
-    home = source('home_dashboard.py')
+    home = source('src/ui/home_dashboard.py')
     assert 'def resizeEvent(self, event):' in home
     assert 'mode_cols = 1 if width < 390 else (2 if width < 540 else 3)' in home
     assert 'quick_cols = 2 if width < 610 else 4' in home
@@ -46,12 +46,12 @@ def test_dashboard_return_restores_header():
     start = main.index('    def _open_dashboard(')
     end = main.index('    def ', start + 5)
     assert 'self.section_navigation.show()' in main[start:end]
-    assert 'self.section_settings_button.hide()' in source('main_navigation_workspace.py')
+    assert 'self.section_settings_button.hide()' in source('src/ui/main_navigation_workspace.py')
 
 
 def test_dashboard_has_valid_section_appearance():
-    home = source('home_dashboard.py')
-    theme = source('theme_stylesheet.py')
+    home = source('src/ui/home_dashboard.py')
+    theme = source('src/ui/theme_stylesheet.py')
     for heading in ('Çalışma özeti', 'Otomatik Mod', 'Uzman Modu',
                     'Hızlı İşlemler', 'Son Çalışmalar', 'Son İşlem Özeti',
                     'Oluşturulan Paketler'):
@@ -61,7 +61,7 @@ def test_dashboard_has_valid_section_appearance():
 
 
 def test_expert_layout_retains_fixed_form_and_live_handlers():
-    code = source('expert_stage_layout.py')
+    code = source('src/ui/expert_stage_layout.py')
     ast.parse(code)
     for token in ('context_form = QFormLayout(context_form_widget)',
                   'caption.setFixedWidth(240)', 'value.setFixedSize(520, 44)',
@@ -80,9 +80,9 @@ def test_expert_layout_retains_fixed_form_and_live_handlers():
 
 
 def test_history_and_settings_keep_operational_handlers():
-    queue = source('operation_queue_dialog.py')
-    history = source('operation_history_dialog.py')
-    theme = source('theme_stylesheet.py')
+    queue = source('src/ui/operation_queue_dialog.py')
+    history = source('src/ui/operation_history_dialog.py')
+    theme = source('src/ui/theme_stylesheet.py')
     for code, name in ((queue, 'operationQueueTable'), (history, 'operationHistoryTable')):
         assert f"self.table.setObjectName('{name}')" in code
         assert 'self.table.setAlternatingRowColors(True)' in code
@@ -90,7 +90,7 @@ def test_history_and_settings_keep_operational_handlers():
     assert 'selection-background-color: {accent}' in theme
     assert 'QTableWidget#operationQueueTable::item:selected' in theme
     assert 'self._reflow_queue_groups()' in queue
-    main = source('main.py') + source('main_page_builders.py') + source('packpilot_core/ui/settings_github_mixin.py')
+    main = source('main.py') + source('src/ui/main_page_builders.py') + source('packpilot_core/ui/settings_github_mixin.py')
     for text in ("self.config['journal_start_visible'] = bool(self.settings_journal_visibility.currentData())",
                  "self.config['default_start_category'] = self.settings_start_category.currentData()",
                  'self.app_update_panel = AppUpdatePanel(ROOT, updates_body)',
@@ -101,9 +101,9 @@ def test_history_and_settings_keep_operational_handlers():
 
 
 def test_compact_journal_contract_is_retained():
-    main = source('main.py') + source('operation_journal_setup.py') + source('packpilot_core/ui/journal_progress_mixin.py')
-    row = source('stage_status_label.py')
-    metrics = source('journal_responsive_metrics.py')
+    main = source('main.py') + source('src/ui/operation_journal_setup.py') + source('packpilot_core/ui/journal_progress_mixin.py')
+    row = source('src/ui/stage_status_label.py')
+    metrics = source('src/ui/journal_responsive_metrics.py')
     assert 'stage_viewport_height(len(stages))' in main
     assert 'journal_height(' in main
     assert 'min(count, 5)' in metrics
@@ -118,8 +118,8 @@ def test_compact_journal_contract_is_retained():
 
 def test_test_center_routes_stay_separate_from_expert_project_tests():
     # Consolidated unique route checks from obsolete r225 source snapshot.
-    navigation = source('navigation_controller.py')
-    workspace = source('main_navigation_workspace.py')
+    navigation = source('src/packaging/navigation_controller.py')
+    workspace = source('src/ui/main_navigation_workspace.py')
     expert = source('packpilot_core/ui/stage_chrome.py')
     assert "(2, 'expert-test', 'Proje Testleri'" in expert
     for token in ("if group == 'test-center':",
@@ -129,6 +129,6 @@ def test_test_center_routes_stay_separate_from_expert_project_tests():
                   "group not in ('home', 'release-center', 'test-center')"):
         assert token in navigation
     assert "'test-center': lambda: self._navigation_activate_route('tests-home')" in workspace
-    home = source('home_dashboard.py')
+    home = source('src/ui/home_dashboard.py')
     assert "('Test Merkezi', 'manual', lambda:" not in home
     assert 'layout.setSpacing(6)' in home

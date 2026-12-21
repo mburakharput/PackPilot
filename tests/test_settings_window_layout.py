@@ -3,7 +3,7 @@ from pathlib import Path
 
 SOURCE = ("\n".join((
     read_window_sources(__file__),
-    Path(__file__).resolve().parents[1].joinpath('main_page_builders.py').read_text(encoding='utf-8'),
+    Path(__file__).resolve().parents[1].joinpath('src/ui/main_page_builders.py').read_text(encoding='utf-8'),
 )))
 
 

@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_project_list_expands_with_window_not_capped_at_460():
-    panel = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
+    panel = (ROOT / 'src/ui/recovery_panel.py').read_text(encoding='utf-8')
     assert 'self.projects.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)' in panel
     assert 'project_layout.addWidget(self.projects, 1)' in panel
     assert 'self.projects.setMaximumHeight(460)' not in panel
@@ -13,7 +13,7 @@ def test_project_list_expands_with_window_not_capped_at_460():
 
 
 def test_github_sync_is_global_and_actions_are_selection_only():
-    panel = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
+    panel = (ROOT / 'src/ui/recovery_panel.py').read_text(encoding='utf-8')
     assert "sync_button = QPushButton('Yenile')" in panel
     assert 'heading_row.insertWidget(heading_row.indexOf(self.projects_back_button), sync_button)' in panel
     assert 'selected_layout.addWidget(self.project_actions_container, 5)' in panel
@@ -24,13 +24,13 @@ def test_github_sync_is_global_and_actions_are_selection_only():
 
 
 def test_project_list_background_matches_surface_with_distinct_rows():
-    theme = (ROOT / 'theme_stylesheet.py').read_text(encoding='utf-8')
+    theme = (ROOT / 'src/ui/theme_stylesheet.py').read_text(encoding='utf-8')
     assert 'QListWidget#registeredApplicationsList {{ background: {surface};' in theme
     assert 'QWidget#registeredApplicationRow {{ background: transparent;' in theme
 
 
 def test_technology_label_keeps_its_lookup_identity_for_source_refresh():
-    panel = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
+    panel = (ROOT / 'src/ui/recovery_panel.py').read_text(encoding='utf-8')
     row = panel.split('    def _project_row(', 1)[1].split('    def ', 1)[0]
     assert "kind_label.setObjectName('registeredApplicationKind')" in row
     assert "kind_label.setObjectName('registeredApplicationMeta')" not in row

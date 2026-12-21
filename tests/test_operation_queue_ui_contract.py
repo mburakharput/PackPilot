@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_queue_accessible_from_main_window():
     source = "\n".join(
         (ROOT / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', 'integrated_tool_pages.py', 'main_window_chrome.py')
+        for filename in ('main.py', 'src/ui/integrated_tool_pages.py', 'src/ui/main_window_chrome.py')
     )
     assert 'self.operation_queue_button.clicked.connect(self._open_operation_queue)' in source
     assert 'OperationQueueDialog(initial_app_id, page)' in source
@@ -17,7 +17,7 @@ def test_queue_accessible_from_main_window():
 
 
 def test_queue_ui_enforces_explicitly_registered_safe_operations():
-    source = (ROOT / 'operation_queue_dialog.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/ui/operation_queue_dialog.py').read_text(encoding='utf-8')
     assert "self.queue.run_next({'tools-check': diagnostic, **callbacks})" in source
     assert "history.record_file(job_id, path)" in source
     assert "self.package_button.setEnabled(bool(self.app_id) and self._package_eligible(self.app_id))" in source
@@ -27,6 +27,6 @@ def test_queue_ui_enforces_explicitly_registered_safe_operations():
 
 
 def test_worker_not_run_on_gui_thread():
-    source = (ROOT / 'operation_queue_dialog.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/ui/operation_queue_dialog.py').read_text(encoding='utf-8')
     assert 'self._worker.moveToThread(self._thread)' in source
     assert 'self._thread.started.connect(self._worker.run)' in source

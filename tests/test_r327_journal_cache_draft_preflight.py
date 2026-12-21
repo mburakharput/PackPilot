@@ -25,7 +25,7 @@ def test_local_tests_and_builds_do_not_wait_for_release_listing():
 
 def test_draft_preflight_is_async_and_only_publishes_after_approval():
     main = read_window_sources(__file__)
-    worker = text('draft_resume_preflight.py')
+    worker = text('src/release/draft_resume_preflight.py')
     assert 'DraftResumeWorker(app, version, ROOT, self)' in main
     assert 'worker.start()' in main
     assert 'QMessageBox.question(self, \'Mevcut taslaktan devam et\'' in main
@@ -38,7 +38,7 @@ def test_draft_preflight_is_async_and_only_publishes_after_approval():
 
 def test_each_section_is_scoped_to_active_work_and_full_log_continues():
     main = read_window_sources(__file__)
-    worker = text('worker_operation_start.py')
+    worker = text('src/runner/worker_operation_start.py')
     assert 'section_for_operation(' in main
     assert 'stages = compose(' not in main.split('    def _refresh_stage_journal(',1)[1].split('    def _render_overall_progress(',1)[0]
     assert "automatic_plan.get('phase') in ('test', 'build')" in worker
@@ -64,7 +64,7 @@ def test_source_discovery_reuse_does_not_bypass_backend_tests():
     assert 'self._check_expert_source()' in section
     assert "self._run_expert_action('test')" in main
     assert 'can_reuse_verified_test(' in main
-    assert 'matching_test_evidence(' in text('automatic_workflow_state.py')
+    assert 'matching_test_evidence(' in text('src/release/automatic_workflow_state.py')
 
 
 def test_section_classification():

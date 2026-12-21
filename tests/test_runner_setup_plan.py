@@ -32,7 +32,7 @@ def test_every_repo_has_safe_registration_link():
 def test_ui_is_connected():
     from pathlib import Path
     ui = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
-    controls = (Path(__file__).resolve().parents[1] / 'source_tool_controls.py').read_text(encoding='utf-8')
+    controls = (Path(__file__).resolve().parents[1] / 'src/ui/source_tool_controls.py').read_text(encoding='utf-8')
     assert 'Çalıştırıcı kurulum rehberi' in controls
     assert 'def _runner_setup_plan(self):' in ui
     assert 'runner_setup_plan.py' in ui

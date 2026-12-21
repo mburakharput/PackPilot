@@ -20,7 +20,7 @@ def test_source_pr_page_exposes_app_selection_next_to_verify():
 
 
 def test_repository_verification_is_read_only_and_final_gate_remains():
-    src = (ROOT / 'local_github_pr.py').read_text(encoding='utf-8')
+    src = (ROOT / 'src/github/local_github_pr.py').read_text(encoding='utf-8')
     tree = ast.parse(src)
     fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
               and n.name == 'verify_private_source_repository')

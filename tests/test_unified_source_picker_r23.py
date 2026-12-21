@@ -4,8 +4,8 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 MAIN=("\n".join((
     read_window_sources(__file__),
-    (ROOT/'main_page_builders.py').read_text(encoding='utf-8'),
-    (ROOT/'main_workflow_actions.py').read_text(encoding='utf-8'),
+    (ROOT/'src/ui/main_page_builders.py').read_text(encoding='utf-8'),
+    (ROOT/'src/ui/main_workflow_actions.py').read_text(encoding='utf-8'),
 )))
 
 
@@ -38,5 +38,5 @@ def test_git_and_local_source_share_exact_same_container():
 
 
 def test_source_only_styles_do_not_add_vertical_padding():
-    assert 'QComboBox#expertSourceApplicationChoice {{ padding: 0px 10px; }}' in (ROOT/'theme_stylesheet.py').read_text(encoding='utf-8')
-    assert 'QLineEdit#expertSourceRepository, QLineEdit#expertSourceDropField {{ padding-top: 0px; padding-bottom: 0px;' in (ROOT/'theme_stylesheet.py').read_text(encoding='utf-8')
+    assert 'QComboBox#expertSourceApplicationChoice {{ padding: 0px 10px; }}' in (ROOT/'src/ui/theme_stylesheet.py').read_text(encoding='utf-8')
+    assert 'QLineEdit#expertSourceRepository, QLineEdit#expertSourceDropField {{ padding-top: 0px; padding-bottom: 0px;' in (ROOT/'src/ui/theme_stylesheet.py').read_text(encoding='utf-8')

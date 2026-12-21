@@ -2,7 +2,7 @@
 from pathlib import Path
 
 SOURCE = '\n'.join((Path(__file__).resolve().parents[1] / name).read_text(encoding='utf8')
-                   for name in ('main.py', 'integrated_tool_pages.py', 'main_navigation_workspace.py'))
+                   for name in ('main.py', 'src/ui/integrated_tool_pages.py', 'src/ui/main_navigation_workspace.py'))
 
 
 def test_integrated_pages_in_main_stack():

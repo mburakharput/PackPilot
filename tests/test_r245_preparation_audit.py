@@ -48,6 +48,6 @@ def test_untrusted_source_is_single_line_and_bounded():
 
 def test_three_modes_use_same_audit():
     root = Path(__file__).resolve().parents[1]
-    for name in ('packpilot_core/ui/automatic_mode_mixin.py', 'expert_profile_actions.py', 'packpilot_core/ui/release_center_source_mixin.py'):
+    for name in ('packpilot_core/ui/automatic_mode_mixin.py', 'src/packaging/expert_profile_actions.py', 'packpilot_core/ui/release_center_source_mixin.py'):
         source = (root/name).read_text(encoding='utf-8')
         assert 'preparation_audit_text(information)' in source

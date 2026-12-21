@@ -67,7 +67,7 @@ def test_bind_draft_context_after_selection_without_requiring_main_screen(monkey
 
 
 def test_dialog_copy_does_not_accept_or_autofill():
-    tree = ast.parse((ROOT/'release_preparation_dialog.py').read_text(encoding='utf8'))
+    tree = ast.parse((ROOT/'src/ui/release_preparation_dialog.py').read_text(encoding='utf8'))
     dialog = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'PublicationApprovalDialog')
     copy_method = next(n for n in ast.walk(dialog) if isinstance(n, ast.FunctionDef) and n.name == 'copy_expected')
     copy_text = ast.unparse(copy_method)

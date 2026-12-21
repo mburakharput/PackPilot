@@ -49,6 +49,6 @@ def test_preflight_with_verified_receipt(tmp_path, monkeypatch):
 
 def test_test_center_cards_now_have_real_entry_points():
     from pathlib import Path
-    text = (Path(__file__).parents[1]/'test_center_workspace.py').read_text(encoding='utf-8')
+    text = (Path(__file__).parents[1]/'src/ui/test_center_workspace.py').read_text(encoding='utf-8')
     assert "_open_extra_check_area(host, route)" in text
     assert 'Bağımsız test uygulaması henüz hazırlanmadı' not in text

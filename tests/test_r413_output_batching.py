@@ -36,7 +36,7 @@ def test_worker_uses_batch_only_for_real_gui_operation():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     main = read_window_sources(__file__)
-    start = (root / 'worker_operation_start.py').read_text(encoding='utf-8')
+    start = (root / 'src/runner/worker_operation_start.py').read_text(encoding='utf-8')
     assert 'self.batch_output = False' in main
     assert 'self.worker.batch_output = True' in start
     assert 'self.worker.lines.connect(self._receive_worker_lines' in start

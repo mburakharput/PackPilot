@@ -2,7 +2,7 @@ from pathlib import Path
 import ast
 SOURCE = "\n".join(
     (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', 'packpilot_core/ui/settings_github_mixin.py', 'expert_stage_controls.py', 'main_page_builders.py', 'main_window_chrome.py', 'main_workflow_actions.py')
+    for filename in ('main.py', 'packpilot_core/ui/settings_github_mixin.py', 'src/ui/expert_stage_controls.py', 'src/ui/main_page_builders.py', 'src/ui/main_window_chrome.py', 'src/ui/main_workflow_actions.py')
 )
 
 def test_settings_embedded_in_stage_stack():
@@ -61,7 +61,7 @@ def test_shutdown_waits_for_all_ui_workers_and_stops_owned_timers():
                         if isinstance(node, ast.FunctionDef) and node.name == 'closeEvent')
     close_source = ast.get_source_segment(SOURCE, close_method)
     assert 'active_close_blockers(' in close_source
-    inventory = Path(__file__).resolve().parents[1].joinpath('qt_close_state.py').read_text(encoding='utf-8')
+    inventory = Path(__file__).resolve().parents[1].joinpath('src/ui/qt_close_state.py').read_text(encoding='utf-8')
     for worker in ('login_thread', 'github_check_thread', '_windows_test_dialog'):
         assert worker in inventory
     for timer in ('_overall_progress_timer', '_operation_watchdog', 'ready_timer', 'startup_check_timer'):

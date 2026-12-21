@@ -2,7 +2,7 @@ from pathlib import Path
 
 SOURCE = ("\n".join((
     (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8'),
-    (Path(__file__).resolve().parents[1] / 'source_tool_controls.py').read_text(encoding='utf-8'),
+    (Path(__file__).resolve().parents[1] / 'src/ui/source_tool_controls.py').read_text(encoding='utf-8'),
 )))
 
 

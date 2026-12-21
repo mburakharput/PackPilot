@@ -2,9 +2,9 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = (ROOT / 'main_navigation_workspace.py').read_text(encoding='utf-8')
+SOURCE = (ROOT / 'src/ui/main_navigation_workspace.py').read_text(encoding='utf-8')
 MAIN_SOURCE = (ROOT / 'main.py').read_text(encoding='utf-8')
-NAV_SOURCE = (Path(__file__).resolve().parents[1] / 'navigation_controller.py').read_text(encoding='utf-8')
+NAV_SOURCE = (Path(__file__).resolve().parents[1] / 'src/packaging/navigation_controller.py').read_text(encoding='utf-8')
 
 
 def test_compact_navigation_shares_primary_handlers():

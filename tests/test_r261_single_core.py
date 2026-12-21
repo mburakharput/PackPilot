@@ -17,11 +17,11 @@ def test_one_implementation_identity_and_variants():
 
 def test_transport_uses_canonical_entrypoint():
     root = Path(__file__).resolve().parents[1]
-    for name in ('github_repository_preview.py', 'archive_metadata.py',
-                 'source_manifest_readers.py'):
+    for name in ('src/github/github_repository_preview.py', 'src/packaging/archive_metadata.py',
+                 'src/packaging/source_manifest_readers.py'):
         text = (root / name).read_text(encoding='utf-8')
         assert 'from source_profile_core import resolve_card_profile' in text
-    github = (root / 'github_repository_preview.py').read_text(encoding='utf-8')
+    github = (root / 'src/github/github_repository_preview.py').read_text(encoding='utf-8')
     assert 'from source_profile_core import card_manifest_priority' in github
     assert 'from source_profile_core import identity_backfill_candidates' in github
 

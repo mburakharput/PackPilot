@@ -2,7 +2,7 @@
 from pathlib import Path
 from registered_card_breakpoints import card_layout_for_width
 
-PAGE = (Path(__file__).resolve().parents[1] / 'recovery_panel.py').read_text('utf-8')
+PAGE = (Path(__file__).resolve().parents[1] / 'src/ui/recovery_panel.py').read_text('utf-8')
 
 
 def test_1000px_stacked_card_uses_one_full_width_action_row():

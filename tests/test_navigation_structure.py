@@ -75,7 +75,7 @@ def test_ui_routes_reuse_existing_page_methods():
                          if isinstance(cls, ast.ClassDef) and cls.name == base.id
                          for node in cls.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)))
     assert set(required).difference({'_open_nested_navigation'}).issubset(functions)
-    mixin = (Path(__file__).resolve().parents[1] / 'navigation_controller.py').read_text(encoding='utf-8')
+    mixin = (Path(__file__).resolve().parents[1] / 'src/packaging/navigation_controller.py').read_text(encoding='utf-8')
     assert 'def _open_nested_navigation(self, route):' in mixin
     assert 'self.release_center_panel.tabs.setCurrentIndex' in mixin
     assert 'self.recovery_panel.tabs.setCurrentIndex' in mixin

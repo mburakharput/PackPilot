@@ -22,7 +22,7 @@ def test_home_navigation_is_deferred_until_startup_signals_finish():
 
 
 def test_background_metadata_sync_does_not_reset_active_source_or_mode():
-    source = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/ui/recovery_panel.py').read_text(encoding='utf-8')
     method = section(source, '    def _sync_host_projects(self):', '    def _sync_display_record(')
     assert 'host._load_project_choices()' in method
     assert 'host.app_choice.blockSignals(True)' in method
@@ -32,7 +32,7 @@ def test_background_metadata_sync_does_not_reset_active_source_or_mode():
 
 
 def test_projects_are_grouped_with_real_unselectable_section_rows():
-    source = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/ui/recovery_panel.py').read_text(encoding='utf-8')
     method = section(source, '    def refresh(self):', '    def _project_row(')
     assert 'sort_projects' in method
     assert 'heading.setFlags(Qt.NoItemFlags)' in method
@@ -43,7 +43,7 @@ def test_projects_are_grouped_with_real_unselectable_section_rows():
 
 
 def test_actions_and_metadata_ignore_section_headers():
-    source = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/ui/recovery_panel.py').read_text(encoding='utf-8')
     selection = section(source, '    def _project_selection_changed(', '    def apply_execution_mode(')
     assert 'current.data(Qt.UserRole)' in selection
     assert 'selected = bool(selected_id)' in selection
@@ -54,7 +54,7 @@ def test_actions_and_metadata_ignore_section_headers():
 
 
 def test_unselected_rows_do_not_have_button_style():
-    theme = (ROOT / 'theme_stylesheet.py').read_text(encoding='utf-8')
+    theme = (ROOT / 'src/ui/theme_stylesheet.py').read_text(encoding='utf-8')
     assert 'QWidget#registeredApplicationRow {{ background: transparent;' in theme
     assert 'QWidget#registeredApplicationRow[selected="true"]' in theme
     assert 'border-left: 2px solid {accent}' in theme

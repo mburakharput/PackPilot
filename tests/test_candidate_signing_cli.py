@@ -24,8 +24,8 @@ def test_cli_invalid_candidate_is_safe_failure(tmp_path):
 
 def test_gui_has_separate_confirmed_reviewed_candidate_action():
     source = '\n'.join((ROOT / name).read_text(encoding='utf-8') for name in
-                       ('main.py', 'packpilot_core/ui/signing_actions_mixin.py', 'source_tool_controls.py', 'worker_event_handlers.py',
-                        'worker_operation_start.py', 'release_workflow_actions.py'))
+                       ('main.py', 'packpilot_core/ui/signing_actions_mixin.py', 'src/ui/source_tool_controls.py', 'src/runner/worker_event_handlers.py',
+                        'src/runner/worker_operation_start.py', 'src/release/release_workflow_actions.py'))
     ast.parse(source)
     assert 'self.candidate_sign_button.clicked.connect(self._sign_reviewed_candidate)' in source
     assert "'--operator-approved'" in source

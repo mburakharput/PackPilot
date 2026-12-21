@@ -54,7 +54,7 @@ def test_reject_missing_manifest(tmp_path):
 def test_category_specific_workflow_in_gui():
     source = ("\n".join((
     Path(__file__).resolve().parents[1].joinpath('main.py').read_text(encoding='utf-8'),
-    Path(__file__).resolve().parents[1].joinpath('main_workflow_actions.py').read_text(encoding='utf-8'),
+    Path(__file__).resolve().parents[1].joinpath('src/ui/main_workflow_actions.py').read_text(encoding='utf-8'),
 )))
     assert 'def _update_category_workflow' in source
     assert "button.setVisible(False)" in source

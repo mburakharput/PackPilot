@@ -9,8 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_all_three_views_use_same_reviewed_local_builder():
     main = read_window_sources(__file__)
     release = read_release_sources(__file__)
-    expert = (ROOT / 'expert_stage_controls.py').read_text(encoding='utf-8')
-    layout = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+    expert = (ROOT / 'src/ui/expert_stage_controls.py').read_text(encoding='utf-8')
+    layout = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
     assert "if requested == 'patch_exe':" in main
     assert 'self._build_local_binary_patch_exe()' in main
     assert 'from local_binary_patch_ui import build_local_binary_patch_exe' in main
@@ -21,7 +21,7 @@ def test_all_three_views_use_same_reviewed_local_builder():
 
 
 def test_shared_gui_keeps_signature_verification_and_user_consent():
-    ui = (ROOT / 'local_binary_patch_ui.py').read_text(encoding='utf-8')
+    ui = (ROOT / 'src/signing/local_binary_patch_ui.py').read_text(encoding='utf-8')
     assert "!= 'packpilot'" in ui
     assert 'read_build_plan(path)' in ui
     assert 'QMessageBox.question' in ui

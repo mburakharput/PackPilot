@@ -3,8 +3,8 @@ from pathlib import Path
 import ast
 
 ROOT=Path(__file__).resolve().parents[1]
-LAYOUT=(ROOT/'expert_stage_layout.py').read_text(encoding='utf-8')
-MAIN=(ROOT/'main_page_builders.py').read_text(encoding='utf-8')
+LAYOUT=(ROOT/'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
+MAIN=(ROOT/'src/ui/main_page_builders.py').read_text(encoding='utf-8')
 
 
 def test_all_stages_use_fixed_size_progress_and_footer():

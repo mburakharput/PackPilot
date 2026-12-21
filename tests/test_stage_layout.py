@@ -3,7 +3,7 @@ from pathlib import Path
 import ast
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = "\n".join((ROOT / name).read_text(encoding="utf-8") for name in ('main.py', 'expert_stage_controls.py', 'main_page_builders.py'))
+SOURCE = "\n".join((ROOT / name).read_text(encoding="utf-8") for name in ('main.py', 'src/ui/expert_stage_controls.py', 'src/ui/main_page_builders.py'))
 TREE = ast.parse(SOURCE)
 
 
@@ -17,7 +17,7 @@ def test_stage_sections_are_ordered_and_complete():
 
 
 def test_stage_panels_use_the_shared_scrollable_surface():
-    stage_source = Path(__file__).resolve().parents[1].joinpath('expert_stage_layout.py').read_text(encoding='utf-8')
+    stage_source = Path(__file__).resolve().parents[1].joinpath('src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
     ast.parse(stage_source)
     assert 'create_stage(self, layout, title, controls' in SOURCE
     assert 'scroll.setWidget(panel)' in stage_source

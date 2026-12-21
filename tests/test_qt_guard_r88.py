@@ -20,7 +20,7 @@ def test_guard_times_out_stuck_child():
 def test_navigation_disables_only_background_update_timer():
     content = (ROOT / 'tests/test_navigation_responsive_qt_132.py').read_text(encoding='utf-8')
     assert 'w.app_update_panel.startup_check_timer.stop()' in content
-    production = (ROOT / 'app_update_panel.py').read_text(encoding='utf-8')
+    production = (ROOT / 'src/ui/app_update_panel.py').read_text(encoding='utf-8')
     assert 'self.startup_check_timer.start()' in production
 
 
@@ -35,7 +35,7 @@ def test_combined_has_time_limit_and_stack_traces():
 def test_thread_diagnostics_mirror_close_event_roots():
     content = (ROOT / 'tests/qt_shutdown_r88.py').read_text(encoding='utf-8')
     assert 'active_window_threads(window)' in content
-    inventory = (ROOT / 'qt_close_state.py').read_text(encoding='utf-8')
+    inventory = (ROOT / 'src/ui/qt_close_state.py').read_text(encoding='utf-8')
     assert 'active_close_blockers(window)' in content
     assert '_logo_workers' in inventory
     assert '_repository_worker' in inventory

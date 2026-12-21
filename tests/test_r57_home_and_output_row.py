@@ -4,7 +4,7 @@ from ui_contract_sources import read_ui_contract
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = read_ui_contract(Path(__file__).resolve().parents[1])
-STAGE = (ROOT / "expert_stage_layout.py").read_text(encoding="utf-8")
+STAGE = (ROOT / "src/ui/expert_stage_layout.py").read_text(encoding="utf-8")
 
 def test_home_has_no_redundant_navigation_or_overview_tab():
     assert "self.section_back_button.setVisible(not is_home)" in MAIN

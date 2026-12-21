@@ -22,7 +22,7 @@ def _class(tree, name):
 
 def test_four_large_methods_are_owned_by_mixin_without_redefinitions():
     original = _class(_tree('main.py'), 'MainWindow')
-    moved = _class(_tree('main_workflow_actions.py'), 'MainWorkflowActionsMixin')
+    moved = _class(_tree('src/ui/main_workflow_actions.py'), 'MainWorkflowActionsMixin')
     assert any(isinstance(b, ast.Name) and b.id == 'MainWorkflowActionsMixin' for b in original.bases)
     for name in REVIEWED_CURRENT_AST_SHA256:
         assert not any(isinstance(n, ast.FunctionDef) and n.name == name for n in original.body)
@@ -36,20 +36,20 @@ def test_large_methods_keep_security_and_launch_contract():
     correctness or prevent an unsafe publication. Functional tests provide the
     evidence, while this test guards the actual entrypoints and restrictions.
     """
-    moved = _class(_tree('main_workflow_actions.py'), 'MainWorkflowActionsMixin')
+    moved = _class(_tree('src/ui/main_workflow_actions.py'), 'MainWorkflowActionsMixin')
     methods = {node.name: ast.dump(node, include_attributes=False)
                for node in moved.body if isinstance(node, ast.FunctionDef)}
     assert set(REVIEWED_CURRENT_AST_SHA256) <= methods.keys()
-    source = (ROOT / 'main_workflow_actions.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/ui/main_workflow_actions.py').read_text(encoding='utf-8')
     for evidence in ('require_test_evidence=True', 'validate_settings(',
                      'QMessageBox.question(', 'self._launch('):
         assert evidence in source
 
 
 def test_module_has_no_main_import_cycle_and_keeps_approval_gates():
-    moved = _tree('main_workflow_actions.py')
+    moved = _tree('src/ui/main_workflow_actions.py')
     assert all(node.module != 'main' for node in ast.walk(moved) if isinstance(node, ast.ImportFrom))
-    body = (ROOT / 'main_workflow_actions.py').read_text(encoding='utf-8')
+    body = (ROOT / 'src/ui/main_workflow_actions.py').read_text(encoding='utf-8')
     assert "QMessageBox.question(self, 'Paketleme ön izlemesi'" in body
     assert 'require_test_evidence=True' in body
     assert 'validate_settings(' in body
@@ -58,7 +58,7 @@ def test_module_has_no_main_import_cycle_and_keeps_approval_gates():
 
 
 def test_new_workflow_module_is_packaged_as_root_python_source():
-    source = (ROOT / 'packpilot_package.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/packaging/packpilot_package.py').read_text(encoding='utf-8')
     assert "source.glob('*.py')" in source
-    for name in ('main.py', 'main_workflow_actions.py'):
+    for name in ('main.py', 'src/ui/main_workflow_actions.py'):
         compile((ROOT / name).read_bytes(), name, 'exec')

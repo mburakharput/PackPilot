@@ -20,7 +20,7 @@ def _run_sign(tmp_path, expected):
     artifact = tmp_path / 'packpilot-deneme-1.0.0.exe'
     artifact.write_bytes(b'MZ' + b'example'*100)
     digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
-    command = [sys.executable, str(ROOT / 'signing_cli.py'),
+    command = [sys.executable, str(ROOT / 'src/signing/signing_cli.py'),
                '--config', str(cfg), '--app', app, '--artifact', str(artifact),
                '--expected-sha256', digest if expected else '0' * 64,
                '--external-journal']

@@ -19,7 +19,7 @@ def test_no_embedded_repository_defaults():
 def test_new_python_process_loads_user_git_repositories(tmp_path):
     # Only source module is copied, never the user's real projects.json.
     root = Path(__file__).resolve().parents[1]
-    shutil.copy2(root / 'github_sync.py', tmp_path / 'github_sync.py')
+    shutil.copy2(root / 'src/github/github_sync.py', tmp_path / 'github_sync.py')
     path = tmp_path / 'local-state' / 'projects.json'
     path.parent.mkdir()
     save_project(path, {'id': 'gh-demo', 'name': 'Demo',

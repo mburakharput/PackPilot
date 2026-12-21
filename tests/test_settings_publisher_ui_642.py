@@ -2,7 +2,7 @@ from ui_contract_sources import WINDOW_MIXINS
 from pathlib import Path
 SRC = "\n".join(
     (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', *WINDOW_MIXINS, 'main_page_builders.py', 'source_tool_controls.py')
+    for filename in ('main.py', *WINDOW_MIXINS, 'src/ui/main_page_builders.py', 'src/ui/source_tool_controls.py')
 )
 
 def test_publisher_in_settings_not_source_form():
@@ -13,9 +13,9 @@ def test_publisher_in_settings_not_source_form():
     assert 'self._save_publisher_profile()' in SRC
 
 def test_secondary_actions_are_readable_buttons():
-    stage = (Path(__file__).resolve().parents[1] / 'expert_stage_layout.py').read_text(encoding='utf-8')
-    action_layout = (Path(__file__).resolve().parents[1] / 'action_layout.py').read_text(encoding='utf-8')
-    identity = (Path(__file__).resolve().parents[1] / 'visual_identity.py').read_text(encoding='utf-8')
+    stage = (Path(__file__).resolve().parents[1] / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
+    action_layout = (Path(__file__).resolve().parents[1] / 'src/ui/action_layout.py').read_text(encoding='utf-8')
+    identity = (Path(__file__).resolve().parents[1] / 'src/ui/visual_identity.py').read_text(encoding='utf-8')
     assert "toggle = QPushButton('Gelişmiş araçlar  ▾')" in stage
     assert 'advanced_widget.hide()' in stage
     assert 'button.setMinimumHeight(40)' not in stage

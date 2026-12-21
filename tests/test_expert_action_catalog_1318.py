@@ -29,7 +29,7 @@ def test_all_managed_actions_use_existing_cli_adapter():
 
 
 def test_old_utility_views_are_not_constructed():
-    source = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/ui/recovery_panel.py').read_text(encoding='utf-8')
     assert "tabs.addTab(actions_tab, 'İşlem adımları')" not in source
     assert "tabs.addTab(scrollable_content(job_tab), 'İş klasörü')" not in source
     assert 'def run(self, action):' in source

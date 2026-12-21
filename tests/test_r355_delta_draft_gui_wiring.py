@@ -22,13 +22,13 @@ def test_release_center_has_separate_delta_draft_button():
 
 
 def test_cli_requires_selected_application_identity():
-    code = (ROOT / 'contract_delta_draft_cli.py').read_text(encoding='utf-8')
+    code = (ROOT / 'src/signing/contract_delta_draft_cli.py').read_text(encoding='utf-8')
     assert "parser.add_argument('--expected-app'" in code
     assert '_identity(args.expected_app) != app_id' in code
 
 
 def test_dialog_is_review_first_and_typed_approval_only():
-    code = (ROOT / 'contract_delta_draft_dialog.py').read_text(encoding='utf-8')
+    code = (ROOT / 'src/signing/contract_delta_draft_dialog.py').read_text(encoding='utf-8')
     assert 'QProcess(self)' in code
     assert "data.get('status') != 'review_only'" in code
     assert 'typed != exact' in code
@@ -39,5 +39,5 @@ def test_dialog_is_review_first_and_typed_approval_only():
 
 def test_command_builder_accepts_no_untrusted_extra_fields():
     # Load the pure builder AST without importing Qt in Linux CI.
-    module = ast.parse((ROOT / 'contract_delta_draft_dialog.py').read_text(encoding='utf-8'))
+    module = ast.parse((ROOT / 'src/signing/contract_delta_draft_dialog.py').read_text(encoding='utf-8'))
     assert any(isinstance(n, ast.FunctionDef) and n.name == 'draft_cli_command' for n in module.body)

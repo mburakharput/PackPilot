@@ -4,7 +4,7 @@ from pathlib import Path
 
 SRC = "\n".join(
     (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', *WINDOW_MIXINS, 'operation_journal_setup.py', 'worker_operation_start.py')
+    for filename in ('main.py', *WINDOW_MIXINS, 'src/ui/operation_journal_setup.py', 'src/runner/worker_operation_start.py')
 )
 
 

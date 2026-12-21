@@ -2,8 +2,8 @@
 from pathlib import Path
 SOURCE=("\n".join((
     (Path(__file__).resolve().parents[1]/'main.py').read_text(encoding='utf-8'),
-    (Path(__file__).resolve().parents[1]/'main_navigation_workspace.py').read_text(encoding='utf-8'),
-    (Path(__file__).resolve().parents[1]/'operation_journal_setup.py').read_text(encoding='utf-8'),
+    (Path(__file__).resolve().parents[1]/'src/ui/main_navigation_workspace.py').read_text(encoding='utf-8'),
+    (Path(__file__).resolve().parents[1]/'src/ui/operation_journal_setup.py').read_text(encoding='utf-8'),
 )))
 
 def test_balanced_panels():

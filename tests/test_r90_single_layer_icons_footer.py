@@ -4,8 +4,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_application_rows_have_one_paint_layer():
-    recovery = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
-    qss = (ROOT / 'theme_stylesheet.py').read_text(encoding='utf-8')
+    recovery = (ROOT / 'src/ui/recovery_panel.py').read_text(encoding='utf-8')
+    qss = (ROOT / 'src/ui/theme_stylesheet.py').read_text(encoding='utf-8')
     assert 'class _ApplicationListDelegate(QStyledItemDelegate)' in recovery
     assert 'def paint(self, painter, option, index):' in recovery
     assert '        return\n' in recovery.split('class _ApplicationListDelegate', 1)[1].split('class RecoveryPanel', 1)[0]
@@ -19,7 +19,7 @@ def test_application_rows_have_one_paint_layer():
 
 
 def test_dashboard_icons_match_sidebar_routes():
-    home = (ROOT / 'home_dashboard.py').read_text(encoding='utf-8')
+    home = (ROOT / 'src/ui/home_dashboard.py').read_text(encoding='utf-8')
     assert "('automatic', 'manual', 'release-center')" in home
     assert "('release-center', 'test-center', 'history', 'release-center')" in home
     assert "('Test Merkezi', 'test-center'" in home
@@ -29,7 +29,7 @@ def test_dashboard_icons_match_sidebar_routes():
 def test_compact_update_footer_has_safe_check_and_success_tick():
     main = "\n".join(
         (ROOT / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', *WINDOW_MIXINS, 'main_navigation_workspace.py')
+        for filename in ('main.py', *WINDOW_MIXINS, 'src/ui/main_navigation_workspace.py')
     )
     assert "self.sidebar_update_button = QPushButton('')" in main
     assert 'self.sidebar_update_button.setFixedSize(30, 30)' in main

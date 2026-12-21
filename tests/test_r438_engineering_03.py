@@ -134,7 +134,7 @@ def test_automatic_session_bad_exit_closes_running_row_as_failed(monkeypatch):
 
 
 def test_actual_worker_uses_common_receipt_and_finalizes_after_checks():
-    tree = ast.parse((ROOT/'worker_event_handlers.py').read_text(encoding='utf-8'))
+    tree = ast.parse((ROOT/'src/runner/worker_event_handlers.py').read_text(encoding='utf-8'))
     finished = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == '_finished')
     text = ast.unparse(finished)
     assert text.index('normalize_exit_code(result)') < text.index('result == 0')
@@ -168,7 +168,7 @@ def test_failed_terminal_check_revokes_only_its_own_green_rows(mode, monkeypatch
 
 
 def test_gui_signing_boundary_handles_invalid_signature_and_preserves_cancel():
-    tree = ast.parse((ROOT/'worker_event_handlers.py').read_text(encoding='utf-8'))
+    tree = ast.parse((ROOT/'src/runner/worker_event_handlers.py').read_text(encoding='utf-8'))
     finished = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == '_finished')
     handlers = [node for node in ast.walk(finished) if isinstance(node, ast.ExceptHandler)]
     caught = next(handler for handler in handlers if 'InvalidSignature' in ast.unparse(handler.type))

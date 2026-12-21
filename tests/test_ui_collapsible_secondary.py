@@ -2,7 +2,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-STAGE = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+STAGE = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
 
 
 def test_advanced_actions_start_collapsed_for_every_stage():

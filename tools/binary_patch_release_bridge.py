@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from binary_patch_release_bridge import read_build_plan, run_local_build
+from src.signing.binary_patch_release_bridge import read_build_plan, run_local_build
 
 
 def main(argv=None):

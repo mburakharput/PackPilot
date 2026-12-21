@@ -85,10 +85,10 @@ def test_all_adapters_delegate_to_one_card_resolver():
     import source_profile_pipeline
     from pathlib import Path
     base=Path(__file__).resolve().parents[1]
-    for filename in ('archive_metadata.py','source_manifest_readers.py','github_repository_preview.py'):
+    for filename in ('src/packaging/archive_metadata.py','src/packaging/source_manifest_readers.py','src/github/github_repository_preview.py'):
         source=(base/filename).read_text(encoding='utf-8')
         assert 'resolve_card_profile(' in source, filename
-    expert=(base/'expert_project_profile.py').read_text(encoding='utf-8')
+    expert=(base/'src/packaging/expert_project_profile.py').read_text(encoding='utf-8')
     assert 'inspect_selected_profile_for_auto(' not in expert
     assert 'preferred_desktop_component(' not in expert
-    assert '_card_manifest_priority(' not in (base/'github_repository_preview.py').read_text(encoding='utf-8')
+    assert '_card_manifest_priority(' not in (base/'src/github/github_repository_preview.py').read_text(encoding='utf-8')

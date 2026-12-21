@@ -86,9 +86,9 @@ def test_new_operation_focus_and_github_local_sources():
 
 def test_real_desktop_integration_uses_shared_ledger_and_five_row_view():
     root = Path(__file__).resolve().parents[1]
-    worker = (root / 'worker_event_handlers.py').read_text(encoding='utf-8')
+    worker = (root / 'src/runner/worker_event_handlers.py').read_text(encoding='utf-8')
     main = (root / 'packpilot_core/ui/journal_progress_mixin.py').read_text(encoding='utf-8')
-    starter = (root / 'worker_operation_start.py').read_text(encoding='utf-8')
+    starter = (root / 'src/runner/worker_operation_start.py').read_text(encoding='utf-8')
     assert 'record_automatic_event(self, message)' in worker
     assert 'compact_snapshot(' in main
     assert 'begin_automatic_session(self, description, operation.kind' in starter

@@ -61,7 +61,7 @@ def test_context_source_is_used_for_normalized_identity():
 
 
 def test_main_uses_extracted_pure_functions_with_stale_result_gate():
-    main = (Path(__file__).resolve().parents[1] / 'expert_profile_actions.py').read_text(encoding='utf8')
+    main = (Path(__file__).resolve().parents[1] / 'src/packaging/expert_profile_actions.py').read_text(encoding='utf8')
     callback = main.split('def _on_profile_inspected(',1)[1].split('def _refresh_expert_profile(',1)[0]
     assert 'request_id != self._profile_inspection_id' in callback
     assert 'context != self._expert_profile_context()' in callback

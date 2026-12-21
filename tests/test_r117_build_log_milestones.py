@@ -58,7 +58,7 @@ def test_ui_wires_build_milestones_in_actual_progress_handler():
     from pathlib import Path
     main = "\n".join(
         (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', 'main_workflow_actions.py', 'operation_journal_setup.py')
+        for filename in ('main.py', 'src/ui/main_workflow_actions.py', 'src/ui/operation_journal_setup.py')
     )
     assert 'tracker.accept(message)' in main
     assert 'model.observe({' in main

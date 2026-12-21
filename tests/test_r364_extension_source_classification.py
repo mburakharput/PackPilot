@@ -78,7 +78,7 @@ def test_catalog_ui_paths_use_extension_enrichment():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     assert 'available_repositories(timeout=12, inspect_extensions=True)' in read_window_sources(__file__)
-    assert 'available_repositories(inspect_extensions=True)' in (root / 'recovery_panel.py').read_text(encoding='utf8')
+    assert 'available_repositories(inspect_extensions=True)' in (root / 'src/ui/recovery_panel.py').read_text(encoding='utf8')
 
 
 def test_old_manually_added_default_windows_entry_migrates_with_root_manifest(tmp_path):

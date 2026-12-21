@@ -6,8 +6,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_all_twelve_groups_are_in_the_same_page_two_column_grid():
-    source = (ROOT / 'source_intelligence_detail.py').read_text(encoding='utf-8')
-    stage = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/packaging/source_intelligence_detail.py').read_text(encoding='utf-8')
+    stage = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
     assert len(GROUPS) == 12
     assert 'grid.addWidget(button, i % 6, i // 6)' in source
     assert 'self.body.setVisible(False)' in source
@@ -21,7 +21,7 @@ def test_all_twelve_groups_are_in_the_same_page_two_column_grid():
 
 
 def test_group_detail_is_inline_scrollable_and_reuses_static_evidence():
-    source = (ROOT / 'source_intelligence_detail.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/packaging/source_intelligence_detail.py').read_text(encoding='utf-8')
     assert 'self.evidence = QTextEdit(self.group_container)' in source
     assert 'group_layout.addWidget(self.evidence)' in source
     assert 'body_layout.addWidget(self.evidence)' not in source
@@ -49,6 +49,6 @@ def test_evidence_detail_redacts_sensitive_content():
 
 def test_no_other_project_provenance_and_no_release_authorization():
     assert not presentation({'execution_authorized': True, 'capabilities': {'groups': {}}})['ready']
-    source = (ROOT / 'source_intelligence_detail.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/packaging/source_intelligence_detail.py').read_text(encoding='utf-8')
     assert 'derleme, imza veya yayın onayı değildir' in source
     assert 'eval(' not in source and 'subprocess.' not in source

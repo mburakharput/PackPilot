@@ -30,7 +30,7 @@ def test_footer_no_fake_success_when_unobserved():
 
 def test_source_stage_journal_is_bound_to_live_worker_events():
     panel = (ROOT / 'packpilot_core/ui/release_center_source_mixin.py').read_text(encoding='utf-8')
-    worker = (ROOT / 'worker_event_handlers.py').read_text(encoding='utf-8')
+    worker = (ROOT / 'src/runner/worker_event_handlers.py').read_text(encoding='utf-8')
     main = (ROOT / 'packpilot_core/ui/journal_progress_mixin.py').read_text(encoding='utf-8')
     assert 'def observe_source_pr_worker_step(' in panel
     assert 'def source_pr_preview_verified(' in panel
@@ -59,12 +59,12 @@ def test_validated_dots_only_not_ui_clicks():
 
 
 def test_source_pr_does_not_restore_previous_expert_release_substeps():
-    worker = (ROOT / 'worker_event_handlers.py').read_text(encoding='utf-8')
+    worker = (ROOT / 'src/runner/worker_event_handlers.py').read_text(encoding='utf-8')
     assert "route in changed_routes\n                        and getattr(self, 'operation_kind', None) != 'github_source_pr'" in worker
 
 
 def test_windows_long_git_add_fix_is_retained():
-    source = (ROOT / 'local_github_pr.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/github/local_github_pr.py').read_text(encoding='utf-8')
     assert 'def stage_git_paths(' in source
     assert 'budget = 6000' in source
     assert 'len(batch) >= 64' in source

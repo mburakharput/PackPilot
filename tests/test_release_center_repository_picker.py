@@ -23,7 +23,7 @@ def test_repository_mapping_uses_searchable_choices_and_preserves_saved_values()
 
 
 def test_existing_projects_repository_selection_remains_connected():
-    source = (Path(__file__).resolve().parents[1] / 'recovery_panel.py').read_text(encoding='utf-8')
+    source = (Path(__file__).resolve().parents[1] / 'src/ui/recovery_panel.py').read_text(encoding='utf-8')
     assert "('GitHub hesabımdan', self.add_from_github)" in source
     assert "chooser.setSelectionMode(QAbstractItemView.ExtendedSelection)" in source
 

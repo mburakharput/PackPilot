@@ -5,7 +5,7 @@ import ast
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = read_window_sources(__file__)
-STAGE = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+STAGE = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
 
 
 def test_stage_sources_parse():

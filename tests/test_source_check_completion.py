@@ -16,13 +16,13 @@ def test_source_check_failure_is_not_success(tmp_path):
 def test_main_detects_check_only_workflow():
     main = "\n".join(
         (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', 'worker_operation_classification.py')
+        for filename in ('main.py', 'src/runner/worker_operation_classification.py')
     )
     assert "program == 'workflow.py' and '--check-only' in command" in main
 
 
 def test_windows_test_page_gives_more_space_to_table():
-    source = (Path(__file__).resolve().parents[1] / 'windows_test_center_dialog.py').read_text(encoding='utf-8')
+    source = (Path(__file__).resolve().parents[1] / 'src/ui/windows_test_center_dialog.py').read_text(encoding='utf-8')
     assert 'file_grid.addLayout(line, 0, field_index)' in source
     assert 'extra_grid.addLayout(line, (field_index - 2) // 2, (field_index - 2) % 2)' in source
     assert 'self.extra_files.hide()' in source

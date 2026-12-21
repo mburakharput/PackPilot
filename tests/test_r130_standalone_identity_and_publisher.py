@@ -7,8 +7,8 @@ import pytest
 from source_windows_recipe import discover, retarget_release, retarget_identity
 
 ROOT=Path(__file__).resolve().parents[1]
-GUI=(ROOT/'package_customization_panel.py').read_text('utf8')
-GENERIC=(ROOT/'generic_exe.py').read_text('utf8')
+GUI=(ROOT/'src/ui/package_customization_panel.py').read_text('utf8')
+GENERIC=(ROOT/'src/packaging/generic_exe.py').read_text('utf8')
 
 
 def _source_identity_functions():
@@ -19,7 +19,7 @@ def _source_identity_functions():
     mod={'Path':Path,'hashlib':hashlib}
     from package_customization_rules import merged_preferences
     mod.update({'merged_preferences':merged_preferences,'DEFAULTS':__import__('package_customization_rules').DEFAULTS})
-    exec(compile(ast.fix_missing_locations(module),str(ROOT/'package_customization_panel.py'),'exec'),mod)
+    exec(compile(ast.fix_missing_locations(module),str(ROOT/'src/ui/package_customization_panel.py'),'exec'),mod)
     return mod
 
 
@@ -95,12 +95,12 @@ def test_generic_pipeline_does_not_reimpose_source_publisher():
     assert 'custom_recipe = retarget_identity(' in GENERIC
     assert "args.name = package_name(args.name or custom_recipe['name'])" in GENERIC
     assert 'synchronize_package_identity(host, saved_values)' in GUI
-    confirmation = (ROOT / 'expert_profile_confirmation.py').read_text('utf8')
+    confirmation = (ROOT / 'src/packaging/expert_profile_confirmation.py').read_text('utf8')
     assert 'host._edit_expert_profile(key, value)' in confirmation
 
 
 def test_saved_identity_is_restored_after_read_only_source_inspection():
-    main=(ROOT/'expert_profile_actions.py').read_text('utf8')
+    main=(ROOT/'src/packaging/expert_profile_actions.py').read_text('utf8')
     assert "saved_identity = saved_profiles.get(key, {})" in main
     from expert_profile_state import inspected_profile
     _, values = inspected_profile({'name': 'Source', 'publisher': 'Original'},

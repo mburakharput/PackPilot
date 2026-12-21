@@ -4,7 +4,7 @@ from pathlib import Path
 
 SRC = ("\n".join((
     read_window_sources(__file__),
-    Path(__file__).resolve().parents[1].joinpath('main_window_chrome.py').read_text(encoding='utf-8'),
+    Path(__file__).resolve().parents[1].joinpath('src/ui/main_window_chrome.py').read_text(encoding='utf-8'),
 )))
 
 

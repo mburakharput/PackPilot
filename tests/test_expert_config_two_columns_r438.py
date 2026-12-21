@@ -2,7 +2,7 @@
 from pathlib import Path
 import ast
 
-SRC = (Path(__file__).resolve().parents[1] / 'main_page_builders.py').read_text('utf-8')
+SRC = (Path(__file__).resolve().parents[1] / 'src/ui/main_page_builders.py').read_text('utf-8')
 
 def test_two_column_labels_above_editors():
     assert 'profile_form = QGridLayout(profile_card)' in SRC

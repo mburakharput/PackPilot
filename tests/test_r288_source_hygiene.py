@@ -13,7 +13,7 @@ def test_manual_workflow_only():
 
 def test_source_has_no_prebundled_other_app_keys():
     assert not (ROOT / 'assets/release-trust').exists()
-    source = (ROOT / 'release_preparation_dialog.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/ui/release_preparation_dialog.py').read_text(encoding='utf-8')
     assert "folder = root / 'assets' / 'release-trust' / app" not in source
     assert "'.package-pilotage' / 'release-trust' / app" in source
 

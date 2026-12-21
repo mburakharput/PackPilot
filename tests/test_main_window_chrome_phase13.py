@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def _body(name):
-    module = ast.parse((ROOT / 'main_window_chrome.py').read_text(encoding='utf-8'))
+    module = ast.parse((ROOT / 'src/ui/main_window_chrome.py').read_text(encoding='utf-8'))
     return next(n for n in module.body if isinstance(n, ast.FunctionDef) and n.name == name)
 
 
@@ -121,7 +121,7 @@ def test_init_calls_builders_before_stage_setup_and_keeps_navigation_heading():
     assert heading < controls
     navigation = statements.index('initialize_navigation_workspace(self, layout, heading_row)')
     assert controls < navigation
-    navigation_tree = ast.parse((ROOT / 'main_navigation_workspace.py').read_text(encoding='utf-8'))
+    navigation_tree = ast.parse((ROOT / 'src/ui/main_navigation_workspace.py').read_text(encoding='utf-8'))
     navigation_func = next(n for n in navigation_tree.body if isinstance(n, ast.FunctionDef) and n.name == 'initialize_navigation_workspace')
     assert any(ast.unparse(n) == 'heading_row.insertWidget(1, self.compact_navigation_button)' for n in navigation_func.body)
     assert source.count('initialize_window_heading(self, layout)') == 1
@@ -129,7 +129,7 @@ def test_init_calls_builders_before_stage_setup_and_keeps_navigation_heading():
 
 
 def test_new_module_does_not_import_main_or_create_github_side_effects():
-    tree = ast.parse((ROOT / 'main_window_chrome.py').read_text(encoding='utf-8'))
+    tree = ast.parse((ROOT / 'src/ui/main_window_chrome.py').read_text(encoding='utf-8'))
     imports = [alias.name for node in tree.body if isinstance(node, ast.Import) for alias in node.names]
     imports += [node.module for node in tree.body if isinstance(node, ast.ImportFrom)]
     assert 'main' not in imports

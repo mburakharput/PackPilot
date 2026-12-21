@@ -110,10 +110,10 @@ def test_gh_lists_accessible_repos_deduplicated(monkeypatch):
 
 
 def test_saved_and_single_use_sources_share_packing_form():
-    source = (Path(__file__).resolve().parents[1] / 'recovery_panel.py').read_text(encoding='utf-8')
+    source = (Path(__file__).resolve().parents[1] / 'src/ui/recovery_panel.py').read_text(encoding='utf-8')
     main = "\n".join(
         (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', *WINDOW_MIXINS, 'generic_package_page.py')
+        for filename in ('main.py', *WINDOW_MIXINS, 'src/packaging/generic_package_page.py')
     )
     assert "self.host._project_package_source_pending = source" in source
     assert "self.host._open_generic_package()" in source

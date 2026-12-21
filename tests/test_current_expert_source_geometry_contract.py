@@ -10,9 +10,9 @@ from ui_contract_sources import read_ui_contract
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = read_ui_contract(ROOT)
-STAGE = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
-IDENTITY = (ROOT / 'visual_identity.py').read_text(encoding='utf-8')
-ACTION = (ROOT / 'action_layout.py').read_text(encoding='utf-8')
+STAGE = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
+IDENTITY = (ROOT / 'src/ui/visual_identity.py').read_text(encoding='utf-8')
+ACTION = (ROOT / 'src/ui/action_layout.py').read_text(encoding='utf-8')
 SOURCE_FORM = MAIN.split('expert_source_layout = QGridLayout(expert_source)', 1)[1].split(
     'self.expert_source_panel = expert_source', 1)[0]
 

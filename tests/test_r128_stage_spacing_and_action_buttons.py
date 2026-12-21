@@ -1,8 +1,8 @@
 """Balanced stage progress and two primary package controls."""
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-STAGES=(ROOT/'expert_stage_layout.py').read_text(encoding='utf-8')
-CUSTOM=(ROOT/'package_customization_panel.py').read_text(encoding='utf-8')
+STAGES=(ROOT/'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
+CUSTOM=(ROOT/'src/ui/package_customization_panel.py').read_text(encoding='utf-8')
 
 def test_eight_stages_have_fixed_equal_anchor_and_connector_slots():
     assert 'step.setFixedWidth(82)' in STAGES

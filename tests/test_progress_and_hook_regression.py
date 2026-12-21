@@ -39,7 +39,7 @@ def test_pytest_keeps_fixture_cleanup_markers_out_of_worker_progress(tmp_path):
 def test_compact_progress_is_a_real_percentage_not_indeterminate():
     text = "\n".join(
         (ROOT / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', *WINDOW_MIXINS, 'main_workflow_actions.py', 'operation_journal_setup.py')
+        for filename in ('main.py', *WINDOW_MIXINS, 'src/ui/main_workflow_actions.py', 'src/ui/operation_journal_setup.py')
     )
     assert 'def _set_stage_percentage(self, completed, total, result=None):' in text
     assert 'PACKAGING_PROGRESS=' in text
@@ -54,7 +54,7 @@ def test_local_workflow_overrides_third_party_pyinstaller_metadata_hook(tmp_path
     source = tmp_path / 'source'
     source.mkdir()
     (source / 'main.py').write_text('print("hello")', encoding='utf-8')
-    (source / 'workflow.py').write_text('def run(): pass', encoding='utf-8')
+    (source / 'src/release/workflow.py').write_text('def run(): pass', encoding='utf-8')
     work = tmp_path / 'work'
     work.mkdir()
     commands = []

@@ -24,7 +24,7 @@ def test_fresh_install_uses_registered_projects_not_builtins():
 
 
 def test_release_chooser_only_draws_from_the_active_host_catalog():
-    code = _method_text('release_center_panel.py', '_sync_home_application')
+    code = _method_text('src/ui/release_center_panel.py', '_sync_home_application')
     assert "dict(getattr(self.host, 'project_meta', {}))" in code
     assert 'BUILTIN_CATEGORIES' not in code
     assert "'github:' + repository" not in code
@@ -34,7 +34,7 @@ def test_release_chooser_only_draws_from_the_active_host_catalog():
 def test_automatic_and_expert_share_canonical_model():
     code = "\n".join(
         (ROOT / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', *WINDOW_MIXINS, 'main_page_builders.py')
+        for filename in ('main.py', *WINDOW_MIXINS, 'src/ui/main_page_builders.py')
     )
     assert 'self.automatic_app_selection.setModel(self.app_choice.model())' in code
     assert 'self.expert_app_selection.setModel(self.app_choice.model())' in code

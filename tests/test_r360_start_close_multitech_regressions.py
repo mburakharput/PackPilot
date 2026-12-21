@@ -82,7 +82,7 @@ def test_automatic_does_not_navigate_expert_when_inspection_is_ambiguous():
 
 
 def test_component_choice_visible_only_if_real_independent_app_ambiguity():
-    text = (ROOT / 'expert_profile_actions.py').read_text('utf-8')
+    text = (ROOT / 'src/packaging/expert_profile_actions.py').read_text('utf-8')
     assert 'chooser.setVisible(bool(getattr(self, \'_source_component_required\', False)' in text
     assert 'and len(paths) > 1' in text
     assert 'self._expert_source_checked_commit = self._expert_source_commit' in text

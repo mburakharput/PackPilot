@@ -2,7 +2,7 @@ from ui_contract_sources import WINDOW_MIXINS
 from pathlib import Path
 S = "\n".join(
     (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', *WINDOW_MIXINS, 'main_navigation_workspace.py', 'precheck_panel_actions.py')
+    for filename in ('main.py', *WINDOW_MIXINS, 'src/ui/main_navigation_workspace.py', 'src/ui/precheck_panel_actions.py')
 )
 
 def test_source_selection_has_both_icons():

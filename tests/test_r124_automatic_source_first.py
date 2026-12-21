@@ -26,11 +26,11 @@ def test_prepare_publish_retries_selected_local_source_with_visible_version():
 def method_body(name):
     locations = [('packpilot_core/ui/automatic_mode_mixin.py', 'AutomaticModeMixin'),
                  ('packpilot_core/ui/expert_source_mixin.py', 'ExpertSourceMixin'),
-                 ('main.py', 'MainWindow'), ('main_page_builders.py', 'MainPageBuildersMixin'),
-                 ('generic_package_page.py', 'GenericPackagePageMixin'),
-                 ('worker_event_handlers.py', 'WorkerEventHandlersMixin'),
-                 ('expert_profile_actions.py', 'ExpertProfileActionsMixin'),
-                 ('release_workflow_actions.py', 'ReleaseWorkflowActionsMixin')]
+                 ('main.py', 'MainWindow'), ('src/ui/main_page_builders.py', 'MainPageBuildersMixin'),
+                 ('src/packaging/generic_package_page.py', 'GenericPackagePageMixin'),
+                 ('src/runner/worker_event_handlers.py', 'WorkerEventHandlersMixin'),
+                 ('src/packaging/expert_profile_actions.py', 'ExpertProfileActionsMixin'),
+                 ('src/release/release_workflow_actions.py', 'ReleaseWorkflowActionsMixin')]
     for filename, owner in locations:
         source = (ROOT / filename).read_text(encoding='utf-8')
         tree = ast.parse(source)

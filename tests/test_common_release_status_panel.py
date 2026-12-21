@@ -36,6 +36,6 @@ def test_existing_and_modified_file(tmp_path):
 
 
 def test_ui_wiring():
-    text = (Path(__file__).resolve().parents[1] / 'operation_queue_dialog.py').read_text(encoding='utf8')
+    text = (Path(__file__).resolve().parents[1] / 'src/ui/operation_queue_dialog.py').read_text(encoding='utf8')
     assert 'self.release_status_button.clicked.connect(self.open_release_status)' in text
     assert 'ReleaseStatusPanelDialog(self.queue.path, parent=self)' in text

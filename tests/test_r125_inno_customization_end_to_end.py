@@ -90,7 +90,7 @@ def apply_missing_task(source,plan):
 
 def test_cli_accepts_customization_arg_and_rejects_unknown_fields(tmp_path):
     root=Path(__file__).resolve().parents[1]
-    cmd=[sys.executable, str(root/'generic_exe.py'),'--help']
+    cmd=[sys.executable, str(root/'src/packaging/generic_exe.py'),'--help']
     result=subprocess.run(cmd,capture_output=True,text=True,check=True)
     assert '--customization-json' in result.stdout
     assert parse_preferences(json.dumps({'installation':'appdata'}))=={'installation':'appdata'}
@@ -172,12 +172,12 @@ def test_global_defaults_are_registered_without_duplicating_expert_stage():
     root=Path(__file__).resolve().parents[1]
     main=("\n".join((
     read_window_sources(__file__),
-    (root/'main_page_builders.py').read_text(encoding='utf-8'),
+    (root/'src/ui/main_page_builders.py').read_text(encoding='utf-8'),
 )))
     assert "install_package_defaults(self, tabs)" in main
     assert "package_global_defaults_refresh()" in main
-    assert "'package_defaults'" in (root/'package_global_defaults_panel.py').read_text(encoding='utf-8')
-    assert "'expert-customize'" in (root/'navigation_structure.py').read_text(encoding='utf-8')
+    assert "'package_defaults'" in (root/'src/ui/package_global_defaults_panel.py').read_text(encoding='utf-8')
+    assert "'expert-customize'" in (root/'src/packaging/navigation_structure.py').read_text(encoding='utf-8')
 
 
 def test_inno_windows_numeric_file_version_follows_user_version(tmp_path):

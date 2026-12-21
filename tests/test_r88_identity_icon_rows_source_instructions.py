@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_source_facts_have_three_vector_icons_and_preserve_existing_metadata():
-    content = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+    content = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
     assert "for glyph in ('tag', 'package', 'key'):" in content
     assert "identity_fact_icon(glyph, '#94B8DF').pixmap(14, 14)" in content
     assert "technical_lines=getattr(page, '_source_fact_labels', None)" in content

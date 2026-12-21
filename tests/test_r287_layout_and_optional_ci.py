@@ -22,19 +22,19 @@ def test_source_drop_area_grows_while_picker_is_compact():
 
 
 def test_registered_app_filters_and_selected_card_icons_survive_refresh():
-    code = source('visual_identity.py')
+    code = source('src/ui/visual_identity.py')
     assert "if button.objectName() == 'registeredApplicationFilter':" in code
     assert "'windows': 'windows-logo'" in code
     assert "'extension': 'extension-puzzle'" in code
     assert "if button.objectName() == 'registeredClearSelectionButton':" in code
     assert "button.setIcon(QIcon())" in code
     assert "button.setText('×')" in code
-    nav = source('navigation_icons.py')
+    nav = source('src/ui/navigation_icons.py')
     assert "'extension-puzzle' if 'Eklenti' in name else 'windows-logo'" in nav
 
 
 def test_version_is_outlined_translucent_not_solid():
-    css = source('theme_stylesheet.py')
+    css = source('src/ui/theme_stylesheet.py')
     assert 'background-color: rgba(42, 170, 111, 0.10)' in css
     assert 'border: 1px solid #3bb987' in css
     assert 'border-radius: 11px' in css
@@ -46,5 +46,5 @@ def test_optional_ci_never_weakens_publishing_gate():
     assert assess_pr(dict(state='OPEN', isDraft=False, mergeable='MERGEABLE',
                           statusCheckRollup=[{'name': 'build', 'status': 'IN_PROGRESS'}])) == (True, [])
     assert not assess_pr(dict(state='OPEN', isDraft=True, mergeable='MERGEABLE'))[0]
-    assert 'def require_windows_test' in source('common_release_final.py')
-    assert 'def review(' in source('windows_install_test_gate.py')
+    assert 'def require_windows_test' in source('src/release/common_release_final.py')
+    assert 'def review(' in source('src/runner/windows_install_test_gate.py')

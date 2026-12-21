@@ -3,7 +3,7 @@ from pathlib import Path
 from expert_package_summary import package_context
 
 ROOT = Path(__file__).resolve().parents[1]
-STAGE = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+STAGE = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
 
 
 def test_package_preview_follows_detected_source_without_fake_evidence():

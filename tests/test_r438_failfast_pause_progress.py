@@ -50,7 +50,7 @@ def test_packpilot_audit_runner_enforces_fail_first():
 
 
 def test_explicit_pytest_recipes_receive_fail_first():
-    script = (Path(__file__).resolve().parents[1] / 'profile_test_cli.py').read_text(encoding='utf-8')
+    script = (Path(__file__).resolve().parents[1] / 'src/packaging/profile_test_cli.py').read_text(encoding='utf-8')
     assert "command.append('--maxfail=1')" in script
 
 

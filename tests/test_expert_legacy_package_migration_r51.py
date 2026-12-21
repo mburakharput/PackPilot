@@ -7,10 +7,10 @@ import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-STAGES = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+STAGES = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
 MAIN = "\n".join(
     (ROOT / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', *WINDOW_MIXINS, 'main_workflow_actions.py')
+    for filename in ('main.py', *WINDOW_MIXINS, 'src/ui/main_workflow_actions.py')
 )
 
 

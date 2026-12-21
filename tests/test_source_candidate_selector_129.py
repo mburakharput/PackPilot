@@ -55,7 +55,7 @@ def test_backend_receives_selected_dotnet_recipe():
     gui = ("\n".join((
     read_window_sources(__file__),
     read_builder_sources(__file__),
-    Path(__file__).parents[1].joinpath('main_workflow_actions.py').read_text(encoding='utf-8'),
+    Path(__file__).parents[1].joinpath('src/ui/main_workflow_actions.py').read_text(encoding='utf-8'),
 )))
     assert "command.extend(['--recipe', selected_recipe])" in gui
     assert "len(options['dotnet_projects']) > 1 and not selected_recipe" in gui

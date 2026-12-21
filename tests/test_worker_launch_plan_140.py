@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_unfrozen_launch_preserves_command_and_utf8_environment(monkeypatch):
     monkeypatch.setenv('PACKPILOT_TEST_MARKER', 'inherited')
-    command = [sys.executable, str(ROOT / 'tool_check.py'), '--help']
+    command = [sys.executable, str(ROOT / 'src/packaging/tool_check.py'), '--help']
     actual, env, options = prepare_worker_launch(command, {'PACKPILOT_TEST_EXTRA': 'yes',
                                                           'PYTHONIOENCODING': 'cp1254'},
                                                    root=ROOT, frozen=False, executable=sys.executable)
@@ -28,7 +28,7 @@ def test_unfrozen_launch_preserves_command_and_utf8_environment(monkeypatch):
 
 
 def test_launch_planner_does_not_mutate_inputs():
-    command = [sys.executable, str(ROOT / 'tool_check.py')]
+    command = [sys.executable, str(ROOT / 'src/packaging/tool_check.py')]
     extra = {'MARKER': 'one'}
     previous_command = command[:]
     previous_extra = extra.copy()
@@ -42,7 +42,7 @@ def test_windows_creation_flags_hide_console(monkeypatch):
     monkeypatch.setattr(plan, 'os', SimpleNamespace(name='nt', environ=os.environ))
     monkeypatch.setattr(plan.subprocess, 'CREATE_NO_WINDOW', 0x08000000, raising=False)
     monkeypatch.setattr(plan, 'popen_group_options', lambda: {'creationflags': 512})
-    command = [sys.executable, str(ROOT / 'tool_check.py')]
+    command = [sys.executable, str(ROOT / 'src/packaging/tool_check.py')]
     _command, _env, options = plan.prepare_worker_launch(command, {}, root=ROOT,
                                                         frozen=False, executable=sys.executable)
     assert options['creationflags'] & subprocess.CREATE_NO_WINDOW if hasattr(subprocess, 'CREATE_NO_WINDOW') else options['creationflags'] & 0x08000000

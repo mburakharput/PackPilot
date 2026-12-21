@@ -52,7 +52,7 @@ def test_never_select_symlink_or_outside_directory(tmp_path):
 
 
 def test_publish_worker_is_not_launched_on_missing_update_preflight():
-    text = (ROOT / 'release_preparation_dialog.py').read_text(encoding='utf8')
+    text = (ROOT / 'src/ui/release_preparation_dialog.py').read_text(encoding='utf8')
     tree = ast.parse(text)
     start = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'start_universal')
     body = ast.unparse(start)

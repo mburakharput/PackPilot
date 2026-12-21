@@ -2,10 +2,10 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-STAGES = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+STAGES = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
 STAGES += (ROOT / 'packpilot_core/ui/stage_chrome.py').read_text(encoding='utf-8')
-STYLES = (ROOT / 'theme_stylesheet.py').read_text(encoding='utf-8')
-IDENTITY = (ROOT / 'rich_project_identity.py').read_text(encoding='utf-8')
+STYLES = (ROOT / 'src/ui/theme_stylesheet.py').read_text(encoding='utf-8')
+IDENTITY = (ROOT / 'src/packaging/rich_project_identity.py').read_text(encoding='utf-8')
 
 
 def test_consistent_dropdown_chevron_for_application_picker():

@@ -16,14 +16,14 @@ def test_github_connect_button_has_theme_sensitive_embedded_icon():
 
 def test_actions_mode_uses_same_job_validation_and_expert_controls():
     source = read_window_sources(__file__)
-    panel = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
+    panel = (ROOT / 'src/ui/recovery_panel.py').read_text(encoding='utf-8')
     assert "self.recovery_panel.apply_execution_mode(mode)" in source
     assert 'self.recovery_panel.run(key)' in source
     assert 'def run(self, action):' in panel
 
 
 def test_shared_project_management_survives_mode_change():
-    panel = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
+    panel = (ROOT / 'src/ui/recovery_panel.py').read_text(encoding='utf-8')
     assert "tabs.addTab(self.project_scroll, 'Projeler')" in panel
     assert "self.job = QLineEdit(self)" in panel
     assert "self.job.textChanged.connect(self.refresh_job_status)" in panel

@@ -44,7 +44,7 @@ def test_missing_icon_or_truncated_tree_does_not_write(tmp_path):
 
 
 def test_ui_fetches_logo_after_registration():
-    source = (Path(__file__).resolve().parents[1] / 'recovery_panel.py').read_text(encoding='utf-8')
+    source = (Path(__file__).resolve().parents[1] / 'src/ui/recovery_panel.py').read_text(encoding='utf-8')
     assert 'self._fetch_logo(data)' in source
     assert 'class LogoFetchWorker(QThread)' in source
     assert 'self.refresh()' in source

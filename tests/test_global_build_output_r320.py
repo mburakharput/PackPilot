@@ -90,10 +90,10 @@ def test_shared_output_is_wired_into_build_entrypoints():
     root = Path(__file__).resolve().parents[1]
     # On-screen editor construction is resilient to deleted build folders,
     # while real build entry points retain strict configured_output_root.
-    assert 'startup_output_root' in (root / 'expert_stage_layout.py').read_text(encoding='utf-8')
-    assert 'startup_output_root' in (root / 'generic_package_page.py').read_text(encoding='utf-8')
-    assert 'configured_output_root' in (root / 'main_workflow_actions.py').read_text(encoding='utf-8')
-    assert 'configured_output_root' in (root / 'package_customization_panel.py').read_text(encoding='utf-8')
-    assert 'default_output(app)' in (root / 'queue_local_runner.py').read_text(encoding='utf-8')
-    assert 'default_output(app)' in (root / 'workflow.py').read_text(encoding='utf-8')
-    assert 'settingsBuildOutputDirectory' in (root / 'main_page_builders.py').read_text(encoding='utf-8')
+    assert 'startup_output_root' in (root / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
+    assert 'startup_output_root' in (root / 'src/packaging/generic_package_page.py').read_text(encoding='utf-8')
+    assert 'configured_output_root' in (root / 'src/ui/main_workflow_actions.py').read_text(encoding='utf-8')
+    assert 'configured_output_root' in (root / 'src/ui/package_customization_panel.py').read_text(encoding='utf-8')
+    assert 'default_output(app)' in (root / 'src/runner/queue_local_runner.py').read_text(encoding='utf-8')
+    assert 'default_output(app)' in (root / 'src/release/workflow.py').read_text(encoding='utf-8')
+    assert 'settingsBuildOutputDirectory' in (root / 'src/ui/main_page_builders.py').read_text(encoding='utf-8')

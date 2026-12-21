@@ -3,7 +3,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = read_window_sources(__file__)
-CONTROLS_SOURCE = (ROOT / 'source_tool_controls.py').read_text(encoding='utf-8')
+CONTROLS_SOURCE = (ROOT / 'src/ui/source_tool_controls.py').read_text(encoding='utf-8')
 
 
 def test_full_fingerprint_visible_and_readonly():
@@ -21,7 +21,7 @@ def test_export_only_public_key_and_refuse_overwrite():
     assert "stream.write(info['public_pem'])" in SOURCE
     assert "target.open('xb')" in SOURCE
     assert 'key = verified_signing_key(SIGNING_SETTINGS, app)' in SOURCE
-    verifier = Path(__file__).resolve().parents[1] / 'universal_existing_package_review.py'
+    verifier = Path(__file__).resolve().parents[1] / 'src/release/universal_existing_package_review.py'
     assert "actual != record.get('fingerprint')" in verifier.read_text(encoding='utf-8')
 
 

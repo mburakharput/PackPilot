@@ -85,7 +85,7 @@ def test_no_unsafe_success_from_unknown_output():
 
 
 def test_dialog_routes_approval_to_approval_not_mode():
-    dialog=Path(__file__).resolve().parents[1]/'release_preparation_dialog.py'
+    dialog=Path(__file__).resolve().parents[1]/'src/ui/release_preparation_dialog.py'
     data=dialog.read_text(encoding='utf-8')
     assert "key='approval'" in data
     assert 'publication_choice(host, \'Tamamlandı\', \'İlk yayın\'' in data

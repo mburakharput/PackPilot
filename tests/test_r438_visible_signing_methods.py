@@ -4,7 +4,7 @@ from pathlib import Path
 import ast
 
 ROOT = Path(__file__).resolve().parents[1]
-STAGE = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+STAGE = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
 MAIN = read_window_sources(__file__)
 
 

@@ -1,8 +1,8 @@
 """Regression contract for the responsive registered-applications page."""
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
-PAGE = (ROOT / 'recovery_panel.py').read_text(encoding='utf-8')
-QSS = (ROOT / 'theme_stylesheet.py').read_text(encoding='utf-8')
+PAGE = (ROOT / 'src/ui/recovery_panel.py').read_text(encoding='utf-8')
+QSS = (ROOT / 'src/ui/theme_stylesheet.py').read_text(encoding='utf-8')
 
 
 def test_card_switches_before_identity_facts_are_squeezed():

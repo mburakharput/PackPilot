@@ -72,7 +72,7 @@ def test_teacher_missing_config_is_distinct():
 
 def test_main_wires_pure_summary_without_moving_release_guards():
     source = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
-    handler_source = (Path(__file__).resolve().parents[1] / 'worker_event_handlers.py').read_text(encoding='utf-8')
+    handler_source = (Path(__file__).resolve().parents[1] / 'src/runner/worker_event_handlers.py').read_text(encoding='utf-8')
     assert 'summary, failure_reason = build_result_summary(' in handler_source
     assert 'queue.record_external_result(' in handler_source
     assert 'control.finish(result)' in handler_source

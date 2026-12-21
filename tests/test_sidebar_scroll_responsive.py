@@ -3,7 +3,7 @@ from pathlib import Path
 import ast
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = "\n".join((ROOT / name).read_text(encoding="utf-8") for name in ('main.py', 'main_navigation_workspace.py'))
+SOURCE = "\n".join((ROOT / name).read_text(encoding="utf-8") for name in ('main.py', 'src/ui/main_navigation_workspace.py'))
 ast.parse(SOURCE)
 
 

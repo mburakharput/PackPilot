@@ -3,7 +3,7 @@ from pathlib import Path
 
 
 def test_versions_selector_does_not_filter_by_source_repository():
-    source = (Path(__file__).resolve().parents[1] / 'release_center_panel.py').read_text(encoding='utf-8')
+    source = (Path(__file__).resolve().parents[1] / 'src/ui/release_center_panel.py').read_text(encoding='utf-8')
     method = source.split('    def _refresh_release_app_choices(', 1)[1].split('    def _refresh_github_repositories(', 1)[0]
     assert 'for identity, meta in projects.items()' in method
     assert "(self._version_app_choices" in method

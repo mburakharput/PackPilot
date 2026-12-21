@@ -42,7 +42,7 @@ def test_github_mock_never_causes_network_enrichment():
 
 
 def test_ui_guards_stale_context_and_does_not_persist_intelligence_as_trust():
-    source=(Path(__file__).resolve().parents[1]/'expert_profile_actions.py').read_text(encoding='utf-8')
+    source=(Path(__file__).resolve().parents[1]/'src/packaging/expert_profile_actions.py').read_text(encoding='utf-8')
     callback=source.split('def _on_profile_inspected(',1)[1].split('def _sync_registered_project_facts(',1)[0]
     assert 'request_id != self._profile_inspection_id' in callback
     assert 'context != self._expert_profile_context()' in callback

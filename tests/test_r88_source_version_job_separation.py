@@ -17,17 +17,17 @@ def test_published_release_is_labeled_as_a_hint_not_source_version():
 
 
 def test_source_card_does_not_display_unrelated_managed_job_state():
-    layout = (ROOT / 'expert_stage_layout.py').read_text('utf-8')
+    layout = (ROOT / 'src/ui/expert_stage_layout.py').read_text('utf-8')
     assert "details.append(job)" not in layout
     assert 'host.recovery_panel.job_status.text()' not in layout
     assert 'display_version(source_discovered, pending=pending, error=error)' in layout
 
 
 def test_release_hint_is_never_copied_to_packaging_version_fields():
-    profile = (ROOT / 'expert_project_profile.py').read_text('utf-8')
+    profile = (ROOT / 'src/packaging/expert_project_profile.py').read_text('utf-8')
     main = "\n".join(
         (ROOT / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', 'expert_profile_actions.py')
+        for filename in ('main.py', 'src/packaging/expert_profile_actions.py')
     )
     assert "data['_release_version'] = preview.get('_release_version', '')" in profile
     assert "self._expert_detected_profile['_release_version'] = detected.get('_release_version', '')" in main

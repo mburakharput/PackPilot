@@ -5,11 +5,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 def _function():
-    tree = ast.parse((ROOT / 'source_tool_controls.py').read_text(encoding='utf-8'))
+    tree = ast.parse((ROOT / 'src/ui/source_tool_controls.py').read_text(encoding='utf-8'))
     return next(x for x in tree.body if isinstance(x, ast.FunctionDef) and x.name == 'initialize_source_and_tool_controls')
 
 def test_source_control_builder_is_qt_ui_only_and_does_not_import_main():
-    source = (ROOT / 'source_tool_controls.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/ui/source_tool_controls.py').read_text(encoding='utf-8')
     tree = ast.parse(source)
     imports = [n.module for n in tree.body if isinstance(n, ast.ImportFrom)]
     assert 'main' not in imports

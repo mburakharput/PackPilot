@@ -50,6 +50,6 @@ def test_discovery_does_not_schedule_qthread_or_scan_in_gui_constructor():
 
 
 def test_shared_selectors_use_one_canonical_qt_model():
-    source = (ROOT / 'main_page_builders.py').read_text('utf-8')
+    source = (ROOT / 'src/ui/main_page_builders.py').read_text('utf-8')
     assert 'self.automatic_app_selection.setModel(self.app_choice.model())' in source
     assert 'self.expert_app_selection.setModel(self.app_choice.model())' in source

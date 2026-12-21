@@ -18,7 +18,7 @@ def test_remote_release_status_detection():
 
 
 def test_worker_returns_published_and_draft_and_never_falls_through_on_error():
-    worker = (ROOT / 'draft_resume_preflight.py').read_text('utf8')
+    worker = (ROOT / 'src/release/draft_resume_preflight.py').read_text('utf8')
     ast.parse(worker)
     assert 'matching_remote_releases(self.version, records)' in worker
     assert 'self.completed.emit(self.app, self.version, releases, candidates,' in worker
@@ -41,7 +41,7 @@ def test_published_version_blocks_fresh_build_and_writes_detailed_log():
 
 
 def test_key_directory_recurses_without_following_links():
-    source = (ROOT / 'signing_key_directory.py').read_text('utf8')
+    source = (ROOT / 'src/signing/signing_key_directory.py').read_text('utf8')
     assert 'pending = [(directory, 0)]' in source
     assert 'is_junction' in source
     assert "if is_link or is_junction:" in source

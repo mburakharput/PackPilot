@@ -40,9 +40,9 @@ def test_only_matching_reported_work_is_attributed():
 
 def test_common_ui_wiring_and_reset():
     main=(ROOT/'packpilot_core/ui/journal_progress_mixin.py').read_text(encoding='utf-8')
-    sub=(ROOT/'workflow_substep_journal.py').read_text(encoding='utf-8')
-    actions=(ROOT/'main_workflow_actions.py').read_text(encoding='utf-8')
-    start=(ROOT/'worker_operation_start.py').read_text(encoding='utf-8')
+    sub=(ROOT/'src/release/workflow_substep_journal.py').read_text(encoding='utf-8')
+    actions=(ROOT/'src/ui/main_workflow_actions.py').read_text(encoding='utf-8')
+    start=(ROOT/'src/runner/worker_operation_start.py').read_text(encoding='utf-8')
     assert 'detail_view_height(journal.height())' in main
     assert 'stage_viewport_height(len(stages))' in main
     assert 'stage_viewport_height(len(rows))' in sub

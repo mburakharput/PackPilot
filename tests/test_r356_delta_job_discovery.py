@@ -68,7 +68,7 @@ def test_discovery_rejects_changed_frozen_contract(tmp_path):
 
 
 def test_dialog_exposes_explicit_selection_no_auto_approval():
-    source = (Path(__file__).resolve().parents[1] / 'contract_delta_draft_dialog.py').read_text(encoding='utf-8')
+    source = (Path(__file__).resolve().parents[1] / 'src/signing/contract_delta_draft_dialog.py').read_text(encoding='utf-8')
     assert 'Tamamlanan Delta İşlerini Bul' in source
     assert "self.job_candidates.addItem('Doğrulanacak işi seçin…', '')" in source
     assert "self.inputs['job-id'].setText(job['job_id'])" in source

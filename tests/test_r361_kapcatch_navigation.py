@@ -23,12 +23,12 @@ def test_cached_or_ambiguous_github_scan_does_not_unlock_next():
 
 
 def test_source_inspection_completion_not_tied_to_manual_check_marker():
-    tree = ast.parse((ROOT / 'expert_profile_actions.py').read_text('utf-8'))
+    tree = ast.parse((ROOT / 'src/packaging/expert_profile_actions.py').read_text('utf-8'))
     owner = next(n for n in tree.body if isinstance(n, ast.ClassDef)
                  and n.name == 'ExpertProfileActionsMixin')
     method = next(n for n in owner.body if isinstance(n, ast.FunctionDef)
                   and n.name == '_on_profile_inspected')
-    source = ast.get_source_segment((ROOT / 'expert_profile_actions.py').read_text('utf-8'), method)
+    source = ast.get_source_segment((ROOT / 'src/packaging/expert_profile_actions.py').read_text('utf-8'), method)
     assert 'fresh_inspection_verified(' in source
     assert 'self._expert_source_checked_context = context' in source
     assert 'self._expert_source_checked_commit = self._expert_source_commit' in source

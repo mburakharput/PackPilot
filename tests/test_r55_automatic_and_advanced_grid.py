@@ -5,9 +5,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = "\n".join(
     (ROOT / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', *WINDOW_MIXINS, 'expert_stage_controls.py', 'main_page_builders.py')
+    for filename in ('main.py', *WINDOW_MIXINS, 'src/ui/expert_stage_controls.py', 'src/ui/main_page_builders.py')
 )
-STAGE = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+STAGE = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
 
 
 def test_automatic_selectors_match_source_geometry():

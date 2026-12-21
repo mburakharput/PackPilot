@@ -68,7 +68,7 @@ def test_invalid_candidate_is_rejected(tmp_path):
 
 
 def test_ui_preview_is_explicit_and_does_not_install():
-    source = Path(__file__).resolve().parents[1].joinpath('app_update_panel.py').read_text('utf-8')
+    source = Path(__file__).resolve().parents[1].joinpath('src/ui/app_update_panel.py').read_text('utf-8')
     assert "self.delta_preview_button.clicked.connect(self.preview_delta)" in source
     assert "DeltaPreviewWorker(self.root, self.delta_candidate, self)" in source
     assert "'delta-preview'" in source

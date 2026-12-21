@@ -13,7 +13,7 @@ def test_card_is_two_by_two_in_horizontal_and_stacked_modes():
     assert card_layout_for_width(750) == (False, 2)
     assert card_layout_for_width(440) == (False, 2)
     assert card_layout_for_width(400) == (False, 1)
-    panel = read('recovery_panel.py')
+    panel = read('src/ui/recovery_panel.py')
     assert 'project_actions.addWidget(cell, index // 2, index % 2)' in panel
     assert 'button.setFixedHeight(38)' not in panel or 'edit_button.setFixedHeight(38)' in panel
     for text in ('edit_button', 'self.repository_button', 'refresh_button', 'self.remove_project_button'):
@@ -27,7 +27,7 @@ def test_source_pr_is_independent_but_security_and_final_gates_remain():
     page = read_release_sources(__file__)
     from ui_contract_sources import read_window_sources
     main = read_window_sources(__file__)
-    pr = read('local_github_pr.py')
+    pr = read('src/github/local_github_pr.py')
     assert "self.host._local_to_github_pr(upload, source=source" in page
     assert 'Test Merkezi sonucu bu gönderimde doğrulanmaz' in page
     assert 'Test Merkezi sonucu bu gönderimde doğrulanmadı' in main
@@ -38,5 +38,5 @@ def test_source_pr_is_independent_but_security_and_final_gates_remain():
     # checks; assert the actual root-bound call used for preview and upload.
     assert pr.count('check_upload_safety(snapshot_files, root=snapshot)') >= 3
     assert 'verify_private_source_repository' in pr
-    assert 'def require_windows_test' in read('common_release_final.py')
-    assert 'def review(' in read('windows_install_test_gate.py')
+    assert 'def require_windows_test' in read('src/release/common_release_final.py')
+    assert 'def review(' in read('src/runner/windows_install_test_gate.py')

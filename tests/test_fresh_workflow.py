@@ -170,7 +170,7 @@ def test_delivered_windows_output_requires_fresh_receipt(tmp_path):
 
 def test_gui_generic_packaging_stages_source_in_managed_pipeline():
     root = Path(__file__).resolve().parents[1]
-    source = (root / 'main_workflow_actions.py').read_text(encoding='utf-8')
+    source = (root / 'src/ui/main_workflow_actions.py').read_text(encoding='utf-8')
     assert 'def _start_generic_package(' in source
     assert "source_args = ['--source', raw]" in source
     assert "source_args = ['--github', repository(raw)]" in source

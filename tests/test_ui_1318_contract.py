@@ -22,7 +22,7 @@ def test_common_header_and_stage_actions_reuse_existing_routes():
     assert 'self.recovery_panel.run(key)' in source
 
 def test_home_is_dashboard_not_second_package_form():
-    source = (ROOT / 'home_dashboard.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/ui/home_dashboard.py').read_text(encoding='utf-8')
     assert 'source_group.hide()' in source
     # Modern dashboard cards carry a description and an icon beside the route.
     # Verify the route rather than a retired two-field tuple layout.
@@ -36,7 +36,7 @@ def test_home_is_dashboard_not_second_package_form():
     assert 'seen.add(identity)' in source
 
 def test_history_statuses_are_localized_only_in_presentation():
-    source = (ROOT / 'operation_history_dialog.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/ui/operation_history_dialog.py').read_text(encoding='utf-8')
     assert "'completed': 'Tamamlandı'" in source
     assert "'failed': 'Başarısız'" in source
     assert "job['status'] != 'completed'" in source

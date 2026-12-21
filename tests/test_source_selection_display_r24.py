@@ -6,7 +6,7 @@ from source_path_display import SOURCE_PLACEHOLDER, format_source_selection
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = "\n".join(
     (ROOT / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', *WINDOW_MIXINS, 'main_page_builders.py', 'main_workflow_actions.py', 'source_drop_widgets.py')
+    for filename in ('main.py', *WINDOW_MIXINS, 'src/ui/main_page_builders.py', 'src/ui/main_workflow_actions.py', 'src/ui/source_drop_widgets.py')
 )
 
 

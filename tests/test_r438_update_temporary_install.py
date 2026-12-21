@@ -5,7 +5,7 @@ import ast
 ROOT = Path(__file__).resolve().parents[1]
 
 def test_no_directory_picker_or_arbitrary_download_location():
-    panel = (ROOT / 'app_update_panel.py').read_text(encoding='utf-8')
+    panel = (ROOT / 'src/ui/app_update_panel.py').read_text(encoding='utf-8')
     assert 'QFileDialog.getExistingDirectory' not in panel
     assert "Path(tempfile.gettempdir()) / 'PackPilot-Updates'" in panel
     assert "self._start('download', Path(tempfile.gettempdir())" in panel
@@ -27,13 +27,13 @@ def test_separate_install_approval_after_verified_download(monkeypatch, tmp_path
     view.download_button.setEnabled.assert_called_once_with(False)
     view.install.assert_not_called()
     timer.singleShot.assert_not_called()
-    panel = (ROOT / 'app_update_panel.py').read_text(encoding='utf-8')
+    panel = (ROOT / 'src/ui/app_update_panel.py').read_text(encoding='utf-8')
     assert 'QMessageBox.question(' in panel
     assert 'approved=True' in panel
     assert 'launch_managed_setup(' in panel
 
 def test_cleanup_waits_for_success_and_rechecks_download():
-    source = (ROOT / 'secure_update.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/release/secure_update.py').read_text(encoding='utf-8')
     fn = source.split('def launch_managed_setup(', 1)[1]
     assert 'verify_staged(policy_path, current_version, directory)' in fn
     assert 'verify_windows_pe(artifact)' in fn
@@ -49,5 +49,5 @@ def test_cleanup_waits_for_success_and_rechecks_download():
     assert 'cwd=str(temp_root)' in fn
 
 def test_sources_parse():
-    for name in ('secure_update.py', 'app_update_panel.py', 'main.py'):
+    for name in ('src/release/secure_update.py', 'src/ui/app_update_panel.py', 'main.py'):
         ast.parse((ROOT / name).read_text(encoding='utf-8'))

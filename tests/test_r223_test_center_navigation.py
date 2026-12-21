@@ -17,12 +17,12 @@ def test_expert_test_stage_renamed_without_changing_route_or_order():
     from navigation_structure import NAVIGATION_GROUPS
     expert = next(children for group, _, children in NAVIGATION_GROUPS if group == 'manual')
     assert ('expert-test', 'Proje Testleri') in expert
-    stages = read('expert_stage_layout.py') + '\n' + read('packpilot_core/ui/stage_chrome.py')
+    stages = read('src/ui/expert_stage_layout.py') + '\n' + read('packpilot_core/ui/stage_chrome.py')
     assert "(2, 'expert-test', 'Proje Testleri'" in stages
-    assert "'expert-test': 'Proje testlerini ve sonuçlarını incele.'" in read('expert_chooser_card.py')
+    assert "'expert-test': 'Proje testlerini ve sonuçlarını incele.'" in read('src/ui/expert_chooser_card.py')
 
 def test_chooser_matches_approved_expert_cards_and_reuses_existing_windows_center():
-    source = read('test_center_workspace.py')
+    source = read('src/ui/test_center_workspace.py')
     assert 'ExpertChooserCard(' in source
     assert 'expert_card_columns(' in source
     assert 'host._open_windows_test_center()' in source
@@ -32,28 +32,28 @@ def test_chooser_matches_approved_expert_cards_and_reuses_existing_windows_cente
     assert "host._mark_primary_navigation('test-center', route=route)" in source
 
 def test_existing_windows_test_center_remains_embedded():
-    source = read('integrated_tool_pages.py')
+    source = read('src/ui/integrated_tool_pages.py')
     assert 'WindowsTestCenterDialog(page)' in source
     assert 'tool.setWindowFlags(Qt.Widget)' in source
     assert 'page_layout.addWidget(scrollable_content(tool, page), 1)' in source
     assert 'tool.release_requested.connect' in source
 
 def test_navigation_opens_test_home_from_sidebar_not_expert_project_stage():
-    nav = read('navigation_controller.py')
+    nav = read('src/packaging/navigation_controller.py')
     assert "if group == 'test-center':" in nav
     assert 'open_test_center_overview(self)' in nav
     assert 'open_test_center_route(self, route)' in nav
     assert "group not in ('home', 'release-center', 'test-center')" in nav
 
 def test_no_automatic_test_execution_in_navigation():
-    source = read('test_center_workspace.py')
+    source = read('src/ui/test_center_workspace.py')
     for forbidden in ('tool.run_commands(', 'tool.start_independent(', 'tool.prepare(', 'subprocess.'):
         assert forbidden not in source
 
 
 def test_exact_eight_approved_test_groups_in_order():
     import ast
-    tree = ast.parse(read('test_center_workspace.py'))
+    tree = ast.parse(read('src/ui/test_center_workspace.py'))
     areas = next(n for n in tree.body if isinstance(n, ast.Assign) and any(isinstance(x, ast.Name) and x.id == 'TEST_AREAS' for x in n.targets))
     TEST_AREAS = ast.literal_eval(areas.value)
     expected = ('Kaynak Kod Testleri', 'Paket Testleri', 'Windows Testleri',
@@ -68,7 +68,7 @@ def test_exact_eight_approved_test_groups_in_order():
 
 
 def test_not_implemented_areas_do_not_fake_results_or_run_commands():
-    src = read('test_center_workspace.py')
+    src = read('src/ui/test_center_workspace.py')
     assert '_open_extra_check_area(host, route)' in src
     assert "('tests-ci', 'tests-performance', 'tests-release')" in src
     assert 'Kontrol tamamlanamadı:' in src

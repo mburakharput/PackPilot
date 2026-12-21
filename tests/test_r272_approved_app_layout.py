@@ -2,8 +2,8 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PANEL = (ROOT / 'recovery_panel.py').read_text('utf-8')
-THEME = (ROOT / 'theme_stylesheet.py').read_text('utf-8')
+PANEL = (ROOT / 'src/ui/recovery_panel.py').read_text('utf-8')
+THEME = (ROOT / 'src/ui/theme_stylesheet.py').read_text('utf-8')
 
 
 def test_compact_category_strip_not_full_width():

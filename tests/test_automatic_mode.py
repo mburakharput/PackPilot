@@ -5,13 +5,13 @@ ROOT = Path(__file__).resolve().parents[1]
 MAIN = "\n".join(
     (ROOT / filename).read_text(encoding="utf-8-sig")
     for filename in ('packpilot_core/ui/background_workers.py', 'packpilot_core/ui/automatic_mode_mixin.py',
-                     'packpilot_core/ui/settings_github_mixin.py', 'packpilot_core/ui/expert_source_mixin.py', 'main.py', 'expert_stage_controls.py', 'main_page_builders.py', 'release_workflow_actions.py', 'worker_event_handlers.py', 'worker_operation_start.py', 'worker_result_details.py')
+                     'packpilot_core/ui/settings_github_mixin.py', 'packpilot_core/ui/expert_source_mixin.py', 'main.py', 'src/ui/expert_stage_controls.py', 'src/ui/main_page_builders.py', 'src/release/release_workflow_actions.py', 'src/runner/worker_event_handlers.py', 'src/runner/worker_operation_start.py', 'src/runner/worker_result_details.py')
 )
-WORKER = (ROOT / 'worker_event_handlers.py').read_text(encoding='utf-8')
-PAGE = (ROOT / 'main_page_builders.py').read_text(encoding='utf-8')
-WORKFLOW = (ROOT / 'main_workflow_actions.py').read_text(encoding='utf-8')
-WORKER_START = (ROOT / 'worker_operation_start.py').read_text(encoding='utf-8')
-RESULT_DETAILS = (ROOT / 'worker_result_details.py').read_text(encoding='utf-8')
+WORKER = (ROOT / 'src/runner/worker_event_handlers.py').read_text(encoding='utf-8')
+PAGE = (ROOT / 'src/ui/main_page_builders.py').read_text(encoding='utf-8')
+WORKFLOW = (ROOT / 'src/ui/main_workflow_actions.py').read_text(encoding='utf-8')
+WORKER_START = (ROOT / 'src/runner/worker_operation_start.py').read_text(encoding='utf-8')
+RESULT_DETAILS = (ROOT / 'src/runner/worker_result_details.py').read_text(encoding='utf-8')
 
 
 def test_automatic_mode_is_default_and_persisted_separately_from_executor_mode():
@@ -91,7 +91,7 @@ def test_home_cards_route_to_existing_workflows():
         assert label in MAIN
     assert 'self._automatic_build, QStyle.SP_DialogSaveButton' in PAGE
     assert 'button.clicked.connect(handler)' in PAGE
-    assert "str(ROOT / 'recovery_cli.py'), 'import-package'" in MAIN
+    assert "str(ROOT / 'src/release/recovery_cli.py'), 'import-package'" in MAIN
     assert 'self._open_history_page(automatic=True)' in MAIN
     assert "QLabel('Hedef sürüm')" in MAIN
     assert 'self._suggest_version' in MAIN
@@ -121,7 +121,7 @@ def test_automatic_workflow_tracks_planned_stages_without_leaving_home():
 def test_worker_streams_workflow_stage_output_while_process_is_running():
     worker = MAIN.split('    def run(self):', 1)[1].split('class GitHubLoginWorker', 1)[0]
     from worker_launch_plan import prepare_worker_launch
-    launch_source = (Path(__file__).resolve().parents[1] / 'worker_launch_plan.py').read_text(encoding='utf-8')
+    launch_source = (Path(__file__).resolve().parents[1] / 'src/runner/worker_launch_plan.py').read_text(encoding='utf-8')
     assert "environment['PYTHONUNBUFFERED'] = '1'" in launch_source
     assert 'prepare_worker_launch(' in worker
     assert 'for message in process.stdout:' in worker

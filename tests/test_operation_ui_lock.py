@@ -4,8 +4,8 @@ from pathlib import Path
 SOURCE = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
 TREE = ast.parse(SOURCE)
 MAIN = next(n for n in TREE.body if isinstance(n, ast.ClassDef) and n.name == 'MainWindow')
-WORKER_SOURCE = (Path(__file__).resolve().parents[1] / 'worker_event_handlers.py').read_text(encoding='utf-8')
-LAUNCH_SOURCE = (Path(__file__).resolve().parents[1] / 'worker_operation_start.py').read_text(encoding='utf-8')
+WORKER_SOURCE = (Path(__file__).resolve().parents[1] / 'src/runner/worker_event_handlers.py').read_text(encoding='utf-8')
+LAUNCH_SOURCE = (Path(__file__).resolve().parents[1] / 'src/runner/worker_operation_start.py').read_text(encoding='utf-8')
 WORKER = next(n for n in ast.parse(WORKER_SOURCE).body if isinstance(n, ast.ClassDef) and n.name == 'WorkerEventHandlersMixin')
 
 

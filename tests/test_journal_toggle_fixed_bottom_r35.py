@@ -2,7 +2,7 @@
 from ui_contract_sources import read_window_sources
 from pathlib import Path
 
-MAIN = read_window_sources(__file__) + '\n' + (Path(__file__).resolve().parents[1] / 'operation_journal_setup.py').read_text(encoding='utf-8')
+MAIN = read_window_sources(__file__) + '\n' + (Path(__file__).resolve().parents[1] / 'src/ui/operation_journal_setup.py').read_text(encoding='utf-8')
 
 
 def test_toggle_is_below_journal_not_in_top_header():

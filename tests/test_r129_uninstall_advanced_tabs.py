@@ -3,8 +3,8 @@ from pathlib import Path
 import ast
 
 ROOT=Path(__file__).resolve().parents[1]
-SOURCE=(ROOT/'package_customization_panel.py').read_text(encoding='utf-8')
-RULES=(ROOT/'package_customization_rules.py').read_text(encoding='utf-8')
+SOURCE=(ROOT/'src/ui/package_customization_panel.py').read_text(encoding='utf-8')
+RULES=(ROOT/'src/packaging/package_customization_rules.py').read_text(encoding='utf-8')
 
 
 def test_tabs_are_separate_and_correctly_ordered():

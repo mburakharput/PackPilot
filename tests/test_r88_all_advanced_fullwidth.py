@@ -2,8 +2,8 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-STAGE = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
-STYLE = (ROOT / 'theme_stylesheet.py').read_text(encoding='utf-8')
+STAGE = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
+STYLE = (ROOT / 'src/ui/theme_stylesheet.py').read_text(encoding='utf-8')
 
 
 def test_every_advanced_stage_uses_full_width_headers():

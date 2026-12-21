@@ -38,7 +38,7 @@ def test_github_project_without_declared_source_version_can_continue():
 
 def test_config_button_is_stage_primary_and_legacy_action_advanced():
     root = Path(__file__).resolve().parents[1]
-    stages = (root / 'expert_stage_layout.py').read_text(encoding='utf-8')
+    stages = (root / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
     main = (root / 'packpilot_core/ui/expert_source_mixin.py').read_text(encoding='utf-8')
     assert "QPushButton('Yapılandırmayı doğrula')" in stages
     assert 'validate_button.clicked.connect(host._validate_expert_configuration)' in stages

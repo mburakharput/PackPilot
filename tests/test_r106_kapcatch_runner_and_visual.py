@@ -54,8 +54,8 @@ def test_managed_recipe_uses_exactly_one_isolated_env(tmp_path, monkeypatch):
 
 def test_crisp_stage_check_and_footer_hover_contract():
     root = Path(__file__).resolve().parents[1]
-    stage = (root / 'stage_status_label.py').read_text(encoding='utf-8')
-    theme = (root / 'theme_stylesheet.py').read_text(encoding='utf-8')
+    stage = (root / 'src/ui/stage_status_label.py').read_text(encoding='utf-8')
+    theme = (root / 'src/ui/theme_stylesheet.py').read_text(encoding='utf-8')
     assert 'check = QPainterPath()' in stage
     assert 'painter.drawPath(check)' in stage
     assert 'glyph_pen.setCapStyle(Qt.RoundCap)' in stage

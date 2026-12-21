@@ -4,9 +4,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ("\n".join((
     read_window_sources(__file__),
-    (ROOT / 'expert_stage_controls.py').read_text(encoding="utf-8"),
+    (ROOT / 'src/ui/expert_stage_controls.py').read_text(encoding="utf-8"),
 )))
-WORKER = (ROOT / "worker_event_handlers.py").read_text(encoding="utf-8")
+WORKER = (ROOT / "src/runner/worker_event_handlers.py").read_text(encoding="utf-8")
 
 def test_source_buttons_side_by_side_at_normal_compact_width():
     assert 'source_actions.addWidget(action, 0, index)' in SOURCE
@@ -27,5 +27,5 @@ def test_results_stay_in_compact_journal_and_keep_detailed_bottom_log():
 def test_soft_theme_matched_dropdown_arrows_present():
     for theme in ("dark", "light"):
         assert (ROOT / "assets" / f"combo-chevron-{theme}.png").is_file()
-    assert "QComboBox::down-arrow" in (ROOT / 'theme_stylesheet.py').read_text(encoding='utf-8')
+    assert "QComboBox::down-arrow" in (ROOT / 'src/ui/theme_stylesheet.py').read_text(encoding='utf-8')
     assert "combo_arrow" in SOURCE

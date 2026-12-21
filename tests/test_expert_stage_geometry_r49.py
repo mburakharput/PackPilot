@@ -5,9 +5,9 @@ import ast
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = "\n".join(
     (ROOT / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', 'main_page_builders.py')
+    for filename in ('main.py', 'src/ui/main_page_builders.py')
 )
-STAGES = (ROOT / 'expert_stage_layout.py').read_text('utf-8')
+STAGES = (ROOT / 'src/ui/expert_stage_layout.py').read_text('utf-8')
 
 
 def test_stage_two_reference_is_exact():

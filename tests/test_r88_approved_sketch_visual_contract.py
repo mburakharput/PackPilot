@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_all_seven_expert_stage_captions_preserve_routes():
-    source = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
     assert "compact_names = ('Kaynak', 'Proje', 'Paket ayarı', 'Test', 'Derleme'," in source
     assert "'Paketleme', 'İmza', 'Yayın')" in source
     assert "caption.setObjectName('expertStageProgressCaption')" in source
@@ -37,7 +37,7 @@ def test_release_chooser_and_hubs_share_visual_headings():
 
 
 def test_dark_and_light_styles_use_theme_tokens():
-    source = (ROOT / 'theme_stylesheet.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/ui/theme_stylesheet.py').read_text(encoding='utf-8')
     for selector in ('expertStageProgressCaption', 'releaseChooserHeading', 'releaseChooserSubtitle'):
         assert selector in source
     assert 'color: {foreground}' in source

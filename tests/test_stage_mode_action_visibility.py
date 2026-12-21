@@ -4,9 +4,9 @@ from pathlib import Path
 
 SOURCE = "\n".join(
     (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', *WINDOW_MIXINS, 'expert_stage_controls.py', 'main_workflow_actions.py')
+    for filename in ('main.py', *WINDOW_MIXINS, 'src/ui/expert_stage_controls.py', 'src/ui/main_workflow_actions.py')
 )
-STAGE = (Path(__file__).resolve().parents[1] / 'expert_stage_layout.py').read_text(encoding='utf-8')
+STAGE = (Path(__file__).resolve().parents[1] / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
 
 
 def test_runner_tools_are_grouped_with_build_not_test():

@@ -2,7 +2,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-LAYOUT = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+LAYOUT = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
 
 
 def test_config_tool_lookup_checks_moved_advanced_widget():

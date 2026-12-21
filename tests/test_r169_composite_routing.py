@@ -11,7 +11,7 @@ def test_composites_require_source_owned_recipe():
 
 
 def test_expert_preview_no_longer_names_one_app():
-    source = Path(__file__).resolve().parents[1].joinpath('main_workflow_actions.py').read_text(encoding='utf-8')
+    source = Path(__file__).resolve().parents[1].joinpath('src/ui/main_workflow_actions.py').read_text(encoding='utf-8')
     assert 'Kapcatch Windows tarifi çalıştırılır' not in source
     assert 'Çok bileşenli Windows derleme tarifi' in source
 

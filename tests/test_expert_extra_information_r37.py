@@ -4,7 +4,7 @@ import ast
 
 MAIN = "\n".join(
     (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', 'main_page_builders.py')
+    for filename in ('main.py', 'src/ui/main_page_builders.py')
 )
 
 def test_extra_fields_reuse_bound_inputs_and_are_collapsible():

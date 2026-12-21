@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_topbar_replaces_duplicate_settings_with_status():
     main = (read_window_sources(__file__) + '\n'
-            + (ROOT / 'main_window_chrome.py').read_text(encoding='utf-8'))
+            + (ROOT / 'src/ui/main_window_chrome.py').read_text(encoding='utf-8'))
     assert "self.system_status_button = QPushButton('Sistem Durumu')" in main
     assert 'heading_row.addWidget(self.system_status_button)' in main
     assert "self.settings_button.hide()" in main
@@ -16,8 +16,8 @@ def test_topbar_replaces_duplicate_settings_with_status():
 
 def test_sidebar_update_checks_existing_signed_update_panel():
     main = (read_window_sources(__file__) + '\n'
-            + (ROOT / 'main_page_builders.py').read_text(encoding='utf-8') + '\n'
-            + (ROOT / 'main_navigation_workspace.py').read_text(encoding='utf-8'))
+            + (ROOT / 'src/ui/main_page_builders.py').read_text(encoding='utf-8') + '\n'
+            + (ROOT / 'src/ui/main_navigation_workspace.py').read_text(encoding='utf-8'))
     assert "self.sidebar_version_label = QLabel('Sürüm ' + self._installed_version())" in main
     assert "self.sidebar_update_button = QPushButton('')" in main
     assert 'self.sidebar_update_button.setFixedSize(30, 30)' in main
@@ -28,7 +28,7 @@ def test_sidebar_update_checks_existing_signed_update_panel():
     assert 'self.app_update_panel.status_changed.connect(self._sidebar_update_status_changed)' in main
 
 def test_dashboard_navigation_icons_match_destinations():
-    dashboard = (ROOT / 'home_dashboard.py').read_text(encoding='utf-8')
+    dashboard = (ROOT / 'src/ui/home_dashboard.py').read_text(encoding='utf-8')
     assert "('Otomatik Mod', 'Hızlı ve sihirbaz destekli paketleme.', 'automatic', '#247BD5', 'automatic')" in dashboard
     assert "('Uzman Modu', 'Yedi aşamayı ayrıntılı yönetin.', 'manual', '#755CE3', 'manual')" in dashboard
     assert "('Yayın Merkezi', 'release-center', host._open_release_center)" in dashboard
@@ -36,7 +36,7 @@ def test_dashboard_navigation_icons_match_destinations():
     assert "self.dashboard_page.refresh_navigation_icons(dark)" in read_window_sources(__file__)
 
 def test_settings_mark_is_refined_and_theme_aware():
-    icons = (ROOT / 'navigation_icons.py').read_text(encoding='utf-8')
+    icons = (ROOT / 'src/ui/navigation_icons.py').read_text(encoding='utf-8')
     assert "'settings': '<path d=" in icons
     assert 'circle cx=\"13\" cy=\"6\"' in icons
     assert "color = '#E6AD36' if selected" in icons

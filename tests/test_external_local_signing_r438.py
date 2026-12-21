@@ -83,7 +83,7 @@ def test_external_sign_prompt_has_editable_filename_suggestion():
 def test_external_sign_operation_uses_validated_identity_without_registered_app():
     """An imported package must not be blocked by the registered-app selector."""
     main = read_window_sources(__file__)
-    operation = (Path(__file__).resolve().parents[1] / 'worker_operation_start.py').read_text(encoding='utf-8-sig')
+    operation = (Path(__file__).resolve().parents[1] / 'src/runner/worker_operation_start.py').read_text(encoding='utf-8-sig')
     assert "'Dış paketin yalnızca yerel Ed25519 imzalanması'," in main
     assert 'workflow_stages=EXTERNAL_SIGN_STAGES, release_app=app)' in main
     assert 'if not (generic or tool_diagnostics or release_app) and not self._require_application():' in operation

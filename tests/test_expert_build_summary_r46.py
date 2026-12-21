@@ -22,7 +22,7 @@ def test_unknown_fields_remain_unknown():
 
 
 def test_ui_keeps_existing_build_handler_and_navigation():
-    content = (Path(__file__).resolve().parents[1] / 'expert_stage_layout.py').read_text(encoding='utf-8')
+    content = (Path(__file__).resolve().parents[1] / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
     assert "3: ('build',)" in content
     assert "'expert-build': ('Kaynak sürümü', 'Hedef paket sürümü', 'Teknoloji', 'Giriş dosyası', 'Derleme tarifi', 'Derleme durumu')" in content
     assert 'host._navigation_activate_route(r)' in content

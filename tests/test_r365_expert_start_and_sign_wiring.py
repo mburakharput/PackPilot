@@ -35,7 +35,7 @@ def test_automatic_tests_start_locally_without_draft_preflight():
 
 
 def test_verified_signer_enforces_current_context_and_digest():
-    source = (ROOT / 'expert_verified_signing.py').read_text('utf-8')
+    source = (ROOT / 'src/signing/expert_verified_signing.py').read_text('utf-8')
     assert "_expert_build_verified_context" in source
     assert "_expert_build_verified_commit" in source
     assert "verified_result_receipt(result)" in source

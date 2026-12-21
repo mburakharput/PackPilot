@@ -77,11 +77,11 @@ def test_new_sidebar_and_release_center_are_connected():
     root = Path(__file__).resolve().parents[1]
     main = "\n".join(
         (root / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', 'main_navigation_workspace.py')
+        for filename in ('main.py', 'src/ui/main_navigation_workspace.py')
     )
-    panel = (root / 'release_center_panel.py').read_text('utf-8')
+    panel = (root / 'src/ui/release_center_panel.py').read_text('utf-8')
     assert "'release-center': self._open_release_center" in main
-    assert "('release-center', 'Yayın Merkezi'" in (root / 'navigation_structure.py').read_text('utf-8')
+    assert "('release-center', 'Yayın Merkezi'" in (root / 'src/packaging/navigation_structure.py').read_text('utf-8')
     assert 'self.release_center_panel = ReleaseCenterPanel(' in main
     assert 'self.host._create_release_draft' in panel
     assert 'self.host._publish_release_job' in panel

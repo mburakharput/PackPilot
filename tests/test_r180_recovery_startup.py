@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 def test_recovery_items_initialized_before_first_selection_callback():
-    source = Path(__file__).resolve().parents[1] / "recovery_panel.py"
+    source = Path(__file__).resolve().parents[1] / "src/ui/recovery_panel.py"
     module = ast.parse(source.read_text(encoding="utf-8"))
     panel = next(node for node in module.body if isinstance(node, ast.ClassDef) and node.name == "RecoveryPanel")
     init = next(node for node in panel.body if isinstance(node, ast.FunctionDef) and node.name == "__init__")
@@ -22,5 +22,5 @@ def test_recovery_items_initialized_before_first_selection_callback():
 
 
 def test_first_empty_selection_is_safe():
-    source = (Path(__file__).resolve().parents[1] / "recovery_panel.py").read_text(encoding="utf-8")
+    source = (Path(__file__).resolve().parents[1] / "src/ui/recovery_panel.py").read_text(encoding="utf-8")
     assert "self.items = []" in source

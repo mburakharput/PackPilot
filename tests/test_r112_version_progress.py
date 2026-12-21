@@ -26,9 +26,9 @@ def test_windows_metadata_retains_display_version_with_numeric_filever(tmp_path)
 
 
 def test_expert_progress_uses_success_exit_code_and_vectors():
-    layout = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
+    layout = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
     # Actual test success comes from the source/commit-bound evidence gate.
-    gate = (ROOT / 'expert_stage_gate.py').read_text(encoding='utf-8')
+    gate = (ROOT / 'src/packaging/expert_stage_gate.py').read_text(encoding='utf-8')
     from core_workflow_evidence import classify_test, TestState
     assert classify_test(0) is TestState.PASSED
     assert classify_test(False) is TestState.FAILED
@@ -44,5 +44,5 @@ def test_expert_progress_uses_success_exit_code_and_vectors():
 
 
 def test_source_owned_recipe_preserves_explicit_version():
-    source = (ROOT / 'generic_exe.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/packaging/generic_exe.py').read_text(encoding='utf-8')
     assert "args.version = args.version or custom_recipe['version']" in source

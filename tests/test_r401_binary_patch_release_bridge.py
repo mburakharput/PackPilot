@@ -74,11 +74,11 @@ def test_missing_explicit_build_confirmation(tmp_path):
 
 
 def test_gui_has_local_only_build_entry_and_shared_cli():
-    panel = Path(__file__).resolve().parents[1] / 'release_center_panel.py'
+    panel = Path(__file__).resolve().parents[1] / 'src/ui/release_center_panel.py'
     from ui_contract_sources import read_release_sources
     text = read_release_sources(__file__)
     assert 'binary_patch_build_button' in text
     assert 'from local_binary_patch_ui import build_local_binary_patch_exe' in text
-    ui = (panel.parent / 'local_binary_patch_ui.py').read_text(encoding='utf-8')
+    ui = (panel.parent / 'src/signing/local_binary_patch_ui.py').read_text(encoding='utf-8')
     assert "'--confirm-local-build'" in ui
     assert 'host._launch' in ui

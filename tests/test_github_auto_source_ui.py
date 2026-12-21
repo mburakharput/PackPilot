@@ -5,7 +5,7 @@ import ast
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = '\n'.join((ROOT / name).read_text(encoding='utf-8') for name in
-                   ('main.py', *WINDOW_MIXINS, 'source_tool_controls.py', 'main_workflow_actions.py'))
+                   ('main.py', *WINDOW_MIXINS, 'src/ui/source_tool_controls.py', 'src/ui/main_workflow_actions.py'))
 TREE = ast.parse(SOURCE)
 
 
@@ -25,7 +25,7 @@ def test_controls_do_not_require_local_source_folder():
     for name in ('_start', '_check_registered_source'):
         code = method(name)
         assert 'self._check_expert_source()' in code
-        assert 'workflow.py' not in code
+        assert 'src/release/workflow.py' not in code
 
 
 def test_internal_destination_is_separate_per_project():

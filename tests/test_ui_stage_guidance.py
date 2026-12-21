@@ -2,7 +2,7 @@ from ui_contract_sources import read_window_sources
 from pathlib import Path
 
 SOURCE = read_window_sources(__file__)
-STAGES = (Path(__file__).resolve().parents[1] / 'expert_stage_layout.py').read_text(encoding='utf-8')
+STAGES = (Path(__file__).resolve().parents[1] / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
 STAGES += (Path(__file__).resolve().parents[1] / 'packpilot_core/ui/stage_chrome.py').read_text(encoding='utf8')
 
 

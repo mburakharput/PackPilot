@@ -2,8 +2,8 @@
 from pathlib import Path
 SRC=("\n".join((
     (Path(__file__).resolve().parents[1]/'main.py').read_text(encoding='utf-8'),
-    (Path(__file__).resolve().parents[1]/'expert_stage_controls.py').read_text(encoding='utf-8'),
-    (Path(__file__).resolve().parents[1]/'operation_journal_setup.py').read_text(encoding='utf-8'),
+    (Path(__file__).resolve().parents[1]/'src/ui/expert_stage_controls.py').read_text(encoding='utf-8'),
+    (Path(__file__).resolve().parents[1]/'src/ui/operation_journal_setup.py').read_text(encoding='utf-8'),
 )))
 
 

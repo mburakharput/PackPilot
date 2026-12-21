@@ -1,7 +1,7 @@
 """The selected state uses one consistent darker blue throughout the application."""
 from pathlib import Path
 
-SRC = (Path(__file__).resolve().parents[1] / 'theme_stylesheet.py').read_text(encoding='utf-8')
+SRC = (Path(__file__).resolve().parents[1] / 'src/ui/theme_stylesheet.py').read_text(encoding='utf-8')
 
 def test_theme_accents_share_dark_reference_blue():
     # Theme values are now centralized; assert both palettes preserve the

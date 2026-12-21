@@ -31,28 +31,28 @@ def test_real_outcomes_and_completed_count_are_not_pass_count(capsys):
 
 def test_project_build_pytest_stops_on_first_failure_and_keeps_raw_details():
     source = '\n'.join((ROOT / name).read_text(encoding='utf-8') for name in
-                       ('generic_exe.py','packpilot_core/adapters/python_builder.py','packpilot_core/adapters/planned_builder.py'))
+                       ('src/packaging/generic_exe.py','packpilot_core/adapters/python_builder.py','packpilot_core/adapters/planned_builder.py'))
     assert "'--maxfail=1', 'tests'" in source
     assert "pytest_args.append('--maxfail=1')" in source
     assert "command = [*command, '--maxfail=1']" in source
     assert "on_line=lambda line: None" in source  # streaming relay prints all raw child lines
-    assert 'print(line, end=' in (ROOT / 'process_tree.py').read_text(encoding='utf-8')
+    assert 'print(line, end=' in (ROOT / 'src/runner/process_tree.py').read_text(encoding='utf-8')
 
 
 def test_gui_consumes_real_pytest_progress_without_changing_compact_journal():
-    worker = (ROOT / 'main_workflow_actions.py').read_text(encoding='utf-8')
+    worker = (ROOT / 'src/ui/main_workflow_actions.py').read_text(encoding='utf-8')
     main = (ROOT / 'packpilot_core/ui/journal_progress_mixin.py').read_text(encoding='utf-8') + (ROOT / 'main.py').read_text(encoding='utf-8')
     assert "self._test_progress_snapshot = measured.copy()" in worker
     assert "Testler: {snapshot[" in main or "Testler: {measured[" in worker
     assert "if model.stage == 2" in main
     assert "self._test_progress_snapshot = None" in main
-    assert "self._test_progress_snapshot = None" in (ROOT / 'worker_operation_start.py').read_text(encoding='utf-8')
+    assert "self._test_progress_snapshot = None" in (ROOT / 'src/runner/worker_operation_start.py').read_text(encoding='utf-8')
     assert "self.journal_stage_panel.setVisible(compact_stages)" in main
 
 
 def test_test_center_policy_is_independent_of_build_failure_policy():
-    center = (ROOT / 'test_center_runner.py').read_text(encoding='utf-8')
-    panel = (ROOT / 'test_center_panel.py').read_text(encoding='utf-8')
+    center = (ROOT / 'src/packaging/test_center_runner.py').read_text(encoding='utf-8')
+    panel = (ROOT / 'src/ui/test_center_panel.py').read_text(encoding='utf-8')
     assert 'continue_on_failure: bool = False' in center
     assert 'if not request.continue_on_failure:' in center
     assert "command.append('--maxfail=1')" in center

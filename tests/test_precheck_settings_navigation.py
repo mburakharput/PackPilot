@@ -2,8 +2,8 @@ from ui_contract_sources import read_window_sources
 from pathlib import Path
 
 SOURCE = read_window_sources(__file__)
-PRECHECK = (Path(__file__).resolve().parents[1] / 'precheck_panel_actions.py').read_text(encoding='utf-8')
-QSS = (Path(__file__).resolve().parents[1] / 'theme_stylesheet.py').read_text(encoding='utf-8')
+PRECHECK = (Path(__file__).resolve().parents[1] / 'src/ui/precheck_panel_actions.py').read_text(encoding='utf-8')
+QSS = (Path(__file__).resolve().parents[1] / 'src/ui/theme_stylesheet.py').read_text(encoding='utf-8')
 
 
 def test_precheck_tools_button_opens_tools_tab():

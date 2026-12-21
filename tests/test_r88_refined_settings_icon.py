@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_settings_icon_uses_three_balanced_slider_knobs():
-    source = (ROOT / 'navigation_icons.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/ui/navigation_icons.py').read_text(encoding='utf-8')
     assert "'settings': '<path d=" in source
     assert 'circle cx="13" cy="6"' in source
     assert 'circle cx="8" cy="12"' in source

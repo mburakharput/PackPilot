@@ -1,6 +1,6 @@
 """Ensure the package folder helper is not stretched by the form layout."""
 from pathlib import Path
-STAGE = (Path(__file__).resolve().parents[1] / "expert_stage_layout.py").read_text(encoding="utf-8")
+STAGE = (Path(__file__).resolve().parents[1] / "src/ui/expert_stage_layout.py").read_text(encoding="utf-8")
 
 def test_folder_helper_is_short_and_not_stretched():
     assert "browse = QPushButton('Seç…')" in STAGE

@@ -2,14 +2,14 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-STAGES = (ROOT / 'expert_stage_layout.py').read_text(encoding='utf-8')
-PANEL = (ROOT / 'package_customization_panel.py').read_text(encoding='utf-8')
+STAGES = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
+PANEL = (ROOT / 'src/ui/package_customization_panel.py').read_text(encoding='utf-8')
 
 
 def test_customization_is_stage_three_and_test_center_is_stage_four():
     # The eight-stage bar now derives completion from source-bound evidence,
     # not from legacy numbered conditions hardcoded in the widget.
-    gate = (ROOT / 'expert_stage_gate.py').read_text(encoding='utf-8')
+    gate = (ROOT / 'src/packaging/expert_stage_gate.py').read_text(encoding='utf-8')
     from expert_stage_gate import ORDER
     from core_workflow_evidence import ROUTES
     assert ORDER is ROUTES

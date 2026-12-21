@@ -4,8 +4,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ("\n".join((
     read_window_sources(__file__),
-    (ROOT / 'main_page_builders.py').read_text(encoding="utf-8"),
-    (ROOT / 'main_window_chrome.py').read_text(encoding="utf-8"),
+    (ROOT / 'src/ui/main_page_builders.py').read_text(encoding="utf-8"),
+    (ROOT / 'src/ui/main_window_chrome.py').read_text(encoding="utf-8"),
 )))
 
 

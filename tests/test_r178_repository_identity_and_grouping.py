@@ -61,7 +61,7 @@ def test_preview_reads_extension_type_and_icon_at_commit(monkeypatch):
 
 
 def test_compact_grouped_registry_uses_no_baked_in_apps():
-    source = (Path(__file__).resolve().parents[1] / 'recovery_panel.py').read_text(encoding='utf-8')
+    source = (Path(__file__).resolve().parents[1] / 'src/ui/recovery_panel.py').read_text(encoding='utf-8')
     assert "p['name'].casefold()" in source
     assert "title = 'Eklentiler' if group_key == 'extension' else 'Windows uygulamaları'" in source
     assert 'heading.setFlags(Qt.NoItemFlags)' in source

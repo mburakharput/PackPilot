@@ -59,7 +59,7 @@ def test_no_code_execution(tmp_path):
 
 
 def test_source_gate_is_wired():
-    src = (Path(__file__).resolve().parents[1] / 'generic_exe.py').read_text(encoding='utf-8')
+    src = (Path(__file__).resolve().parents[1] / 'src/packaging/generic_exe.py').read_text(encoding='utf-8')
     assert 'SOURCE_RESOURCE_AUDIT=' in src
     assert "resource_report['declared_resources_missing']" in src
     assert "SOURCE_RESOURCE_REVIEW_REQUIRED=" in src
