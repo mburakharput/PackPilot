@@ -25,7 +25,7 @@ PACKAGE_SCHEMA = 2
 # Never offer a schema-2 snapshot to the existing flat 1.3.24 Setup.
 # A new full Setup with this bootstrap is required before enabling it.
 PACKAGE_MIN_RUNTIME = '1.3.25'
-PACKAGE_ROOTS = ('packpilot_core', 'src')
+PACKAGE_ROOTS = ('packpilot_core',)
 MAX_EXPANDED = 64 * 1024 * 1024
 MAX_ARCHIVE = 32 * 1024 * 1024
 MAX_FILES = 1200
@@ -65,7 +65,6 @@ def _valid_code_path(name, schema):
         return (name.casefold() not in {item.casefold() for item in EXCLUDED}
                 and name[:-3].casefold() not in PACKAGE_ROOTS)
     return (schema == PACKAGE_SCHEMA and parts[0] in PACKAGE_ROOTS
-            and parts[-1].casefold() not in {item.casefold() for item in EXCLUDED}
             and len(parts) <= 8
             and all(re.fullmatch(r'[a-zA-Z_][a-zA-Z0-9_]*', part) and part != '__pycache__'
                     for part in parts[:-1]))
@@ -135,10 +134,7 @@ def package_python_files(source):
                 continue
             if '__init__.py' not in python_files:
                 raise ValueError('Python paketinde __init__.py eksik')
-            excluded_cf = {item.casefold() for item in EXCLUDED}
             for filename in sorted(python_files):
-                if filename.casefold() in excluded_cf:
-                    continue
                 file = no_links(folder / filename)
                 relative = file.relative_to(source).as_posix()
                 if not _valid_code_path(relative, PACKAGE_SCHEMA) or not file.is_file():

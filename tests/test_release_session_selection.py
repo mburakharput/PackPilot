@@ -4,7 +4,7 @@ from pathlib import Path
 
 SOURCE = "\n".join(
     (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', *WINDOW_MIXINS, 'src/publishing/release_workflow_actions.py')
+    for filename in ('main.py', *WINDOW_MIXINS, 'src/release/release_workflow_actions.py')
 )
 
 
@@ -29,7 +29,7 @@ def test_release_requires_explicit_approval_and_signature_continuity():
     assert 'ask_publication_approval(self, exact_approval)' in SOURCE
     assert "'--approval', typed" in SOURCE
     assert "['--first-release'] if first_release else []" in SOURCE
-    final = (Path(__file__).resolve().parents[1] / 'src/publishing/common_release_final.py').read_text(encoding='utf-8')
+    final = (Path(__file__).resolve().parents[1] / 'src/release/common_release_final.py').read_text(encoding='utf-8')
     assert 'review(data, trusted_public_key)' in final
     assert 'verify_previous(data, trusted_public_key' in final
     assert 'require_first_release(' in final

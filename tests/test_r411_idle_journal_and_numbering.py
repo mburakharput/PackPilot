@@ -14,7 +14,7 @@ def test_expert_navigation_keeps_journal_closed_without_preview_stages():
 
 
 def test_stage_title_is_not_prefixed_with_its_painted_number():
-    source = (ROOT / "src/publishing/workflow_substep_journal.py").read_text(encoding="utf-8")
+    source = (ROOT / "src/release/workflow_substep_journal.py").read_text(encoding="utf-8")
     assert "widget.setText(item['title'])" in source
     assert "widget.setProperty('stageTitle', item['title'])" in source
     assert "widget.setText(f'{index + 1:02d}" not in source
@@ -27,7 +27,7 @@ def test_empty_ledger_does_not_count_as_running():
     assert not ledger.events
     for route in ACTIVITIES:
         assert all(row['status'] in ('Bekliyor', 'İşlem bekleniyor') for row in ledger.rows(route))
-    source = (ROOT / "src/publishing/workflow_substep_journal.py").read_text(encoding="utf-8")
+    source = (ROOT / "src/release/workflow_substep_journal.py").read_text(encoding="utf-8")
     assert "if not any(event_route == route for event_route, _ in ledger.events)" in source
 
 
@@ -51,7 +51,7 @@ def test_source_specific_steps_do_not_claim_same_tasks():
     assert all(r['status'] == 'Bekliyor' for r in github + local)
 
 def test_source_rendering_requires_source_bound_events_not_other_stage_history():
-    source = (ROOT / 'src/publishing/workflow_substep_journal.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/release/workflow_substep_journal.py').read_text(encoding='utf-8')
     assert 'any(event_route == route for event_route, _ in ledger.events)' in source
     assert 'rows = source_activity_rows(rows, context[1])' in source
     ledger = SubstepLedger()

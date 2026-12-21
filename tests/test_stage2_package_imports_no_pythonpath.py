@@ -10,9 +10,9 @@ def test_core_services_adapters_and_build_entrypoint_import_without_pythonpath()
     env.pop('PYTHONPATH', None)
     code = r'''
 import importlib, pkgutil
+import generic_exe
 import packpilot_core.services as services
 import packpilot_core.adapters as adapters
-import generic_exe
 for package in (services, adapters):
     for item in pkgutil.iter_modules(package.__path__):
         importlib.import_module(f"{package.__name__}.{item.name}")

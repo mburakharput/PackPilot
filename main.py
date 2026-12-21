@@ -771,7 +771,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         if QMessageBox.question(self, 'Hazır paketten GitHub taslağına devam onayı', question,
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
-        self._launch([sys.executable, str(ROOT / 'src' / 'publishing' / 'ready_package_pipeline.py'),
+        self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'ready_package_pipeline.py'),
             '--artifact', pending['artifact'], '--app', pending['app'],
             '--expected-version', version, '--jobs', str(ROOT / 'Jobs'),
             '--config', str(SIGNING_SETTINGS), '--trusted-key', key, '--approve-draft'],
@@ -943,7 +943,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         if not accepted or label not in labels:
             return
         app = APPLICATIONS[self.app_choice.currentText()]
-        command = [sys.executable, str(ROOT / 'src' / 'publishing' / 'version_suggestion_cli.py'), app, labels[label]]
+        command = [sys.executable, str(ROOT / 'src' / 'release' / 'version_suggestion_cli.py'), app, labels[label]]
         self._launch(command, 'Son kararlı sürüm önerisi (sonuç işlem günlüğünde)')
 
 
@@ -1163,8 +1163,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
             self.app_choice.addItem('Eklenti seç...' if category == 'Chrome / Edge Eklentileri' else 'Uygulama seç...')
             self.app_choice.setIconSize(QSize(18, 18))
             default_kind = 'extension' if category == 'Chrome / Edge Eklentileri' else 'windows'
-            from app_badges import app_sort_key
-            for project_name, project_id in sorted(CATEGORIES.get(category, {}).items(), key=lambda item: app_sort_key(item[0])):
+            for project_name, project_id in CATEGORIES.get(category, {}).items():
                 meta = self.project_meta.get(project_id, {'kind': default_kind, 'logo': None})
                 icon = make_app_icon(project_name, project_id, kind=meta.get('kind', default_kind), logo_path=meta.get('logo'))
                 self.app_choice.addItem(icon, project_name)
@@ -1651,7 +1650,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
             return
-        self._launch([sys.executable, str(ROOT / 'src' / 'publishing' / 'release_job_cli.py'), 'link-review',
+        self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'release_job_cli.py'), 'link-review',
                       '--job', str(path), '--app', owner['app'], '--review-directory', folder],
                      'İnceleme kanıtlarını yönetilen yayın adayına bağla (imza/yayın YOK)')
 
@@ -1667,7 +1666,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         except (ValueError, OSError, KeyError) as exc:
             QMessageBox.warning(self, 'Sonraki güvenli adım', str(exc))
             return
-        self._launch([sys.executable, str(ROOT / 'src' / 'publishing' / 'release_job_cli.py'), 'evidence-next',
+        self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'release_job_cli.py'), 'evidence-next',
                       '--job', str(path), '--app', owner['app']],
                      'Eksik kanıtları ve sonraki güvenli adımı göster (imza/yayın YOK)')
 

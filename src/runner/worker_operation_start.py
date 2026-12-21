@@ -52,8 +52,8 @@ def start_operation(self, command, description, *, worker_class, workflow_stages
         from safe_cancel_policy import can_cancel
         self._current_cancel_allowed = can_cancel(command, ROOT)
         self._workflow_cancel_file = None
-        if len(command) > 1 and Path(str(command[1])) in {ROOT / 'src' / 'publishing' / 'workflow.py', ROOT / 'src' / 'publishing' / 'local_delivery.py', ROOT / 'src' / 'packaging' / 'generic_exe.py',
-                                                        ROOT / 'src' / 'publishing' / 'automatic_draft_pipeline.py', ROOT / 'src' / 'publishing' / 'ready_package_pipeline.py'}:
+        if len(command) > 1 and Path(str(command[1])) in {ROOT / 'src' / 'release' / 'workflow.py', ROOT / 'src' / 'release' / 'local_delivery.py', ROOT / 'src' / 'packaging' / 'generic_exe.py',
+                                                        ROOT / 'src' / 'release' / 'automatic_draft_pipeline.py', ROOT / 'src' / 'release' / 'ready_package_pipeline.py'}:
             import uuid
             self._workflow_cancel_file = OPERATION_STATE / ('cancel-' + uuid.uuid4().hex)
             command = list(command) + ['--cancel-file', str(self._workflow_cancel_file)]

@@ -30,7 +30,7 @@ def method_body(name):
                  ('src/packaging/generic_package_page.py', 'GenericPackagePageMixin'),
                  ('src/runner/worker_event_handlers.py', 'WorkerEventHandlersMixin'),
                  ('src/packaging/expert_profile_actions.py', 'ExpertProfileActionsMixin'),
-                 ('src/publishing/release_workflow_actions.py', 'ReleaseWorkflowActionsMixin')]
+                 ('src/release/release_workflow_actions.py', 'ReleaseWorkflowActionsMixin')]
     for filename, owner in locations:
         source = (ROOT / filename).read_text(encoding='utf-8')
         tree = ast.parse(source)

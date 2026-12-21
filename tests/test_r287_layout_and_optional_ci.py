@@ -46,5 +46,5 @@ def test_optional_ci_never_weakens_publishing_gate():
     assert assess_pr(dict(state='OPEN', isDraft=False, mergeable='MERGEABLE',
                           statusCheckRollup=[{'name': 'build', 'status': 'IN_PROGRESS'}])) == (True, [])
     assert not assess_pr(dict(state='OPEN', isDraft=True, mergeable='MERGEABLE'))[0]
-    assert 'def require_windows_test' in source('src/publishing/common_release_final.py')
+    assert 'def require_windows_test' in source('src/release/common_release_final.py')
     assert 'def review(' in source('src/runner/windows_install_test_gate.py')

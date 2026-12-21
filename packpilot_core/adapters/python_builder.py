@@ -312,15 +312,12 @@ def python_build(args, work, source, entry, *, payload_only=False, spec=None):
             command += ['--paths', str(dependencies)]
         if (source / 'packpilot_core' / 'modules').is_dir():
             command += ['--paths', str(source / 'packpilot_core' / 'modules')]
-        for _src_group in ('ui', 'packaging', 'publishing', 'runner', 'signing', 'github'):
-            if (source / 'src' / _src_group).is_dir():
-                command += ['--paths', str(source / 'src' / _src_group)]
         for module in args.python_startup_checks['dynamic_imports']:
             command += ['--hidden-import', module]
     # The project-local workflow.py is not the third-party 'workflow' distribution.
     # PyInstaller contrib hook-workflow.py calls copy_metadata('workflow') and crashes
     # when only the local module exists. Override that hook only for local projects.
-    if not use_nuitka and ((source / 'workflow.py').is_file() or (source / 'src' / 'publishing' / 'workflow.py').is_file()):
+    if not use_nuitka and (source / 'workflow.py').is_file():
         hooks = work / 'pyinstaller-hooks'
         hooks.mkdir(parents=True, exist_ok=True)
         (hooks / 'hook-workflow.py').write_text(
@@ -514,10 +511,8 @@ def python_project_checks(python_cmd, source, entry, env, work, args, *, include
 
     commands = []
     tests = source / 'tests'
-    pilotage_suite = (source / 'main.py').is_file() and (source / 'tools/run_audit_tests.py').is_file() and all(
-        (source / filename).is_file() or (source / 'src' / 'packaging' / filename).is_file()
-        for filename in ('frozen_cli.py', 'generic_exe.py')
-    )
+    pilotage_suite = all((source / filename).is_file() for filename in
+                         ('main.py', 'frozen_cli.py', 'generic_exe.py', 'tools/run_audit_tests.py'))
     if include_pytest and tests.is_dir() and any(tests.rglob('test_*.py')):
         # Build-gating project tests stop at first failing case; the independent
         # Test Center may continue to collect every failure by operator choice.

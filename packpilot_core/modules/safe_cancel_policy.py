@@ -30,5 +30,4 @@ def can_cancel(command, root):
         return False
     if executable not in {'python.exe', 'pythonw.exe', 'python', 'python3', 'python3.exe'}:
         return False
-    allowed_parents = {base, base / 'src' / 'packaging', base / 'src' / 'runner'}
-    return script.parent in allowed_parents and script.name in SAFE_SCRIPTS
+    return script.parent == base and script.name in SAFE_SCRIPTS

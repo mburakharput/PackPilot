@@ -24,7 +24,7 @@ def test_mutating_and_publishing_scripts_cannot_be_cancelled():
 
 
 def test_unknown_commands_and_shells_cannot_be_cancelled(tmp_path):
-    bogus = tmp_path / 'tool_check.py'
+    bogus = tmp_path / 'src/packaging/tool_check.py'
     bogus.write_text('')
     assert not can_cancel(['powershell.exe', str(ROOT / 'src/packaging/tool_check.py')], ROOT)
     assert not can_cancel([sys.executable, str(bogus)], ROOT)

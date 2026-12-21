@@ -102,7 +102,7 @@ def test_waiting_user_decision_survives_restart_without_approval(tmp_path):
 
 def test_durable_history_is_not_authorization_receipt():
     source=Path(__file__).resolve().parents[1]
-    text=(source/'src/publishing/workflow_substep_journal.py').read_text(encoding='utf-8')
+    text=(source/'workflow_substep_journal.py').read_text(encoding='utf-8')
     assert 'authority' in text and 'display-only' in text
-    handlers = (source/'src/runner/worker_event_handlers.py').read_text(encoding='utf-8')
+    handlers = (source/'worker_event_handlers.py').read_text(encoding='utf-8')
     assert 'persist_presentation' in handlers or 'store_host_journal' in handlers

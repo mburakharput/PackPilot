@@ -38,6 +38,7 @@ def test_version_badge_is_small_green_and_refreshed():
     assert "version_label.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)" in panel
     assert "version_layout.addWidget(version_label, 0, Qt.AlignLeft | Qt.AlignVCenter)" in panel
     assert 'QLabel#registeredApplicationVersion[hasVersion="true"]' in style
-    assert 'rgba(42, 170, 111, 0.10)' in style
-    assert 'rgba(59, 185, 135, 0.28)' in style
-    assert 'border-radius: 6px' in style
+    # r282: outline-first emerald badge, rather than the old solid green fill.
+    assert 'background-color: rgba(42, 170, 111, 0.10)' in style
+    assert 'border: 1px solid #3bb987' in style
+    assert 'border-radius: 11px' in style

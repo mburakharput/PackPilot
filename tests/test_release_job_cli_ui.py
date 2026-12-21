@@ -8,7 +8,7 @@ import release_job_cli
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = (ROOT / 'main.py').read_text(encoding='utf-8')
 CONTROLS = (ROOT / 'src/ui/expert_stage_controls.py').read_text(encoding='utf-8')
-RELEASE_ACTIONS = (ROOT / 'src/publishing/release_workflow_actions.py').read_text(encoding='utf-8')
+RELEASE_ACTIONS = (ROOT / 'src/release/release_workflow_actions.py').read_text(encoding='utf-8')
 
 
 def args(action='publish', **overrides):

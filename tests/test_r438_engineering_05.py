@@ -274,7 +274,7 @@ def test_state_writers_use_shared_cross_process_lock(job):
 def test_release_center_exposes_read_only_recovery_worker():
     root = Path(__file__).resolve().parents[1]
     source = '\n'.join((root / f).read_text(encoding='utf-8') for f in (
-        'src/ui/release_center_panel.py', 'packpilot_core/ui/release_center_tabs_mixin.py',
+        'release_center_panel.py', 'packpilot_core/ui/release_center_tabs_mixin.py',
         'packpilot_core/ui/release_center_source_mixin.py'))
     assert 'inspect_job.clicked.connect(self._review_previous_job)' in source
     review = source.split('    def _review_previous_job(self):', 1)[1].split('    def _adopt_previous_job', 1)[0]

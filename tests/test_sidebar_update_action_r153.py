@@ -31,5 +31,5 @@ def test_footer_explicit_next_step_uses_existing_safe_updater():
     assert 'launch_managed_setup(' in update
     assert 'approved=True' in update
     assert 'QMessageBox.question(' in update
-    secure = (ROOT / 'src/publishing/secure_update.py').read_text(encoding='utf-8')
+    secure = (ROOT / 'src/release/secure_update.py').read_text(encoding='utf-8')
     assert 'verify_staged(' in secure and 'verify_manifest(' in secure

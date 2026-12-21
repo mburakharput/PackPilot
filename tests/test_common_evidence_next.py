@@ -38,7 +38,7 @@ def test_missing_signed_package_import_is_suggested_without_release_authority(re
 def test_cli_and_ui_are_wired_for_read_only_next_actions():
     root = Path(__file__).resolve().parents[1]
     ui = (root / 'src/ui/source_tool_controls.py').read_text(encoding='utf-8')
-    cli = (root / 'src/publishing/release_job_cli.py').read_text(encoding='utf-8')
+    cli = (root / 'src/release/release_job_cli.py').read_text(encoding='utf-8')
     assert "QPushButton('Eksik Kanıtlar ve Sonraki Adım…')" in ui
     assert 'self.evidence_next_button.clicked.connect(self._inspect_evidence_next)' in ui
     assert "'evidence-next'" in cli

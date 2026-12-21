@@ -6,8 +6,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "main.py").read_text(encoding="utf-8")
 # Both methods are inherited by MainWindow from their extracted page/action owners.
 OWNERS = {
-    '_prepare_full_draft': 'src/publishing/release_workflow_actions.py',
-    '_open_generic_package': 'src/packaging/generic_package_page.py',
+    '_prepare_full_draft': 'release_workflow_actions.py',
+    '_open_generic_package': 'generic_package_page.py',
 }
 def method_node(name):
     path = ROOT / OWNERS[name]

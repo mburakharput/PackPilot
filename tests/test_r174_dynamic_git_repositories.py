@@ -29,7 +29,7 @@ def test_new_python_process_loads_user_git_repositories(tmp_path):
                         'enabled': False})
     command = [sys.executable, '-c',
                'import json,project_registry; project_registry.registry_path=lambda *a,**k: __import__("pathlib").Path.cwd()/"local-state"/"projects.json"; import github_sync; print(json.dumps(github_sync.REPOSITORIES))']
-    env = {**os.environ, 'PYTHONPATH': os.pathsep.join([str(tmp_path), str(root), str(root / 'packpilot_core' / 'modules'), *(str(root / 'src' / g) for g in ('ui', 'packaging', 'publishing', 'runner', 'signing', 'github'))])}
+    env = {**os.environ, 'PYTHONPATH': os.pathsep.join([str(tmp_path), str(root), str(root / 'packpilot_core' / 'modules')])}
     result = subprocess.run(command, cwd=tmp_path, env=env, text=True,
                             capture_output=True, check=True, timeout=15)
     assert json.loads(result.stdout) == {'gh-demo': 'test-owner/demo'}

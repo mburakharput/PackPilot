@@ -4,7 +4,7 @@ Include the files that own the window's extracted UI and worker behavior.
 """
 from pathlib import Path
 
-_SRC_GROUPS = ("ui", "runner", "publishing", "github", "signing", "packaging")
+_SRC_GROUPS = ("ui", "runner", "release", "github", "signing", "packaging")
 
 
 def _resolve_source(root: Path, name: str) -> Path:
@@ -72,8 +72,8 @@ def read_builder_sources(test_file):
 
 
 def read_contract_module(test_file, name):
-    if Path(name).name == 'main.py':
+    if name == 'main.py':
         return read_window_sources(test_file)
-    if Path(name).name == 'release_center_panel.py':
+    if name == 'release_center_panel.py':
         return read_release_sources(test_file)
     return _resolve_source(Path(test_file).resolve().parents[1], name).read_text(encoding='utf-8-sig')

@@ -69,7 +69,7 @@ def test_success_creates_draft_never_publishes(monkeypatch, tmp_path):
 def test_gui_has_combined_button_and_confirmation():
     root = Path(__file__).parents[1]
     controls = (root / 'src/ui/expert_stage_controls.py').read_text(encoding='utf8')
-    actions = (root / 'src/publishing/release_workflow_actions.py').read_text(encoding='utf8')
+    actions = (root / 'src/release/release_workflow_actions.py').read_text(encoding='utf8')
     assert 'self.draft_pipeline_button.clicked.connect(self._sign_and_prepare_draft)' in controls
     assert "'--approve-draft'" in actions
     assert 'QMessageBox.question(self, \'İmzala ve GitHub taslağı oluştur\'' in actions

@@ -248,8 +248,7 @@ class JournalProgressMixin:
         for line in lines:
             if not self.log.document().isEmpty():
                 cursor.insertText('\n')
-            dark = getattr(self, 'theme', None) is None or self.theme.currentIndex() == 0
-            color, bold = line_style(line, dark=dark)
+            color, bold = line_style(line)
             formatting = QTextCharFormat()
             if color:
                 formatting.setForeground(QColor(color))
@@ -794,7 +793,7 @@ class JournalProgressMixin:
         except (ValueError, OSError, KeyError) as exc:
             QMessageBox.warning(self, 'Kanıt durumu', str(exc))
             return
-        self._launch([sys.executable, str(ROOT / 'src' / 'publishing' / 'release_job_cli.py'), 'evidence-status',
+        self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'release_job_cli.py'), 'evidence-status',
                       '--job', str(path), '--app', owner['app']],
                      'Yayın adayının bağlı kanıtlarını ve eksik aşamalarını kontrol et (yayın YOK)')
 

@@ -13,7 +13,7 @@ from project_registry import load, save_project, remove_project
 from app_badges import make_app_icon
 from github_logo_cache import github_logo, store_logo
 
-PROJECT_COLUMNS = (('Uygulama Adı', 4), ('Türü', 1), ('Teknoloji', 4), ('Kaynak', 4), ('Sürüm', 3), ('Son Kontrol', 2))
+PROJECT_COLUMNS = (('Uygulama Adı', 4), ('Türü', 2), ('Teknoloji', 3), ('Kaynak', 3), ('Sürüm', 2), ('Son Kontrol', 2))
 
 
 class LogoFetchWorker(QThread):
@@ -518,8 +518,7 @@ class RecoveryPanel(QWidget):
             host.app_choice.clear()
             host.app_choice.addItem('Eklenti seç...' if extension else 'Uygulama seç...')
             selected_row = 0
-            from app_badges import app_sort_key
-            for name, app_id in sorted(CATEGORIES.get(category, {}).items(), key=lambda item: app_sort_key(item[0])):
+            for name, app_id in CATEGORIES.get(category, {}).items():
                 meta = host.project_meta.get(app_id, {})
                 host.app_choice.addItem(make_app_icon(
                     name, app_id, kind=meta.get('kind', 'extension' if extension else 'windows'),
@@ -1009,22 +1008,12 @@ class RecoveryPanel(QWidget):
         app_name.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         app_layout.addWidget(app_name, 1)
         kind = 'Tarayıcı eklentisi' if project.get('kind') == 'extension' else 'Windows uygulaması'
-        kind_mark = 'extension-puzzle' if project.get('kind') == 'extension' else 'windows-logo'
         source_facts = project.get('source_facts') or {}
-        kind_label = QLabel(row)
+        kind_label = QLabel(kind, row)
         kind_label.setObjectName('registeredApplicationKind')
-        kind_label.setProperty('kindIcon', kind_mark)
-        kind_label.setAccessibleName(kind)
-        kind_label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-        from visual_identity import icon as _kind_icon
-        host_theme = getattr(getattr(self, 'host', None), 'theme', None)
-        kind_dark = host_theme is None or host_theme.currentIndex() == 0
-        kind_label.setPixmap(_kind_icon(kind_mark, '#cbd5e1' if kind_dark else '#334155').pixmap(16, 16))
         if isinstance(source_facts, dict) and source_facts.get('version'):
-            kind_label.setToolTip(kind + ' · Kaynak sürümü: ' + str(source_facts['version'])[:100]
+            kind_label.setToolTip('Kaynak sürümü: ' + str(source_facts['version'])[:100]
                                    + ' (paket hedef sürümü değildir)')
-        else:
-            kind_label.setToolTip(kind)
         technology = str(source_facts.get('technology') or '') if isinstance(source_facts, dict) else ''
         technology_label = QLabel(technology or '—', row)
         technology_label.setObjectName('registeredApplicationTechnology')
@@ -1083,15 +1072,9 @@ class RecoveryPanel(QWidget):
             if label is not None:
                 text = ('Tarayıcı eklentisi' if updated.get('kind') == 'extension'
                         else 'Windows uygulaması')
-                mark = 'extension-puzzle' if updated.get('kind') == 'extension' else 'windows-logo'
-                label.setProperty('kindIcon', mark)
-                label.setAccessibleName(text)
-                from visual_identity import icon as _kind_icon
-                host_theme = getattr(getattr(self, 'host', None), 'theme', None)
-                kind_dark = host_theme is None or host_theme.currentIndex() == 0
-                label.setPixmap(_kind_icon(mark, '#cbd5e1' if kind_dark else '#334155').pixmap(16, 16))
+                label.setText(text)
                 version = facts.get('version')
-                label.setToolTip(f'{text} · Kaynak sürümü: {version}' if version else text)
+                label.setToolTip(f'Kaynak sürümü: {version}' if version else '')
             if technology_label is not None:
                 technology = str(facts.get('technology') or '')
                 technology_label.setText(technology or '—')
@@ -1432,7 +1415,7 @@ class RecoveryPanel(QWidget):
         if not self.host._require_application():
             return
         app = self.host.current_app()
-        command = [sys.executable, str(self.root / 'src' / 'publishing' / 'recovery_cli.py'), action]
+        command = [sys.executable, str(self.root / 'src' / 'release' / 'recovery_cli.py'), action]
         if action == 'source':
             command += ['--app', app, '--version', self.host.version.text().strip()]
         else:

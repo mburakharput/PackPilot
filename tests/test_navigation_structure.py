@@ -65,7 +65,6 @@ def test_ui_routes_reuse_existing_page_methods():
             continue
         search_paths = (
             list(Path(__file__).resolve().parents[1].glob('*.py'))
-            + list((Path(__file__).resolve().parents[1] / 'src').rglob('*.py'))
             + list((Path(__file__).resolve().parents[1] / 'packpilot_core' / 'ui').glob('*.py'))
         )
         matches = [path for path in search_paths

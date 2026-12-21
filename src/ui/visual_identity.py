@@ -135,16 +135,6 @@ def apply(window):
                'build': '#60a5fa' if dark else '#2563eb',
                'key': '#fbbf24' if dark else '#a16207',
                'sign': '#fbbf24' if dark else '#a16207', 'sun': '#fbbf24' if dark else '#a16207'}
-    def _uses_accent_fill(btn):
-        obj = btn.objectName()
-        if obj in ('expertSourcePrimaryAction', 'automaticPrimaryAction',
-                   'releaseArtifactPrimaryButton', 'settingsSaveButton'):
-            return btn.isEnabled()
-        if obj in ('workflowModeButton', 'registeredApplicationFilter',
-                   'primaryNavigationButton', 'sectionTabButton', 'stageHeader'):
-            return btn.isChecked() and btn.isEnabled()
-        return False
-
     for button in window.findChildren(QPushButton) + window.findChildren(QToolButton):
         if button.objectName() == 'sidebarUpdateButton':
             continue  # The updater owns its icon and status glyph.
@@ -160,8 +150,7 @@ def apply(window):
             category = button.property('categoryIcon')
             mark = {'all': 'package', 'windows': 'windows-logo',
                     'extension': 'extension-puzzle'}.get(category, 'package')
-            filter_color = '#ffffff' if _uses_accent_fill(button) else ('#cbd5e1' if dark else '#334155')
-            button.setIcon(icon(mark, filter_color))
+            button.setIcon(icon(mark, '#cbd5e1' if dark else '#334155'))
             button.setIconSize(QSize(17, 17))
             continue
         # Stage progress is a pure numeric indicator: never inject the generic
@@ -185,8 +174,7 @@ def apply(window):
             name = 'sun'
         else:
             name = action_name(button.text() or button.toolTip())
-        icon_color = '#ffffff' if _uses_accent_fill(button) else palette.get(name, base)
-        button.setIcon(icon(name, icon_color, badge=False))
+        button.setIcon(icon(name, palette.get(name, base), badge=False))
         button.setIconSize(QSize(21, 21))
         text = button.text()
         if text == '← Ana Sayfaya dön':
@@ -199,16 +187,5 @@ def apply(window):
                       'Hazır paketi kontrol et': 'verify', 'Önceki işlemler': 'history'}.items():
         if key in getattr(window, 'automatic_action_cards', {}):
             window.automatic_action_cards[key].setIcon(icon(name, palette.get(name, base), badge=False))
-    from PySide6.QtWidgets import QLabel
-    fact_color = '#94B8DF' if dark else '#245FA8'
-    for label in window.findChildren(QLabel, 'expertSourceFactIcon'):
-        glyph = label.property('factGlyph')
-        if glyph:
-            label.setPixmap(icon(glyph, fact_color).pixmap(14, 14))
-    kind_color = '#cbd5e1' if dark else '#334155'
-    for label in window.findChildren(QLabel, 'registeredApplicationKind'):
-        mark = label.property('kindIcon')
-        if mark:
-            label.setPixmap(icon(mark, kind_color).pixmap(16, 16))
     from navigation_icons import apply_navigation_icons
     apply_navigation_icons(window)

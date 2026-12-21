@@ -21,5 +21,5 @@ def test_delta_is_never_installed_or_launched_from_panel():
 
 
 def test_full_release_preserves_exact_asset_names_for_delta_check():
-    source = (ROOT / 'src/publishing/secure_update.py').read_text(encoding='utf-8')
+    source = (ROOT / 'src/release/secure_update.py').read_text(encoding='utf-8')
     assert "'release_assets': names" in source

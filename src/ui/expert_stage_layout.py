@@ -241,7 +241,6 @@ def create_stage(host, navigation, title, controls, *, extra=None, note=None):
             fact_row.setSpacing(7)
             glyph_label = QLabel()
             glyph_label.setObjectName('expertSourceFactIcon')
-            glyph_label.setProperty('factGlyph', glyph)
             glyph_label.setFixedSize(15, 15)
             glyph_label.setPixmap(identity_fact_icon(glyph, '#94B8DF').pixmap(14, 14))
             fact_row.addWidget(glyph_label)

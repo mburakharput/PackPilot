@@ -68,7 +68,7 @@ def main():
                     version, 'mburakharput', description='Package Pilotage independent updater'))]
     for filename in (public.name, 'VERSION.txt', 'update-policy.json'):
         command += ['--add-data', str(embedded / filename) + os.pathsep + '.']
-    command.append(str(ROOT / 'src' / 'publishing' / 'independent_updater.py'))
+    command.append(str(ROOT / 'src' / 'release' / 'independent_updater.py'))
     subprocess.run(command, cwd=ROOT, check=True, env={**os.environ, 'TEMP': str(temporary),
                    'TMP': str(temporary), 'PYTHONUTF8': '1', 'PYTHONIOENCODING': 'utf-8'})
     verify_windows_pe(target)

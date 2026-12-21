@@ -149,7 +149,7 @@ def test_real_source_package_contains_moved_core(tmp_path):
     path = tmp_path / archive_name(version)
     verify_archive(path, version)
     with zipfile.ZipFile(path) as archive:
-        assert {'src/publishing/core_workflow_evidence.py', 'packpilot_core/__init__.py',
+        assert {'core_workflow_evidence.py', 'packpilot_core/__init__.py',
                 'packpilot_core/workflow_evidence.py'}.issubset(archive.namelist())
         assert not any(n.startswith('packpilot_core/__pycache__/') for n in archive.namelist())
 
@@ -220,6 +220,6 @@ def test_entire_real_source_snapshot_verifies_with_disposable_key(snapshot):
     checked, sources = verify_code_directory(target, policy, min_version='1.3.25')
     assert checked == doc
     assert 'packpilot_core.workflow_evidence' in sources
-    assert 'src.publishing.core_workflow_evidence' in sources
+    assert 'core_workflow_evidence' in sources
     assert 'signed_code_overlay' not in sources and 'frozen_bootstrap' not in sources
     assert len(sources) > 400

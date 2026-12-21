@@ -36,7 +36,7 @@ def test_cancelled_operation_summary_never_claims_failure_or_success(tmp_path):
 def test_main_ui_has_result_panel():
     source = "\n".join(
         (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', 'src/publishing/release_workflow_actions.py', 'src/runner/worker_event_handlers.py', 'src/runner/worker_operation_start.py')
+        for filename in ('main.py', 'src/release/release_workflow_actions.py', 'src/runner/worker_event_handlers.py', 'src/runner/worker_operation_start.py')
     )
     assert "self.result_panel.setVisible(False)" in source
     assert "getattr(self, 'operation_kind', None)" in source
@@ -76,7 +76,7 @@ def test_setup_review_failure_does_not_claim_success(tmp_path):
 def test_gui_final_result_status_colored():
     source = "\n".join(
         (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', 'src/publishing/release_workflow_actions.py', 'src/runner/worker_event_handlers.py', 'src/runner/worker_operation_start.py')
+        for filename in ('main.py', 'src/release/release_workflow_actions.py', 'src/runner/worker_event_handlers.py', 'src/runner/worker_operation_start.py')
     )
     from worker_operation_classification import classify_operation
     root = Path(__file__).resolve().parents[1]
@@ -139,7 +139,7 @@ def test_unstructured_output_does_not_claim_stage_success():
 def test_job_selector_says_what_to_pick():
     main = "\n".join(
         (Path(__file__).resolve().parents[1] / filename).read_text(encoding="utf-8-sig")
-        for filename in ('main.py', 'src/publishing/release_workflow_actions.py', 'src/runner/worker_event_handlers.py', 'src/runner/worker_operation_start.py')
+        for filename in ('main.py', 'src/release/release_workflow_actions.py', 'src/runner/worker_event_handlers.py', 'src/runner/worker_operation_start.py')
     )
     assert 'Jobs/job-... (Setup klasörü değil)' in main
     from worker_operation_classification import classify_operation

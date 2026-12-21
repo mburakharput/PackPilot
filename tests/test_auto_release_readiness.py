@@ -67,7 +67,7 @@ def _candidate(tmp_path, monkeypatch, *, app='rundows'):
                'signed_receipt_signature_verified': True,
                'evidence_files': []} if signed else None
     builder = 'profile_build_cli.py' if app == 'ogretmen-asistani' else 'playlist_standard_build.py'
-    build = [sys.executable, str(Path(readiness.__file__).resolve().parents[2] / 'src' / 'packaging' / builder),
+    build = [sys.executable, str(Path(readiness.__file__).parents[0] / builder),
              '--app', app, '--source', str(source)]
     monkeypatch.setattr('automatic_signing.trusted_updater_public_pem', lambda _app: b'test public key')
     return source, output, artifact, source_evidence, output_evidence, signing, build, commit

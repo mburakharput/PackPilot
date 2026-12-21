@@ -22,7 +22,7 @@ def _fingerprint(nodes):
 
 
 def test_navigation_workspace_preserves_original_order_and_connections():
-    body = _function('src/ui/main_navigation_workspace.py', 'initialize_navigation_workspace').body
+    body = _function('main_navigation_workspace.py', 'initialize_navigation_workspace').body
     # The navigation UI has gained legitimate controls since phase 15. A frozen
     # AST fingerprint would reject safe layout changes without checking behavior.
     # Check that its essential components and signal connections remain ordered.
@@ -49,11 +49,11 @@ def test_navigation_workspace_preserves_original_order_and_connections():
 
 
 def test_expert_stage_controls_preserve_original_order_and_release_approvals():
-    body = _function('src/ui/expert_stage_controls.py', 'initialize_expert_stage_controls').body
+    body = _function('expert_stage_controls.py', 'initialize_expert_stage_controls').body
     # Expert actions legitimately evolved; assert live approvals and routes,
     # rather than pinning every Qt widget statement to a historical AST hash.
     assert any(isinstance(node, ast.Call) for node in ast.walk(_function(
-        'src/ui/expert_stage_controls.py', 'initialize_expert_stage_controls')))
+        'expert_stage_controls.py', 'initialize_expert_stage_controls')))
     source = '\n'.join(ast.unparse(n) for n in body)
     for method in ('_review_github_pr', '_merge_github_pr', '_prepare_local_draft',
                    '_register_key', '_prepare_full_draft', '_create_release_draft',
@@ -71,7 +71,7 @@ def test_init_calls_navigation_then_expert_stages_then_panels():
 
 
 def test_new_modules_cannot_import_main_or_execute_actions_at_module_scope():
-    for file in ('src/ui/main_navigation_workspace.py', 'src/ui/expert_stage_controls.py'):
+    for file in ('main_navigation_workspace.py', 'expert_stage_controls.py'):
         tree = ast.parse((ROOT / file).read_text(encoding='utf-8'))
         imports = [n.module for n in tree.body if isinstance(n, ast.ImportFrom)]
         imports += [alias.name for n in tree.body if isinstance(n, ast.Import) for alias in n.names]

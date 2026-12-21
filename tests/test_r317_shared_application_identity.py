@@ -145,7 +145,7 @@ def test_clean_source_workspace_finds_user_registry_and_prefers_local_record(tmp
     shared.parent.mkdir(parents=True)
     shared.write_text('{}', encoding='utf-8')
     monkeypatch.setenv('LOCALAPPDATA', str(user))
-    monkeypatch.setattr(project_registry, '__file__', str(workspace / 'src' / 'packaging' / 'project_registry.py'))
+    monkeypatch.setattr(project_registry, '__file__', str(workspace / 'project_registry.py'))
     monkeypatch.setattr(project_registry.sys, 'frozen', False, raising=False)
     assert project_registry.registry_path() == shared
     local = workspace / 'local-state' / 'projects.json'

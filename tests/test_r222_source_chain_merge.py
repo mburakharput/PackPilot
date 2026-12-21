@@ -29,7 +29,7 @@ def test_r219_stale_draft_does_not_block_merge():
     method = CODE.split('    def _source_pr_action(self, action, *, from_chain=False):', 1)[1].split('    def _sync_source_application_selector(', 1)[0]
     assert "if action == 'merge' and record.get('state') != 'OPEN':" in method
     assert "record.get('state') != 'OPEN' or record.get('isDraft')" not in method
-    assert "str(root / 'src' / 'github' / 'github_pr_merge.py')" in method
+    assert "str(root / 'src/github/github_pr_merge.py')" in method
     assert "'--expected-sha', sha, '--expected-repo', repo" in method
     assert "QMessageBox.question(self, 'GitHub PR işlem onayı'" in method
     merge = (ROOT / 'src/github/github_pr_merge.py').read_text('utf-8')

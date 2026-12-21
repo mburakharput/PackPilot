@@ -71,21 +71,21 @@ def inspect_profile(source, *, mode='computer', include_icon=False, component=No
         known = preview_archive(path, include_icon=include_icon)
     else:
         known = preview_fields(raw)
-        if include_icon:
-            from expert_source_identity import safe_project_icon, read_icon, read_archive_icon, read_folder_icon
-            if known.get('icon'):
-                icon = safe_project_icon(raw, suggested=known['icon'])
-                if icon is not None:
-                    try:
-                        known['_icon_bytes'] = read_icon(icon)
-                    except OSError:
-                        pass
-            if not known.get('_icon_bytes'):
+        if include_icon and known.get('icon'):
+            from expert_source_identity import safe_project_icon, read_icon
+            icon = safe_project_icon(raw, suggested=known['icon'])
+            if icon is not None:
                 try:
-                    known['_icon_bytes'] = read_archive_icon(raw) or read_folder_icon(raw)
+                    known['_icon_bytes'] = read_icon(icon)
                 except OSError:
                     pass
     if include_icon:
+        if not known.get('_icon_bytes'):
+            from expert_source_identity import read_archive_icon, read_folder_icon
+            try:
+                known['_icon_bytes'] = read_archive_icon(raw) or read_folder_icon(raw)
+            except OSError:
+                pass
         data['_composite'] = bool(known.get('composite'))
         data['_icon_bytes'] = known.get('_icon_bytes')
     if known.get('windows_package') == 'jpackage':

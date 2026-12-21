@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STAGE = (ROOT / 'src/ui/expert_stage_layout.py').read_text(encoding='utf-8')
 MAIN = "\n".join(
     (ROOT / filename).read_text(encoding="utf-8-sig")
-    for filename in ('main.py', *WINDOW_MIXINS, 'src/publishing/release_workflow_actions.py', 'src/ui/source_tool_controls.py')
+    for filename in ('main.py', *WINDOW_MIXINS, 'src/release/release_workflow_actions.py', 'src/ui/source_tool_controls.py')
 )
 
 
