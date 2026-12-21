@@ -95,5 +95,5 @@ def test_shared_output_is_wired_into_build_entrypoints():
     assert 'configured_output_root' in (root / 'src/ui/main_workflow_actions.py').read_text(encoding='utf-8')
     assert 'configured_output_root' in (root / 'src/ui/package_customization_panel.py').read_text(encoding='utf-8')
     assert 'default_output(app)' in (root / 'src/runner/queue_local_runner.py').read_text(encoding='utf-8')
-    assert 'default_output(app)' in (root / 'src/release/workflow.py').read_text(encoding='utf-8')
+    assert 'default_output(app)' in (root / 'src/publishing/workflow.py').read_text(encoding='utf-8')
     assert 'settingsBuildOutputDirectory' in (root / 'src/ui/main_page_builders.py').read_text(encoding='utf-8')

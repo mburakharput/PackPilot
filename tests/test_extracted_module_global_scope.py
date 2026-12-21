@@ -19,10 +19,10 @@ MODULES = (
     'src/ui/precheck_panel_actions.py',
     'src/packaging/expert_profile_actions.py',
     'src/ui/integrated_tool_pages.py',
-    'src/release/release_workflow_actions.py',
+    'src/publishing/release_workflow_actions.py',
     'src/runner/worker_operation_start.py',
     'src/packaging/source_inspection_worker.py',
-    'src/release/automatic_workflow_state.py',
+    'src/publishing/automatic_workflow_state.py',
     'src/packaging/expert_profile_state.py',
     'src/runner/worker_result_details.py',
 )

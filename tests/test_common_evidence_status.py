@@ -46,7 +46,7 @@ def test_review_detects_changes_without_promoting_steps(registered_test_apps):
 def test_status_in_gui_and_cli():
     root = Path(__file__).resolve().parents[1]
     gui = (root / 'src/ui/source_tool_controls.py').read_text(encoding='utf-8')
-    cli = (root / 'src/release/release_job_cli.py').read_text(encoding='utf-8')
+    cli = (root / 'src/publishing/release_job_cli.py').read_text(encoding='utf-8')
     assert "QPushButton('Yayın Adayı Kanıt Durumunu Kontrol Et…')" in gui
     assert 'self.evidence_status_button.clicked.connect(self._inspect_review_evidence_status)' in gui
     assert "'evidence-status'" in cli

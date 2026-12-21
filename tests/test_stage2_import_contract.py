@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_version_suggestion_cli_runs_from_other_cwd_without_pythonpath(tmp_path):
     env = {k: v for k, v in os.environ.items() if k != 'PYTHONPATH'}
-    result = subprocess.run([sys.executable, str(ROOT / 'src/release/version_suggestion_cli.py'), 'x', 'bogus'],
+    result = subprocess.run([sys.executable, str(ROOT / 'src/publishing/version_suggestion_cli.py'), 'x', 'bogus'],
                             cwd=tmp_path, env=env, capture_output=True, text=True, timeout=30)
     assert result.returncode == 2
     assert 'ModuleNotFoundError' not in result.stderr

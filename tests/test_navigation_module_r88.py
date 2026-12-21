@@ -40,7 +40,7 @@ def test_workflow_captions_are_pure_and_mode_dependent():
 
 
 def test_new_modules_are_project_root_python_files_for_bundling():
-    for name in ('src/packaging/navigation_controller.py', 'src/release/workflow_label_rules.py', 'src/ui/theme_tokens.py',
+    for name in ('src/packaging/navigation_controller.py', 'src/publishing/workflow_label_rules.py', 'src/ui/theme_tokens.py',
                  'src/packaging/config_persistence.py', 'src/ui/journal_presentation.py', 'src/ui/responsive_layout_rules.py'):
         assert (ROOT / name).is_file()
     source = (ROOT / 'main.py').read_text(encoding='utf-8')

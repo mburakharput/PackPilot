@@ -793,7 +793,7 @@ class JournalProgressMixin:
         except (ValueError, OSError, KeyError) as exc:
             QMessageBox.warning(self, 'Kanıt durumu', str(exc))
             return
-        self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'release_job_cli.py'), 'evidence-status',
+        self._launch([sys.executable, str(ROOT / 'src' / 'publishing' / 'release_job_cli.py'), 'evidence-status',
                       '--job', str(path), '--app', owner['app']],
                      'Yayın adayının bağlı kanıtlarını ve eksik aşamalarını kontrol et (yayın YOK)')
 

@@ -4,7 +4,7 @@ Include the files that own the window's extracted UI and worker behavior.
 """
 from pathlib import Path
 
-_SRC_GROUPS = ("ui", "runner", "release", "github", "signing", "packaging")
+_SRC_GROUPS = ("ui", "runner", "publishing", "github", "signing", "packaging")
 
 
 def _resolve_source(root: Path, name: str) -> Path:

@@ -38,5 +38,5 @@ def test_source_pr_is_independent_but_security_and_final_gates_remain():
     # checks; assert the actual root-bound call used for preview and upload.
     assert pr.count('check_upload_safety(snapshot_files, root=snapshot)') >= 3
     assert 'verify_private_source_repository' in pr
-    assert 'def require_windows_test' in read('src/release/common_release_final.py')
+    assert 'def require_windows_test' in read('src/publishing/common_release_final.py')
     assert 'def review(' in read('src/runner/windows_install_test_gate.py')

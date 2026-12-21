@@ -32,7 +32,7 @@ def test_sign_invokes_existing_verified_signing(tmp_path):
 def test_ui_exposes_managed_signing():
     root = Path(__file__).parents[1]
     controls = (root / 'src/ui/expert_stage_controls.py').read_text(encoding='utf8')
-    actions = (root / 'src/release/release_workflow_actions.py').read_text(encoding='utf8')
+    actions = (root / 'src/publishing/release_workflow_actions.py').read_text(encoding='utf8')
     source = (root / 'main.py').read_text(encoding='utf8')
     assert "managed_sign_button.clicked.connect(self._sign_managed_candidate)" in controls
     assert "'--trusted-public-key', trusted, '--authorized'" in actions

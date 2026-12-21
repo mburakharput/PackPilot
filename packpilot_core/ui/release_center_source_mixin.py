@@ -991,7 +991,7 @@ class ReleaseCenterSourceMixin:
         except (ValueError, OSError) as exc:
             QMessageBox.warning(self, 'İş doğrulaması başarısız', str(exc))
             return
-        command = [sys.executable, str(Path(__file__).resolve().parents[2] / 'src' / 'release' / 'recovery_cli.py'),
+        command = [sys.executable, str(Path(__file__).resolve().parents[2] / 'src' / 'publishing' / 'recovery_cli.py'),
                    'resume-review', '--job', str(candidate), '--app', app]
         self.host._launch(command, 'Yerel iş kanıtlarını incele')
 
@@ -1019,7 +1019,7 @@ class ReleaseCenterSourceMixin:
                 'Test, derleme veya yayın otomatik başlatılmayacak.',
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
-        command = [sys.executable, str(Path(__file__).resolve().parents[2] / 'src' / 'release' / 'recovery_cli.py'),
+        command = [sys.executable, str(Path(__file__).resolve().parents[2] / 'src' / 'publishing' / 'recovery_cli.py'),
                    'recover-local-lock', *options, '--confirm-processes-stopped']
         self.host._launch(command, 'Kesilen yerel işin kilidini kurtar')
 

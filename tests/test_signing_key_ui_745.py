@@ -21,7 +21,7 @@ def test_export_only_public_key_and_refuse_overwrite():
     assert "stream.write(info['public_pem'])" in SOURCE
     assert "target.open('xb')" in SOURCE
     assert 'key = verified_signing_key(SIGNING_SETTINGS, app)' in SOURCE
-    verifier = Path(__file__).resolve().parents[1] / 'src/release/universal_existing_package_review.py'
+    verifier = Path(__file__).resolve().parents[1] / 'src/publishing/universal_existing_package_review.py'
     assert "actual != record.get('fingerprint')" in verifier.read_text(encoding='utf-8')
 
 

@@ -23,7 +23,7 @@ def test_publish_is_never_dispatched():
 
 def test_all_handlers_exist_on_gui():
     ui=(Path(__file__).resolve().parents[1]/'main.py').read_text(encoding='utf-8')
-    actions = (Path(__file__).resolve().parents[1] / 'src/release/release_workflow_actions.py').read_text(encoding='utf-8')
+    actions = (Path(__file__).resolve().parents[1] / 'src/publishing/release_workflow_actions.py').read_text(encoding='utf-8')
     all_methods = ui + '\n' + actions
     for _, handler in ROUTES.values():
         assert 'def '+handler+'(self' in all_methods

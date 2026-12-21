@@ -4,7 +4,7 @@ import os
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-SUBPACKAGES = ("ui", "runner", "release", "github", "signing", "packaging")
+SUBPACKAGES = ("ui", "runner", "publishing", "github", "signing", "packaging")
 
 
 def ensure_paths() -> list[str]:

@@ -54,7 +54,7 @@ def test_local_workflow_overrides_third_party_pyinstaller_metadata_hook(tmp_path
     source = tmp_path / 'source'
     source.mkdir()
     (source / 'main.py').write_text('print("hello")', encoding='utf-8')
-    (source / 'src/release/workflow.py').write_text('def run(): pass', encoding='utf-8')
+    (source / 'src/publishing/workflow.py').write_text('def run(): pass', encoding='utf-8')
     work = tmp_path / 'work'
     work.mkdir()
     commands = []

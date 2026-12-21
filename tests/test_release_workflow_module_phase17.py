@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = ast.parse((ROOT / 'main.py').read_text(encoding='utf-8'))
-RELEASE = ast.parse((ROOT / 'src/release/release_workflow_actions.py').read_text(encoding='utf-8'))
+RELEASE = ast.parse((ROOT / 'src/publishing/release_workflow_actions.py').read_text(encoding='utf-8'))
 ACTIONS = {
     '_select_release_job', '_release_public_key', '_change_release_job',
     '_automatic_prepare_publish', '_prepare_full_draft', '_prepare_local_draft',
