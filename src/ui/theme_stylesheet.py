@@ -4,6 +4,9 @@ The QSS is byte-for-byte the same f-string as in the pre-extraction MainWindow.
 """
 
 def build_main_stylesheet(*, dark, bg, surface, foreground, muted, accent, border, sidebar, hover, button_hover, button_press, check_icon, combo_arrow):
+    if not dark:
+        border = '#b8c6d8'
+        muted = '#475569'
     return f'''
             QMainWindow, QWidget {{ background: {bg}; color: {foreground}; font-family: "Segoe UI"; font-size: 13px; }}
             QFrame#sidebar, QFrame#workSurface, QFrame#primaryNavigation {{ background: {surface}; border: 1px solid {border}; border-radius: 13px; }}
@@ -187,7 +190,7 @@ def build_main_stylesheet(*, dark, bg, surface, foreground, muted, accent, borde
             QPushButton#releaseReturnButton {{ background: {surface}; color: {foreground};
                 border: 1px solid {border}; border-radius: 8px; padding: 6px 13px; }}
             QPushButton#releaseReturnButton:hover {{ background: {hover}; }}
-            QPushButton#expertStageCard {{ padding: 0; background: {bg};
+            QPushButton#expertStageCard {{ padding: 0; background: {bg if dark else surface};
                 border: 1px solid {border}; border-radius: 11px; }}
             QPushButton#expertStageCard:hover, QPushButton#expertStageCard:focus {{
                 background: {hover}; border-color: {'#80baff' if dark else accent}; }}
@@ -352,7 +355,7 @@ def build_main_stylesheet(*, dark, bg, surface, foreground, muted, accent, borde
             QPushButton, QToolButton {{ background: {surface}; color: {foreground}; border: 1px solid {border}; border-radius: 7px; font-weight: 600; padding: 10px 14px; }}
             QPushButton:hover:enabled, QToolButton:hover:enabled {{ background: {button_hover}; }}
             QPushButton:pressed:enabled, QToolButton:pressed:enabled {{ background: {button_press}; }}
-            QPushButton:disabled, QToolButton:disabled {{ background: {bg}; color: {muted}; }}
+            QPushButton:disabled, QToolButton:disabled {{ background: {bg if dark else '#e8edf4'}; color: {muted}; border-color: {border}; }}
             QPushButton#logStopButton {{ color: {'#ff9ca6' if dark else '#a72132'}; border: 1px solid {'#864457' if dark else '#efbdc5'}; padding: 6px 10px; font-size: 12px; }}
             QPushButton#logUtilityButton, QPushButton#logPauseButton, QPushButton#logToggleButton, QPushButton#journalRevealButton {{ padding: 4px 10px; font-size: 12px; }}
             QPushButton#workflowModeButton {{ padding: 8px 10px; }}

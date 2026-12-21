@@ -630,6 +630,8 @@ class MainWorkflowActionsMixin:
             self.expert_local_source_button.setChecked(not github)
             self.expert_github_source_button.setEnabled(self.thread is None)
             self.expert_local_source_button.setEnabled(self.thread is None)
+            if hasattr(self, 'theme'):
+                self._refresh_button_presentation()
             self.expert_source_area_stack.setCurrentWidget(
                 self.expert_source_repository if github else self.expert_source_local_group)
             self.expert_source_path.setEnabled(self.thread is None)
