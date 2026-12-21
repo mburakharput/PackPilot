@@ -71,12 +71,18 @@ def inspect_profile(source, *, mode='computer', include_icon=False, component=No
         known = preview_archive(path, include_icon=include_icon)
     else:
         known = preview_fields(raw)
-        if include_icon and known.get('icon'):
-            from expert_source_identity import safe_project_icon, read_icon
-            icon = safe_project_icon(raw, suggested=known['icon'])
-            if icon is not None:
+        if include_icon:
+            from expert_source_identity import safe_project_icon, read_icon, read_archive_icon, read_folder_icon
+            if known.get('icon'):
+                icon = safe_project_icon(raw, suggested=known['icon'])
+                if icon is not None:
+                    try:
+                        known['_icon_bytes'] = read_icon(icon)
+                    except OSError:
+                        pass
+            if not known.get('_icon_bytes'):
                 try:
-                    known['_icon_bytes'] = read_icon(icon)
+                    known['_icon_bytes'] = read_archive_icon(raw) or read_folder_icon(raw)
                 except OSError:
                     pass
     if include_icon:

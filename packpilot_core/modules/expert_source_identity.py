@@ -14,6 +14,87 @@ def read_icon(path):
     return data if len(data) <= MAX_ICON_BYTES and valid_image(data, path.suffix) else None
 
 
+def read_archive_icon(source):
+    """Safely read one validated icon directly from a local ZIP without extracting to disk."""
+    import zipfile
+    raw = Path(source).expanduser()
+    if not raw.is_file() or raw.suffix.lower() != '.zip':
+        return None
+    from local_source_prepare import _path_has_link_component
+    if _path_has_link_component(raw):
+        return None
+    from github_logo_cache import choose_icon, valid_image
+    try:
+        with zipfile.ZipFile(raw, 'r') as archive:
+            infos = [info for info in archive.infolist()
+                     if not info.is_dir() and not (info.flag_bits & 0x1)
+                     and 8 <= info.file_size <= MAX_ICON_BYTES
+                     and Path(info.filename).suffix.lower() in ALLOWED]
+            by_name = {info.filename: info for info in infos}
+            selected = choose_icon(list(by_name))
+            if not selected:
+                return None
+            info = by_name[selected]
+            with archive.open(info, 'r') as stream:
+                data = stream.read(MAX_ICON_BYTES + 1)
+            suffix = Path(selected).suffix.lower()
+            return data if len(data) <= MAX_ICON_BYTES and valid_image(data, suffix) else None
+    except (OSError, zipfile.BadZipFile, ValueError):
+        return None
+
+
+def read_folder_icon(source):
+    """Fallback read-only icon scan for local project folders with nested Assets/."""
+    import os
+    raw = Path(source).expanduser()
+    if not raw.exists():
+        return None
+    from local_source_prepare import _path_has_link_component, project_root_for_entry
+    from archive_source import is_source_archive
+    if _path_has_link_component(raw) or (raw.is_file() and is_source_archive(raw)):
+        return None
+    directory = raw if raw.is_dir() else project_root_for_entry(raw)
+    if not directory.is_dir() or _path_has_link_component(directory):
+        return None
+    from project_roots import resolve_project_root
+    directory = resolve_project_root(directory)
+    skip = {'.git', 'node_modules', 'bin', 'obj', 'dist', 'build', '__pycache__', '.venv', 'venv', 'target'}
+    rel_paths = {}
+    base_depth = len(directory.parts)
+    try:
+        for current, dirs, files in os.walk(directory, followlinks=False):
+            cur = Path(current)
+            if len(cur.parts) - base_depth >= 5:
+                dirs[:] = []
+            else:
+                dirs[:] = [d for d in dirs if d.lower() not in skip and not (cur / d).is_symlink()]
+            for filename in files:
+                p = cur / filename
+                if p.suffix.lower() not in ALLOWED or p.is_symlink():
+                    continue
+                try:
+                    if not (8 <= p.stat().st_size <= MAX_ICON_BYTES):
+                        continue
+                except OSError:
+                    continue
+                rel = p.relative_to(directory).as_posix()
+                rel_paths[rel] = p
+                if len(rel_paths) >= 200:
+                    break
+            if len(rel_paths) >= 200:
+                break
+    except OSError:
+        return None
+    from github_logo_cache import choose_icon
+    selected = choose_icon(list(rel_paths))
+    if not selected:
+        return None
+    target = rel_paths[selected]
+    if _path_has_link_component(target):
+        return None
+    return read_icon(target)
+
+
 def safe_project_icon(source, *, suggested=None):
     """Only return a safe, existing local project image (never execute source)."""
     raw = Path(source).expanduser()
