@@ -118,10 +118,12 @@ def build_main_stylesheet(*, dark, bg, surface, foreground, muted, accent, borde
             QLabel#registeredApplicationTechnology, QLabel#registeredApplicationVersion {{ background: transparent; color: {muted}; font-size: 11px; }}
             QWidget#registeredApplicationVersionCell {{ background: transparent; border: none; }}
             QWidget#registeredApplicationRow QLabel#registeredApplicationVersion[hasVersion="true"] {{
-                background-color: rgba(42, 170, 111, 0.10); color: {'#a7f3d0' if dark else '#0f6b43'};
-                border: 1px solid #3bb987; border-radius: 11px;
-                padding: 2px 9px; min-height: 20px;
-                font-size: 11px; font-weight: 700;
+                background-color: {'rgba(42, 170, 111, 0.10)' if dark else 'rgba(16, 130, 82, 0.08)'};
+                color: {'#86efac' if dark else '#0f6b43'};
+                border: 1px solid {'rgba(59, 185, 135, 0.28)' if dark else 'rgba(15, 107, 67, 0.22)'};
+                border-radius: 6px;
+                padding: 1px 7px; min-height: 16px;
+                font-size: 11px; font-weight: 600;
             }}
             QFrame#registeredSelectedProjectPanel {{ background: {surface}; border: 1px solid {accent}; border-radius: 10px; }}
             QWidget#registeredSelectedProjectDetails, QWidget#registeredSelectedProjectActions {{ background: transparent; border: none; }}

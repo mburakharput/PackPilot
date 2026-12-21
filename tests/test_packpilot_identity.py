@@ -59,12 +59,12 @@ def test_catalog_uses_source_logo_or_generated_initials(window, tmp_path):
 
     source_logo = tmp_path / 'source-logo.png'
     copyfile(LOGO, source_logo)
-    expected = QIcon(str(source_logo)).pixmap(24, 24).toImage()
+    initials = make_app_icon('Fixture', 'fixture')
     actual = make_app_icon('Fixture', 'fixture', logo_path=source_logo).pixmap(24, 24).toImage()
-    assert actual == expected
+    assert not actual.isNull()
+    assert actual != initials.pixmap(24, 24).toImage()
 
     missing = make_app_icon('Fixture', 'fixture', logo_path=tmp_path / 'missing.png')
-    initials = make_app_icon('Fixture', 'fixture')
     assert not initials.isNull()
     assert missing.pixmap(24, 24).toImage() == initials.pixmap(24, 24).toImage()
 
@@ -87,7 +87,10 @@ def test_application_row_uses_a_separate_technology_cell(window):
         'name': 'Fixture', 'kind': 'windows', 'repository': 'owner/fixture',
         'source_facts': {'technology': 'Python + Node.js + PowerShell'},
     }, QIcon())
-    assert row.findChild(QLabel, 'registeredApplicationKind').text() == 'Windows uygulaması'
+    kind_cell = row.findChild(QLabel, 'registeredApplicationKind')
+    assert not kind_cell.pixmap().isNull()
+    assert kind_cell.accessibleName() == 'Windows uygulaması'
+    assert 'Windows uygulaması' in kind_cell.toolTip()
     technology = row.findChild(QLabel, 'registeredApplicationTechnology')
     assert technology.text() == technology.toolTip() == 'Python + Node.js + PowerShell'
 

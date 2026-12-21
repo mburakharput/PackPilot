@@ -18,7 +18,10 @@ def test_premium_project_row_has_separate_cell_labels_and_no_input_capture():
     row = RecoveryPanel._project_row(host, project, QIcon())
     labels = [w.text() for w in row.findChildren(QLabel)]
     assert 'Öğretmen Asistanı' in labels
-    assert 'Windows uygulaması' in labels
+    kind_widget = row.findChild(QLabel, 'registeredApplicationKind')
+    assert kind_widget is not None
+    assert not kind_widget.pixmap().isNull()
+    assert 'Windows uygulaması' in kind_widget.toolTip()
     assert 'mburakharput/Ogretmen-Asistani' in labels
     assert row.testAttribute(Qt.WA_TransparentForMouseEvents)
     assert row.minimumWidth() == 0

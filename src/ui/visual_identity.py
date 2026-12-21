@@ -205,5 +205,10 @@ def apply(window):
         glyph = label.property('factGlyph')
         if glyph:
             label.setPixmap(icon(glyph, fact_color).pixmap(14, 14))
+    kind_color = '#cbd5e1' if dark else '#334155'
+    for label in window.findChildren(QLabel, 'registeredApplicationKind'):
+        mark = label.property('kindIcon')
+        if mark:
+            label.setPixmap(icon(mark, kind_color).pixmap(16, 16))
     from navigation_icons import apply_navigation_icons
     apply_navigation_icons(window)

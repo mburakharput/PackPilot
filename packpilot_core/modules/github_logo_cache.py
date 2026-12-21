@@ -50,8 +50,14 @@ def _ranked_icons(paths, *, preferred=None):
             score += 20
         if p.suffix.lower() == '.ico':
             score += 15
-        if any(x in stem for x in ('16', '32', '64', '128', '256')):
+        if any(x in stem for x in ('512', '256', '@2x')):
+            score += 12
+        elif '128' in stem:
+            score += 8
+        elif '64' in stem:
             score += 3
+        elif any(x in stem for x in ('16', '24', '32', '48')):
+            score -= 25
         if len(p.parts) <= 3:
             score += 5
         if score > 0:
