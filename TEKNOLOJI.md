@@ -64,7 +64,7 @@ PackPilot, proje kaynaklarını inceleyen, uygun derleme ve test yöntemini beli
 | FastAPI | 🟡 | API ve uygulama giriş noktası analizi; ayrı sunucu dağıtım motoru değildir |
 | Django / Flask | 🟡 | Framework ve proje yapılandırması analizi |
 | Streamlit | 🟡 | Uygulama/bağımlılık tanıma; otomatik web dağıtımı değildir |
-| cx_Freeze / Briefcase | 🟡 | Paketleme tanımları ve proje yapılandırması |
+| cx_Freeze / Briefcase | 🔵 | `generic_build_plan.py` aday derleme planları (`build_exe`, `briefcase build windows`) ve `planned_builder.py` çıktı bağlantıları eklendi |
 | pip / venv / requirements | 🟢 | Python bağımlılıkları ve uygun izole derleme ortamı |
 | Poetry / PDM / Hatch / uv / Rye | 🟡 | Paket yöneticisi, manifest ve bağımlılık bildirimlerini inceleme |
 | Pipenv / Conda / Pixi | 🟡 | Kaynak ve ortam bildirimlerini belirleme |
@@ -87,7 +87,7 @@ PackPilot, proje kaynaklarını inceleyen, uygun derleme ve test yöntemini beli
 | Webpack | 🔵 | Uygun proje betikleri üzerinden JavaScript paketleme |
 | Next.js | 🔵 | Uygun proje betikleri üzerinden web derlemesi; tek başına masaüstü EXE değildir |
 | npm | 🟢 | `package-lock.json` ve uygun betiklerle bağımlılık/derleme yolu |
-| pnpm / Yarn / Bun | 🔵 | Uygun kilit dosyalarıyla desteklenen Electron portable tarifleri; her genel npm yolunun eşdeğeri değildir |
+| pnpm / Yarn / Bun | 🔵 | Uygun kilit dosyalarıyla Electron portable ve genel `node`/web `--frozen-lockfile` + `run build` aday planları |
 | Yerel Node modülleri (.node) | 🔵 | İlgili masaüstü paketinin çalışma zamanı bağımlılıkları |
 | Chrome / Edge — Manifest V3 | 🟣 | Manifest ve başvurulan kaynakların denetimi, ZIP eklenti paketi |
 | Manifest V2 | 🟡 | Kaynak tanıma; mevcut eklenti paketleme yolu Manifest V3 gerektirir |
@@ -110,7 +110,7 @@ PackPilot, proje kaynaklarını inceleyen, uygun derleme ve test yöntemini beli
 | Blazor / Blazor WebAssembly / Razor | 🟡 | Web uygulaması ve proje yapılandırması tespiti |
 | Worker Service | 🟡 | Hizmet türü tespiti; otomatik Windows hizmeti kurulumu değildir |
 | Windows App SDK / WinUI | 🟡 | Proje ve SDK tanıma; ayrı MSIX üretim garantisi yoktur |
-| F# / Visual Basic .NET | 🟡 | `.fsproj` ve `.vbproj` kaynak analizi |
+| F# / Visual Basic .NET | 🔵 | `.fsproj` ve `.vbproj` algılama ve `dotnet publish` aday planı eklendi |
 
 ### ![Rust](https://img.shields.io/badge/Rust-CE422B?style=flat-square&logo=rust&logoColor=white) Rust ekosistemi
 
@@ -151,7 +151,7 @@ PackPilot, proje kaynaklarını inceleyen, uygun derleme ve test yöntemini beli
 | wxWidgets | 🔵 | Uygun CMake veya desteklenen C/C++ derleme tarifi |
 | Ninja | 🔵 | Desteklenen üst derleme sistemi tarafından kullanılması koşuluyla |
 | vcpkg / Conan | 🟡 | Paket ve bağımlılık bildirimlerini tanıma |
-| qmake (`.pro`) | 🟡 | Qt proje tanımı inceleme; bağımsız qmake motoru değildir |
+| qmake (`.pro`) | 🔵 | Tekil `.pro` algılama ve `qmake` aday derleme planı eklendi (`qmake-build`) |
 | Makefile / Autotools | 🟡 | Derleme sistemi ve kaynak işaretlerini tanıma |
 
 ### ![Java](https://img.shields.io/badge/JVM%20%2F%20Java-E76F00?style=flat-square&logo=openjdk&logoColor=white) Java / JVM ekosistemi
@@ -204,7 +204,7 @@ PackPilot, proje kaynaklarını inceleyen, uygun derleme ve test yöntemini beli
 | HTML / CSS / JavaScript / ES Modules | 🟣 | Paket kaynakları |
 | Görseller / fontlar / WASM | 🟣 | Uyumlu eklenti kaynak dosyaları |
 | Yerelleştirme (`_locales`) | 🟣 | Dil mesaj dosyaları |
-| Manifest V2 ve diğer tarayıcı bildirimleri | 🟡 | Kaynak analizi; MV2/Firefox mağaza paketi garantisi yoktur |
+| Manifest V2 ve diğer tarayıcı bildirimleri | 🟡 / 🟣 | Chromium MV2 reddedilir; Firefox (`browser_specific_settings.gecko.id`) XPI manifest doğrulama sözleşmesi `extension_and_web.py` içinde eklendi |
 
 Tarayıcı mağazalarına otomatik yükleme veya mağaza onayı bu tablonun kapsamına girmez.
 
@@ -217,10 +217,10 @@ PackPilot'un kaynak analizi sekiz ana derleme ailesini de kapsayan **14 aile** �
 | ![Swift](https://img.shields.io/badge/Apple-F05138?style=flat-square&logo=swift&logoColor=white) Apple | Swift, Objective-C, Swift Package Manager, Xcode proje işaretleri, Info.plist | 🟡 |
 | ![Android](https://img.shields.io/badge/Mobil-3DDC84?style=flat-square&logo=android&logoColor=black) Mobil | Android, iOS, React Native, Expo, Capacitor, Ionic | 🟡 |
 | ![Web](https://img.shields.io/badge/Web-1572B6?style=flat-square&logo=html5&logoColor=white) Web | PWA, web manifestleri, Service Worker, SSR/SSG, WebAssembly bildirimleri | 🟡 |
-| ![Unity](https://img.shields.io/badge/Oyun-222222?style=flat-square&logo=unity&logoColor=white) Oyun | Unity, Godot, Unreal Engine, GameMaker proje ve dışa aktarma tanımları | 🟡 |
-| ![Extension](https://img.shields.io/badge/Eklentiler-6366F1?style=flat-square) Eklentiler | Tarayıcı manifesti ve paket kaynakları; uygun MV3 için ayrıca ZIP yolu | 🟡 / 🟣 |
-| ![Other](https://img.shields.io/badge/Di%C4%9Fer-64748B?style=flat-square) Diğer | PHP / Composer, Ruby / Bundler, Zig, Elixir / Mix, Delphi, Lazarus, Haskell / Cabal, Lua / LuaRocks | 🟡 |
-| Diğer proje işaretleri | Nim (`.nimble`) gibi kaynak adaylarının tanınması | 🟡 |
+| ![Unity](https://img.shields.io/badge/Oyun-222222?style=flat-square&logo=unity&logoColor=white) Oyun | Unity, Godot, Unreal Engine, GameMaker (`detect_project` → `generic_build_plan` → `planned_builder` `game-export` bağlantısı hazır; Godot 4.8 CLI doğrulandı) | 🔵 |
+| ![Extension](https://img.shields.io/badge/Eklentiler-6366F1?style=flat-square) Eklentiler | Tarayıcı manifesti ve paket kaynakları; Chromium MV3 (`.zip`) ve Firefox (`.xpi`) doğrulama/arşiv yolu | 🟣 |
+| ![Other](https://img.shields.io/badge/Di%C4%9Fer-64748B?style=flat-square) Diğer | PHP, Ruby, Zig, Elixir, Delphi, Lazarus, Haskell, Lua (`detect_project` → `test_recipes` → `generic_build_plan` → `candidate_validation` → `planned_builder` hattına bağlı; Zig, Lazarus/FPC, PHP, Ruby, Elixir smoke **PASS**) | 🟢 / 🔵 |
+| Diğer proje işaretleri | Nim (`.nimble`) — hattına bağlı, `--cc:vcc` + MSVC ile `hello.exe` smoke **PASS** | 🟢 |
 
 Android APK/AAB, iOS IPA, macOS DMG veya Unity/Godot/Unreal dışa aktarma desteği bu analiz listesinden çıkarılamaz.
 
@@ -278,6 +278,12 @@ Android APK/AAB, iOS IPA, macOS DMG veya Unity/Godot/Unreal dışa aktarma deste
 | Kaynağa ait Windows tarifi | [Source Windows Recipe](packpilot_core/modules/source_windows_recipe.py) |
 | Kaynak analizi ailesi kapsamı | [Family Coverage](packpilot_core/modules/source_intelligence_family_coverage.py) |
 | Kaynak analizi sözleşmeleri | [Family Contracts](packpilot_core/modules/source_intelligence_family_contracts.py) |
+| Ortak adaptör aşama ve envanter sözleşmesi | [Adapter Contract](packpilot_core/adapters/contract.py) |
+| Tarayıcı eklentisi (MV3/XPI) ve Web/PWA/SSR/SSG sözleşmeleri | [Extension & Web Adapter](packpilot_core/adapters/extension_and_web.py) |
+| Mobil, Apple ve oyun motoru adaptör sözleşmeleri | [Platform & Game Adapter](packpilot_core/adapters/platform_and_game.py) |
+| Diğer diller (PHP, Ruby, Zig, Elixir, Delphi, Lazarus, Haskell, Lua, Nim) | [Other Languages Adapter](packpilot_core/adapters/other_languages.py) |
+| Çoklu aile test keşfi ve ön kontrol | [Test Recipes](src/packaging/test_recipes.py) · [Candidate Validation](src/signing/candidate_validation.py) |
+| İşlem günlüğü aşama ve ilerleme | [Operation Stages](packpilot_core/modules/operation_stages.py) · [Overall Progress](packpilot_core/modules/overall_progress.py) · [Build Log Progress](packpilot_core/modules/build_log_progress.py) |
 | Mimari bazında kabul | [Acceptance Registry](packpilot_core/services/acceptance_registry.py) |
 
 <p align="center">
