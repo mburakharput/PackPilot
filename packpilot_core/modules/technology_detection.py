@@ -206,11 +206,28 @@ def detect_project(source):
         evidence.add('meson.build')
         engines.add('Meson')
     elif any(p.is_file() and not p.is_symlink() for p in (*root.glob('*.sln'), *root.glob('*.vcxproj'))):
-        technologies.add('cpp')
-        root_technologies.add('cpp')
-        marker = next(p for p in (*sorted(root.glob('*.sln')), *sorted(root.glob('*.vcxproj'))) if p.is_file())
-        evidence.add(marker.name)
-        engines.add('MSBuild')
+        root_vcxproj = [p for p in sorted(root.glob('*.vcxproj')) if p.is_file() and not p.is_symlink()]
+        root_slns = [p for p in sorted(root.glob('*.sln')) if p.is_file() and not p.is_symlink()]
+        dotnet_sln = None
+        cpp_sln = None
+        for sln in root_slns:
+            if sln.stat().st_size <= 256 * 1024:
+                stext = sln.read_text(encoding='utf-8-sig', errors='ignore').casefold()
+                if any(ext in stext for ext in ('.csproj', '.fsproj', '.vbproj')) and '.vcxproj' not in stext:
+                    dotnet_sln = dotnet_sln or sln
+                else:
+                    cpp_sln = cpp_sln or sln
+        if dotnet_sln is not None and not root_vcxproj:
+            technologies.add('dotnet')
+            root_technologies.add('dotnet')
+            evidence.add(dotnet_sln.name)
+            engines.add('.NET')
+        if root_vcxproj or cpp_sln is not None:
+            technologies.add('cpp')
+            root_technologies.add('cpp')
+            marker = root_vcxproj[0] if root_vcxproj else cpp_sln
+            evidence.add(marker.name)
+            engines.add('MSBuild')
     elif (root / 'build.ninja').is_file() and not (root / 'build.ninja').is_symlink():
         technologies.add('cpp')
         root_technologies.add('cpp')
