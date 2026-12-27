@@ -39,7 +39,7 @@ PackPilot, proje kaynaklarını inceleyen, uygun derleme ve test yöntemini beli
 
 | Yol | Destek | Çıktı |
 |:---|:---:|:---|
-| ![Chrome](https://img.shields.io/badge/Chrome-4285F4?style=flat-square&logo=googlechrome&logoColor=white) ![Edge](https://img.shields.io/badge/Edge-0078D4?style=flat-square) Chromium eklentileri, Manifest V3 | 🟣 | ZIP eklenti paketi |
+| ![Chrome](https://img.shields.io/badge/Chrome-4285F4?style=flat-square&logo=googlechrome&logoColor=white) ![Edge](https://img.shields.io/badge/Edge-0078D4?style=flat-square) ![Firefox](https://img.shields.io/badge/Firefox-FF7139?style=flat-square&logo=firefox&logoColor=white) Tarayıcı eklentileri (Chromium MV3 · Firefox MV2/MV3) | 🟣 | ZIP / XPI eklenti paketi |
 | Projeye ait Windows PowerShell derleme tarifi | 🟢 | Onaylı tarifin ürettiği Windows çıktısı ve doğrulanabilen Setup |
 | Inno Setup | 🟢 | Uygun Windows uygulaması için ortak Setup EXE yolu |
 
@@ -199,7 +199,8 @@ PackPilot, proje kaynaklarını inceleyen, uygun derleme ve test yöntemini beli
 
 | Teknoloji / özellik | Destek | Kapsam |
 |:---|:---:|:---|
-| Chrome / Edge / uyumlu Chromium kaynakları | 🟣 | Manifest V3 uyumlu ZIP hazırlama |
+| Chrome / Edge / uyumlu Chromium kaynakları | 🟣 | `Chrome / Edge Eklentisi + Manifest V3` etiketiyle ZIP hazırlama |
+| Firefox WebExtension kaynakları (`gecko.id`) | 🟣 | `Firefox Eklentisi + Manifest V2 / V3` etiketiyle XPI doğrulama ve paketleme |
 | Manifest V3 (`manifest.json`) | 🟣 | Manifest sürümü, uygulama sürümü ve kaynak başvurularının denetimi |
 | HTML / CSS / JavaScript / ES Modules | 🟣 | Paket kaynakları |
 | Görseller / fontlar / WASM | 🟣 | Uyumlu eklenti kaynak dosyaları |
@@ -247,7 +248,7 @@ Android APK/AAB, iOS IPA, macOS DMG veya Unity/Godot/Unreal dışa aktarma deste
 | **Setup EXE** | Windows kurulum paketi | Inno Setup veya uygun, onaylı kaynak derleme tarifi |
 | **NSIS / MSI** | Tauri'nin yerel bundle çıktısı | Seçilmiş özel Tauri yolu, paket adayı |
 | **JAR / WAR** | JVM derleme çıktısı | Java |
-| **ZIP** | Tarayıcı eklentisi veya özel çıktı arşivi | MV3, uygun arşiv/portable yolları |
+| **ZIP / XPI** | Tarayıcı eklentisi veya özel çıktı arşivi | Chromium MV3 (`ZIP`), Firefox MV2/MV3 (`XPI`), uygun arşiv/portable yolları |
 | **DLL / WASM / Wheel / .node** | Kütüphane ve modül dağıtımı | Uygun özel Rust hedefleri |
 | **Web derleme çıktısı** | Statik veya framework derleme ürünleri | Uygun npm veya özel Rust web tarifleri |
 | **MSIX / WiX bildirimleri** | Projeye ait paketleme yapılandırmaları | 🟡 Kaynak analizi; genel bağımsız kurulum üretimi değildir |
@@ -280,6 +281,7 @@ Android APK/AAB, iOS IPA, macOS DMG veya Unity/Godot/Unreal dışa aktarma deste
 | Kaynak analizi sözleşmeleri | [Family Contracts](packpilot_core/modules/source_intelligence_family_contracts.py) |
 | Ortak adaptör aşama ve envanter sözleşmesi | [Adapter Contract](packpilot_core/adapters/contract.py) |
 | Tarayıcı eklentisi (MV3/XPI) ve Web/PWA/SSR/SSG sözleşmeleri | [Extension & Web Adapter](packpilot_core/adapters/extension_and_web.py) |
+| Satır içi SVG teknoloji ve alt teknoloji rozetleri | [Technology Icons](packpilot_core/ui/technology_icons.py) |
 | Mobil, Apple ve oyun motoru adaptör sözleşmeleri | [Platform & Game Adapter](packpilot_core/adapters/platform_and_game.py) |
 | Diğer diller (PHP, Ruby, Zig, Elixir, Delphi, Lazarus, Haskell, Lua, Nim) | [Other Languages Adapter](packpilot_core/adapters/other_languages.py) |
 | Çoklu aile test keşfi ve ön kontrol | [Test Recipes](src/packaging/test_recipes.py) · [Candidate Validation](src/signing/candidate_validation.py) |
