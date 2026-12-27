@@ -370,7 +370,7 @@ class MainWorkflowActionsMixin:
                      else values['name'])
         version = field(target_version)
         publisher = field(values['publisher'])
-        is_extension = values['technology'] == 'Tarayıcı eklentisi'
+        is_extension = 'eklentisi' in str(values['technology']).casefold()
         icon = field('' if is_extension or windows_suite else values['icon'])
         windowed = QCheckBox() if is_extension or windows_suite else self.expert_build_windowed
         url = field(values['url'])
@@ -607,7 +607,7 @@ class MainWorkflowActionsMixin:
 
     def _update_category_workflow(self):
         """Show steps in execution order for the selected package type."""
-        extension = self.category_choice.currentText() == 'Chrome / Edge Eklentileri'
+        extension = self.category_choice.currentText() == 'Tarayıcı Eklentileri'
         app_id = APPLICATIONS.get(self.app_choice.currentText())
         self_project = app_id == SELF_APP
         labels = self._workflow_stage_labels(extension)

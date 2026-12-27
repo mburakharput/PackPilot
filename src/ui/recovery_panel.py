@@ -12,8 +12,9 @@ from project_registry import registry_path
 from project_registry import load, save_project, remove_project
 from app_badges import make_app_icon
 from github_logo_cache import github_logo, store_logo
+from visual_identity import application_kind_text, set_application_kind_icon
 
-PROJECT_COLUMNS = (('Uygulama Adı', 4), ('Türü', 2), ('Teknoloji', 3), ('Kaynak', 3), ('Sürüm', 2), ('Son Kontrol', 2))
+PROJECT_COLUMNS = (('Uygulama Adı', 4), ('Türü', 1), ('Teknoloji', 4), ('Kaynak', 3), ('Sürüm', 2), ('Son Kontrol', 2))
 
 
 class LogoFetchWorker(QThread):
@@ -55,7 +56,7 @@ class RegisteredSourceRefreshWorker(QThread):
             if self.project.get('source_type') == 'local':
                 from expert_project_profile import inspect_profile
                 preview = inspect_profile(self.project['source_path'], include_icon=True)
-                if preview.get('technology') == 'Tarayıcı eklentisi':
+                if 'eklentisi' in str(preview.get('technology') or '').casefold():
                     preview['kind'] = 'extension'
             else:
                 preview = preview_repository(self.project['repository'], include_icon=True)
@@ -262,6 +263,8 @@ class RecoveryPanel(QWidget):
         columns_header_layout.setSpacing(10)
         for caption, stretch in PROJECT_COLUMNS:
             header = QLabel(caption)
+            if caption == 'Türü':
+                header.setAlignment(Qt.AlignCenter)
             if caption == 'Son Kontrol':
                 self.project_last_checked_header = header
             header.setObjectName('registeredApplicationsColumnLabel')
@@ -297,6 +300,7 @@ class RecoveryPanel(QWidget):
         self.selected_project_icon = QLabel()
         self.selected_project_icon.setObjectName('registeredSelectedProjectIcon')
         self.selected_project_icon.setFixedSize(58, 58)
+        self.selected_project_icon.setScaledContents(True)
         self.selected_project_icon.setAlignment(Qt.AlignCenter)
         details_layout.addWidget(self.selected_project_icon, 0, Qt.AlignVCenter)
         text_layout = QVBoxLayout()
@@ -342,6 +346,11 @@ class RecoveryPanel(QWidget):
         self.selected_project_kind_icon = self.selected_project_kind.parent().findChild(QLabel, 'registeredSelectedProjectFactIcon')
         self.selected_project_technology = fact_row('fingerprint')
         self.selected_project_technology_icon = self.selected_project_technology.parent().findChild(QLabel, 'registeredSelectedProjectFactIcon')
+        tech_fact_row = self.selected_project_technology.parent()
+        self.selected_project_technology_inline = QWidget(tech_fact_row)
+        self.selected_project_technology_inline.setObjectName('registeredSelectedProjectTechnologyInline')
+        self.selected_project_technology_inline.hide()
+        tech_fact_row.layout().addWidget(self.selected_project_technology_inline, 1)
         self.selected_project_repository = fact_row('github')
         self.selected_project_repository_icon = self.selected_project_repository.parent().findChild(QLabel, 'registeredSelectedProjectFactIcon')
         self.selected_project_hint = QLabel()
@@ -385,7 +394,9 @@ class RecoveryPanel(QWidget):
         self.project_action_buttons = [edit_button, self.repository_button, refresh_button, self.remove_project_button]
         self.project_action_cells = []
         action_icons = ('sign', 'link', 'refresh', 'delete')
-        action_colors = ('#eab308', '#cbd5e1', '#cbd5e1', '#ef7777')
+        dark_theme = getattr(getattr(self.host, 'theme', None), 'currentIndex', lambda: 0)() == 0
+        action_colors = (('#eab308', '#cbd5e1', '#cbd5e1', '#ef7777') if dark_theme
+                         else ('#b45309', '#334155', '#334155', '#dc2626'))
         for index, button in enumerate(self.project_action_buttons):
             button.setObjectName('registeredProjectActionButton')
             # Actions use a responsive grid and must not inherit the global fixed 320px width.
@@ -514,7 +525,7 @@ class RecoveryPanel(QWidget):
         expert_signals = expert.blockSignals(True) if expert is not None else False
         app_signals = host.app_choice.blockSignals(True)
         try:
-            extension = category == 'Chrome / Edge Eklentileri'
+            extension = category == 'Tarayıcı Eklentileri'
             host.app_choice.clear()
             host.app_choice.addItem('Eklenti seç...' if extension else 'Uygulama seç...')
             selected_row = 0
@@ -581,21 +592,83 @@ class RecoveryPanel(QWidget):
             facts = facts if isinstance(facts, dict) else {}
             technology = str(facts.get('technology') or 'Teknoloji belirtilmedi')
             repository = project.get('repository') or 'Yerel kaynak'
-            self.selected_project_icon.setPixmap(make_app_icon(
-                project['display_name'], project['id'], kind=project.get('kind', 'windows'),
-                logo_path=project.get('logo')).pixmap(46, 46))
+            from PySide6.QtGui import QImageReader, QPainter, QPixmap
+            logo_file = project.get('logo')
+            raw_pm = None
+            if logo_file and Path(str(logo_file)).is_file():
+                reader = QImageReader(str(logo_file))
+                best_img = None
+                best_area = 0
+                count = reader.imageCount()
+                if count and count > 1:
+                    for frame in range(count):
+                        if reader.jumpToImage(frame):
+                            candidate = reader.read()
+                            if not candidate.isNull():
+                                area = candidate.width() * candidate.height()
+                                if area > best_area:
+                                    best_area = area
+                                    best_img = candidate
+                else:
+                    candidate = reader.read()
+                    if not candidate.isNull():
+                        best_img = candidate
+                if best_img is not None:
+                    raw_pm = QPixmap.fromImage(best_img)
+            if raw_pm is None or raw_pm.isNull():
+                raw_pm = make_app_icon(
+                    project['display_name'], project['id'], kind=project.get('kind', 'windows'),
+                    logo_path=logo_file).pixmap(256, 256)
+            img = raw_pm.toImage()
+            if not img.isNull() and img.hasAlphaChannel():
+                w, h = img.width(), img.height()
+                xs, ys = [], []
+                for y in range(0, h, 2):
+                    for x in range(0, w, 2):
+                        if img.pixelColor(x, y).alpha() > 48:
+                            xs.append(x)
+                            ys.append(y)
+                if xs and ys:
+                    x0, x1 = max(0, min(xs) - 2), min(w - 1, max(xs) + 2)
+                    y0, y1 = max(0, min(ys) - 2), min(h - 1, max(ys) + 2)
+                    if (x1 - x0) > w * 0.25 and (y1 - y0) > h * 0.25:
+                        raw_pm = QPixmap.fromImage(img.copy(x0, y0, x1 - x0 + 1, y1 - y0 + 1))
+            scaled = raw_pm.scaled(116, 116, Qt.AspectRatioMode.KeepAspectRatio,
+                                   Qt.TransformationMode.SmoothTransformation)
+            canvas = QPixmap(116, 116)
+            canvas.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(canvas)
+            painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+            painter.drawPixmap((116 - scaled.width()) // 2, (116 - scaled.height()) // 2, scaled)
+            painter.end()
+            canvas.setDevicePixelRatio(2.0)
+            self.selected_project_icon.setPixmap(canvas)
             self.selected_project_title.setText(project['display_name'])
             self.selected_project_title.setToolTip(project['display_name'])
             from visual_identity import icon as brand_icon
             dark = getattr(getattr(self.host, 'theme', None), 'currentIndex', lambda: 0)() == 0
             icon_color = '#cbd5e1' if dark else '#334155'
             kind_mark = 'extension-puzzle' if project.get('kind') == 'extension' else 'windows-logo'
+            from packpilot_core.ui.technology_icons import populate_technology_row, technology_icon_keys
             self.selected_project_kind_icon.setPixmap(brand_icon(kind_mark, icon_color).pixmap(15, 15))
-            self.selected_project_technology_icon.setPixmap(brand_icon('fingerprint', icon_color).pixmap(15, 15))
             self.selected_project_repository_icon.setPixmap(brand_icon('github', icon_color).pixmap(15, 15))
             self.selected_project_kind.setText(
                 'Tarayıcı eklentisi' if project.get('kind') == 'extension' else 'Windows uygulaması')
             self.selected_project_technology.setText(technology)
+            if technology_icon_keys(technology):
+                populate_technology_row(
+                    self.selected_project_technology_inline, technology, size=15,
+                    max_parts=3, label_object_name='registeredSelectedProjectMeta',
+                )
+                self.selected_project_technology_inline.setToolTip(technology)
+                self.selected_project_technology_inline.show()
+                self.selected_project_technology.hide()
+                self.selected_project_technology_icon.hide()
+            else:
+                self.selected_project_technology_inline.hide()
+                self.selected_project_technology.show()
+                self.selected_project_technology_icon.setPixmap(brand_icon('fingerprint', icon_color).pixmap(15, 15))
+                self.selected_project_technology_icon.show()
             self.selected_project_repository.setText(repository)
             self.selected_project_repository.setToolTip(repository)
             self.selected_project_hint.setText(message)
@@ -608,6 +681,7 @@ class RecoveryPanel(QWidget):
                 label.clear()
             self.selected_project_hint.clear()
             self.selected_project_hint.hide()
+            self.selected_project_technology_inline.hide()
 
     def clear_project_selection(self):
         """Explicitly dismiss details without modifying the saved registry."""
@@ -950,7 +1024,7 @@ class RecoveryPanel(QWidget):
             item.setData(Qt.UserRole, p['id'])
             item.setSizeHint(QSize(0, 38))
             facts = p.get('source_facts') or {}
-            summary = [p['display_name'], kind, p['repository']]
+            summary = [p['display_name'], application_kind_text(kind), p['repository']]
             if isinstance(facts, dict):
                 summary.extend(str(facts[key]) for key in ('technology', 'version', 'publisher')
                                if isinstance(facts.get(key), str) and facts[key])
@@ -1007,17 +1081,33 @@ class RecoveryPanel(QWidget):
         app_name.setMinimumWidth(0)
         app_name.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         app_layout.addWidget(app_name, 1)
-        kind = 'Tarayıcı eklentisi' if project.get('kind') == 'extension' else 'Windows uygulaması'
         source_facts = project.get('source_facts') or {}
-        kind_label = QLabel(kind, row)
+        kind_label = QLabel(row)
         kind_label.setObjectName('registeredApplicationKind')
-        if isinstance(source_facts, dict) and source_facts.get('version'):
-            kind_label.setToolTip('Kaynak sürümü: ' + str(source_facts['version'])[:100]
-                                   + ' (paket hedef sürümü değildir)')
+        kind_label.setAlignment(Qt.AlignCenter)
+        dark = getattr(getattr(getattr(self, 'host', None), 'theme', None), 'currentIndex', lambda: 0)() == 0
+        set_application_kind_icon(kind_label, project.get('kind'), dark=dark)
+        from packpilot_core.ui.technology_icons import populate_technology_row
         technology = str(source_facts.get('technology') or '') if isinstance(source_facts, dict) else ''
-        technology_label = QLabel(technology or '—', row)
+        tech_cell = QWidget(row)
+        tech_cell.setObjectName('registeredApplicationTechnologyCell')
+        tech_cell.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        tech_cell.setStyleSheet('QWidget#registeredApplicationTechnologyCell, QLabel { background: transparent; border: none; }')
+        tech_layout = QHBoxLayout(tech_cell)
+        tech_layout.setContentsMargins(0, 0, 0, 0)
+        tech_layout.setSpacing(4)
+        tech_badges = QWidget(tech_cell)
+        tech_badges.setObjectName('registeredApplicationTechnologyBadges')
+        tech_badges.setMinimumWidth(0)
+        tech_badges.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        populate_technology_row(tech_badges, technology, size=15, max_parts=3, label_object_name='registeredApplicationTechnology')
+        tech_layout.addWidget(tech_badges, 1)
+        # Keep the canonical plain-text label for tests/accessibility/filtering.
+        technology_label = QLabel(technology or '—', tech_cell)
         technology_label.setObjectName('registeredApplicationTechnology')
         technology_label.setToolTip(technology)
+        technology_label.hide()
+        tech_cell.setToolTip(technology)
         repository = project.get('repository', '') or 'Yerel kaynak'
         repo_label = QLabel(repository, row)
         repo_label.setObjectName('registeredApplicationMeta')
@@ -1045,10 +1135,12 @@ class RecoveryPanel(QWidget):
         last_checked_label = QLabel(checked[:16].replace('T', ' ') if checked else '—', row)
         last_checked_label.setObjectName('registeredApplicationLastChecked')
         last_checked_label.setToolTip('Kaynak en son başarıyla incelendi (UTC)' if checked else 'Henüz başarılı kaynak incelemesi kaydedilmedi')
-        for widget, (_, stretch) in zip((app_cell, kind_label, technology_label, repo_label, version_cell, last_checked_label), PROJECT_COLUMNS):
+        for widget, (_, stretch) in zip((app_cell, kind_label, tech_cell, repo_label, version_cell, last_checked_label), PROJECT_COLUMNS):
             widget.setMinimumWidth(0)
             widget.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
             layout.addWidget(widget, stretch)
+        row.setMinimumWidth(0)
+        row.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         return row
 
     def update_registered_source_display(self, app, project):
@@ -1070,15 +1162,19 @@ class RecoveryPanel(QWidget):
             icon_label = row.findChild(QLabel, 'registeredApplicationIcon')
             facts = updated.get('source_facts') or {}
             if label is not None:
-                text = ('Tarayıcı eklentisi' if updated.get('kind') == 'extension'
-                        else 'Windows uygulaması')
-                label.setText(text)
-                version = facts.get('version')
-                label.setToolTip(f'Kaynak sürümü: {version}' if version else '')
+                dark = getattr(getattr(self.host, 'theme', None), 'currentIndex', lambda: 0)() == 0
+                set_application_kind_icon(label, updated.get('kind'), dark=dark)
             if technology_label is not None:
                 technology = str(facts.get('technology') or '')
                 technology_label.setText(technology or '—')
                 technology_label.setToolTip(technology)
+                tech_badges = row.findChild(QWidget, 'registeredApplicationTechnologyBadges')
+                if tech_badges is not None:
+                    from packpilot_core.ui.technology_icons import populate_technology_row
+                    populate_technology_row(tech_badges, technology, size=15, max_parts=3, label_object_name='registeredApplicationTechnology')
+                    parent_cell = row.findChild(QWidget, 'registeredApplicationTechnologyCell')
+                    if parent_cell is not None:
+                        parent_cell.setToolTip(technology)
             version_label = row.findChild(QLabel, 'registeredApplicationVersion')
             if version_label is not None:
                 from registered_app_view import project_version
@@ -1101,7 +1197,7 @@ class RecoveryPanel(QWidget):
                 self._project_selection_changed(current, None)
             self._filter_projects()
             self.projects.item(list_row).setToolTip('\n'.join(
-                [updated['name'], updated.get('repository', ''),
+                [updated['name'], application_kind_text(updated.get('kind')), updated.get('repository', ''),
                  str(facts.get('technology', '')), str(facts.get('version', '')),
                  str(facts.get('publisher', ''))]))
             return
@@ -1474,7 +1570,8 @@ class RecoveryPanel(QWidget):
                     command += ['--clean']
             except (ValueError, OSError) as exc:
                 QMessageBox.warning(self, 'Yayın', str(exc)); return
-        self.host._launch(command, 'Yerel iş: ' + action)
+        self.host._launch(command, 'Yerel iş: ' + action,
+                          workflow_stages=[f'Yerel iş adımını çalıştır ({action})'])
 
     def test_plan(self):
         try:

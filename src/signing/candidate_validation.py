@@ -23,7 +23,7 @@ class CandidateValidationError(ValueError):
 from rust_special_adapter import KINDS as RUST_SPECIAL_KINDS
 
 TECHNOLOGY_KINDS = {
-    'python': ('python-executable-candidate',),
+    'python': ('python-executable-candidate', 'python-briefcase-candidate', 'python-cxfreeze-candidate'),
     'electron': ('electron-installer-candidate',),
     'electron-app': ('electron-app-image-candidate',),
     'nextjs': ('web-build-candidate',),
@@ -34,6 +34,19 @@ TECHNOLOGY_KINDS = {
     'flutter': ('flutter-windows-directory-candidate',),
     'rust': ('rust-windows-payload-candidate', 'rust-library-archive-candidate', 'rust-wasm-archive-candidate', *sorted(RUST_SPECIAL_KINDS)),
     'java': ('java-package-candidate',),
+    'php': ('php-package-archive',),
+    'ruby': ('ruby-bundle-archive',),
+    'zig': ('native-binary',),
+    'elixir': ('otp-release-archive',),
+    'delphi': ('windows-executable-candidate',),
+    'lazarus': ('windows-executable-candidate',),
+    'haskell': ('native-binary',),
+    'lua': ('lua-rock-archive',),
+    'nim': ('native-binary',),
+    'unity': ('game-export',),
+    'godot': ('game-export',),
+    'unreal': ('game-export',),
+    'gamemaker': ('game-export',),
 }
 
 
@@ -114,7 +127,8 @@ def verify_candidate(root, technology: str, *, output_kind: str | None = None):
                 with module.open('rb') as stream:
                     if stream.read(8) != b'\x00asm\x01\x00\x00\x00':
                         raise CandidateValidationError('Geçersiz WASM modülü.')
-        elif technology in ('python', 'electron', 'electron-app', 'dotnet', 'cpp', 'go', 'flutter', 'rust'):
+        elif technology in ('python', 'electron', 'electron-app', 'dotnet', 'cpp', 'go', 'flutter', 'rust',
+                            'zig', 'delphi', 'lazarus', 'haskell', 'nim'):
             exes = [path for path in files if path.suffix.casefold() == '.exe']
             if not exes:
                 raise CandidateValidationError('Windows EXE çıktısı bulunamadı.')
@@ -188,9 +202,24 @@ def preflight(source, technology):
         'nextjs': ('package.json',),
         'node': ('package.json',),
         'dotnet': (),
+        'cpp': ('CMakeLists.txt', 'meson.build', 'build.ninja'),
+        'java': ('pom.xml', 'build.gradle', 'build.gradle.kts'),
         'go': ('go.mod',),
         'flutter': ('pubspec.yaml',),
         'rust': ('Cargo.toml', 'src-tauri/Cargo.toml'),
+        'php': ('composer.json',),
+        'ruby': ('Gemfile',),
+        'zig': ('build.zig',),
+        'elixir': ('mix.exs',),
+        'delphi': (),
+        'lazarus': (),
+        'haskell': ('stack.yaml',),
+        'lua': (),
+        'nim': (),
+        'unity': ('ProjectSettings/ProjectVersion.txt',),
+        'godot': ('project.godot',),
+        'unreal': (),
+        'gamemaker': (),
     }[technology]
     if technology == 'rust':
         from rust_windows_adapter import plan
@@ -198,14 +227,28 @@ def preflight(source, technology):
         return {'technology': technology, 'ready': bool(checked['steps']) and not checked['issues'],
                 'evidence': checked['recipe_candidates'], 'release_eligible': False, 'issues': checked['issues']}
     if technology == 'dotnet':
-        matches = [p for p in source.glob('*.csproj') if p.is_file() and not p.is_symlink()]
+        matches = sorted(p for pat in ('*.csproj', '*.fsproj', '*.vbproj')
+                         for p in source.glob(pat) if p.is_file() and not p.is_symlink())
         ok = len(matches) == 1
+        markers = [str(p.name) for p in matches]
+    elif technology in ('delphi', 'lazarus', 'lua', 'nim', 'unreal', 'gamemaker'):
+        glob_map = {'delphi': '*.dproj', 'lazarus': '*.lpi', 'lua': '*.rockspec',
+                    'nim': '*.nimble', 'unreal': '*.uproject', 'gamemaker': '*.yyp'}
+        matches = [p for p in source.glob(glob_map[technology]) if p.is_file() and not p.is_symlink()]
+        ok = bool(matches)
         markers = [str(p.name) for p in matches]
     else:
         markers = [name for name in required if (source / name).is_file() and not (source / name).is_symlink()]
+        if technology == 'haskell' and not markers:
+            markers = [p.name for p in source.glob('*.cabal') if p.is_file() and not p.is_symlink()]
+        if technology == 'cpp' and not markers:
+            markers = [p.name for pat in ('*.sln', '*.vcxproj', '*.pro')
+                       for p in source.glob(pat) if p.is_file() and not p.is_symlink()]
         ok = bool(markers)
         if technology in ('node', 'electron', 'nextjs'):
-            ok = bool(markers) and (source / 'package-lock.json').is_file() and not (source / 'package-lock.json').is_symlink()
+            locks = [name for name in ('package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lock', 'bun.lockb')
+                     if (source / name).is_file() and not (source / name).is_symlink()]
+            ok = bool(markers) and len(locks) == 1
             if ok and technology == 'nextjs':
                 try:
                     package = json.loads((source / 'package.json').read_text('utf-8'))

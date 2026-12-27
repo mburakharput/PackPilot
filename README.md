@@ -24,10 +24,11 @@
 
 ## Öne Çıkan Özellikler
 
-- **Çoklu Teknoloji Derleme & Paketleme:** Python, PySide6, Electron, Rust/Tauri ve diğer Windows projelerini tek merkezden derleme ve paketleme.
-- **Kontrollü Regresyon & Doğrulama:** Kapsamlı otomatik test paketi (600+ test), SHA-256 dosya bütünlüğü doğrulaması ve kanıt raporlaması.
-- **Windows Sandbox İzolasyonu:** Kurulum ve yükseltme senaryolarını ana sisteme dokunmadan izole Windows Sandbox ortamında test etme (`SANDBOX_BUILD.md`).
-- **Yayın Güvenliği:** İmza/manifest kontrolleri, yayın onayı kapıları ve geri alma güvenliği ([GUVENLIK.md](GUVENLIK.md)).
+- **Çoklu Teknoloji Derleme & Paketleme:** 14 teknoloji ailesi / 8 Windows masaüstü ailesi (`Python`, `JavaScript / TypeScript / Electron / Next.js`, `.NET / C#`, `Rust / Cargo / Tauri`, `C / C++`, `Java`, `Go / Wails`, `Flutter Windows`), karma/hibrit projeler ve **Tarayıcı Eklentileri** (`Chrome / Edge / Firefox · MV2/MV3`) için tek merkezden derleme ve paketleme.
+- **Teknoloji Kimliği & Canlı İşlem Takibi:** Her teknoloji ve alt teknoloji için satır içi SVG rozetler, canlı aşama durum göstergeleri (devam eden / başarılı / başarısız) ve birleşik işlem günlüğü.
+- **Kontrollü Regresyon & Doğrulama:** 7 kategoride 784 test dosyası (`unit`, `integration`, `ui`, `security`, `packaging`, `windows`, `sandbox` · 5.300+ test), SHA-256 dosya bütünlüğü doğrulaması (`PACKAGE_FILES_SHA256.json`) ve kanıt raporlaması.
+- **Windows Sandbox İzolasyonu:** Kurulum ve yükseltme senaryolarını ana sisteme dokunmadan izole Windows Sandbox ortamında test etme.
+- **Yayın Güvenliği:** İmza/manifest kontrolleri, yayın onayı kapıları ve geri alma güvenliği.
 
 ---
 
@@ -39,14 +40,23 @@
 git clone https://github.com/mburakharput/PackPilot.git
 cd PackPilot
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-test.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe main.py
 ```
 
 ### Testleri Çalıştırma
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\Test-PackPilot.ps1
+python -m pip install -r requirements.txt
+.\Test-Windows.ps1
+.\Test-Windows.ps1 -Quick
+.\Test-Windows.ps1 -Resume
+.\Test-Windows.ps1 -FailedOnly
+python -m pytest tests
 ```
+
+Varsayılan komut ve `-Full` tüm testleri çalıştırır. `Testi-Baslat.bat` aynı seçenekleri iletir. Kritik kontroller için `-Quick`, tek kategori için `-Unit`, `-Integration`, `-UI`, `-Security`, `-Packaging`, `-Windows` veya `-Sandbox` kullanın. Sandbox testleri gerçek kurulum yapmadan ana sistem sözleşmelerini denetler.
+
+`-Resume` kayıtlı grupta başarısız ve yarım kalan testlerden devam eder. Kaynak, yapılandırma veya bağımlılık değişirse grubu baştan çalıştırır. `-FailedOnly` yalnızca kayıtlı hataları çalıştırır. Günlükler ve JUnit XML dosyaları `test-sonuclari/` altındadır.
 
 ---
 
@@ -54,30 +64,36 @@ powershell -ExecutionPolicy Bypass -File .\Test-PackPilot.ps1
 
 ```text
 PackPilot/
-├── main.py                  # Ana uygulama giriş noktası
+├── main.py                      # Ana uygulama giriş noktası
+├── PackPilot.bat                # Windows hızlı başlatıcı
+├── requirements.txt             # Birleşik çalışma, derleme ve test bağımlılıkları
+├── Test-Windows.ps1             # Kategorili Windows test çalıştırıcısı
+├── Testi-Baslat.bat             # Test-Windows.ps1 için hızlı başlatıcı
+├── build-windows.ps1            # Windows derleme betiği
+├── PACKAGE_FILES_SHA256.json    # Dosya bütünlüğü SHA-256 dizini
 ├── src/
-│   ├── ui/                  # PySide6 paneller, diyaloglar, tema ve navigasyon (40 modül)
-│   ├── runner/              # Yerel/uzak koşucu, kuyruk ve Windows deneme modülleri (30 modül)
-│   ├── release/             # Yayın, taslak, teslimat, kurtarma ve güncelleyici (32 modül)
-│   ├── github/              # GitHub eşitleme, PR kapısı ve Actions inceleme (9 modül)
-│   ├── signing/             # İmzalama, makbuz, aday doğrulama ve ikili yama (24 modül)
-│   └── packaging/           # Paketleme, derleme, kaynak inceleme ve profiller (37 modül)
-├── packpilot_core/          # Çekirdek sözleşmeler, adaptörler ve servisler
-├── tests/                   # Otomatik test paketi
-├── assets/                  # Simge ve görsel kaynaklar
-├── tools/                   # Derleme ve yardımcı CLI araçları
-└── build-windows.ps1        # Windows derleme betiği
+│   ├── ui/                      # PySide6 paneller, diyaloglar, tema ve navigasyon (41 modül)
+│   ├── runner/                  # Yerel/uzak koşucu, kuyruk ve Windows deneme modülleri (31 modül)
+│   ├── release/                 # Yayın, taslak, teslimat, kurtarma ve güncelleyici (33 modül)
+│   ├── github/                  # GitHub eşitleme, PR kapısı ve Actions inceleme (10 modül)
+│   ├── signing/                 # İmzalama, makbuz, aday doğrulama ve ikili yama (25 modül)
+│   └── packaging/               # Paketleme, derleme, kaynak inceleme ve profiller (38 modül)
+├── packpilot_core/              # Çekirdek sözleşmeler, adaptörler ve servisler (368 modül)
+├── tests/                       # Otomatik test paketi (784 test dosyası, 7 kategori)
+├── assets/                      # Simge ve görsel kaynaklar
+└── tools/                       # Derleme ve yardımcı CLI araçları
 ```
 
 ---
 
-## Önemli Belgeler
+## İlgili Dosyalar
 
-- [GELISTIRME_DURUMU.md](GELISTIRME_DURUMU.md) — Güncel aşama ve kabul tablosu
-- [GUVENLIK.md](GUVENLIK.md) — Yayın ve paketleme güvenlik ilkeleri
-- [SANDBOX_BUILD.md](SANDBOX_BUILD.md) — Windows Sandbox derleme/test akışı
-- [TEKNOLOJI.md](TEKNOLOJI.md) — Desteklenen proje teknolojileri
-- [REGRESYON.md](REGRESYON.md) — Regresyon test kapsamı
+- [requirements.txt](requirements.txt) — Çalışma, derleme ve test bağımlılıkları
+- [PackPilot.bat](PackPilot.bat) — Windows başlatma betiği
+- [Test-Windows.ps1](Test-Windows.ps1) — Kategorili test çalıştırıcısı (`Testi-Baslat.bat`)
+- [PACKAGE_FILES_SHA256.json](PACKAGE_FILES_SHA256.json) — SHA-256 dosya bütünlüğü dizini
+- [packpilot-tests.json](packpilot-tests.json) — Test grupları ve yapılandırma
+- [LICENSE](LICENSE) — MIT lisans metni
 
 ---
 

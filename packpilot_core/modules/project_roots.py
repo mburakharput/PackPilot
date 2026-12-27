@@ -2,7 +2,8 @@
 from pathlib import Path, PurePosixPath
 
 MARKERS = {'package.json','pyproject.toml','setup.py','requirements.txt','PACKAGE_INFO.json',
-           'packpilot-package.json', 'windows-build.json', 'build-windows.ps1', 'pilotage-package.json','manifest.json','RELEASE-INFO.json','CMakeLists.txt','pom.xml','build.gradle','build.gradle.kts','Cargo.toml','go.mod','pubspec.yaml'}
+           'packpilot-package.json', 'windows-build.json', 'build-windows.ps1', 'pilotage-package.json','manifest.json','RELEASE-INFO.json','CMakeLists.txt','meson.build','build.ninja','pom.xml','build.gradle','build.gradle.kts','Cargo.toml','go.mod','pubspec.yaml',
+           'composer.json','Gemfile','build.zig','mix.exs','stack.yaml'}
 PROOFS = {'kaynak-sha256-manifest.json','kaynak-paketi-manifest.json','sha256sums','sha256sums.txt','checksums.txt'}
 MARKERS.update({'pubspec.yml', 'Package.swift', 'Info.plist'})
 MARKERS.add('project.godot')
@@ -25,7 +26,13 @@ def proof(name):
 
 
 def has_marker(names):
-    return bool(set(names) & MARKERS) or any(name.endswith(('.csproj','.fsproj','.sln', '.uproject', '.yyp')) for name in names)
+    return bool(set(names) & MARKERS) or any(
+        name.lower().endswith((
+            '.csproj', '.fsproj', '.vbproj', '.sln', '.slnx', '.vcxproj', '.pro',
+            '.uproject', '.yyp', '.dproj', '.lpi', '.cabal', '.rockspec', '.nimble',
+        ))
+        for name in names
+    )
 
 
 def has_unity_settings(root):

@@ -67,7 +67,7 @@ def read_release_sources(test_file):
 def read_builder_sources(test_file):
     root = Path(test_file).resolve().parents[1]
     return '\n'.join(_resolve_source(root, item).read_text(encoding='utf-8-sig')
-                     for item in ('generic_exe.py', 'packpilot_core/adapters/planned_builder.py',
+                     for item in ('src/packaging/generic_exe.py', 'packpilot_core/adapters/planned_builder.py',
                                   'packpilot_core/adapters/python_builder.py'))
 
 

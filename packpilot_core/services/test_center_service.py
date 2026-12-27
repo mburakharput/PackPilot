@@ -59,11 +59,15 @@ def discover_categorized_tests(root: str | Path) -> dict[str, list[str]]:
     base = Path(root).expanduser().absolute()
     grouped: dict[str, list[str]] = {code: [] for code, _ in TEST_CATEGORIES}
     tests_dir = base / 'tests'
-    if not tests_dir.is_dir():
+    if not tests_dir.is_dir() or tests_dir.is_symlink() or tests_dir.is_junction():
         return grouped
-    for path in sorted(tests_dir.glob('test_*.py')):
-        if path.is_file() and not path.is_symlink():
-            grouped[classify_test_file(path.name)].append(path.relative_to(base).as_posix())
+    for folder, dirs, files in tests_dir.walk():
+        dirs[:] = sorted(d for d in dirs if not (folder / d).is_symlink()
+                         and not (folder / d).is_junction())
+        for filename in sorted(files):
+            path = folder / filename
+            if path.match('test_*.py') and not path.is_symlink() and path.is_file():
+                grouped[classify_test_file(path.name)].append(path.relative_to(base).as_posix())
     return grouped
 
 

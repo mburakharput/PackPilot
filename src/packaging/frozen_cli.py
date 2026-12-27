@@ -6,32 +6,51 @@ from types import ModuleType
 import sys
 
 
+def _child_relative(value):
+    """Accept only a root script or a script in an owned modular source group."""
+    if not isinstance(value, str):
+        return None
+    if not re.fullmatch(
+            r'(?:src/(?:ui|runner|release|github|signing|packaging)/)?[A-Za-z][A-Za-z0-9_]*\.py',
+            value):
+        return None
+    if value.rsplit('/', 1)[-1].casefold() in {'main.py', 'frozen_cli.py', 'frozen_bootstrap.py'}:
+        return None
+    return value
+
+
 def adapt_child_command(command, *, frozen, executable, root):
     """Keep source-mode commands unchanged; dispatch bundled CLI modules in frozen mode."""
     command = list(command)
     if not frozen or len(command) < 2 or Path(command[0]) != Path(executable):
         return command
     script = Path(command[1])
-    if script.suffix != '.py' or script.parent != Path(root):
+    try:
+        relative = _child_relative(script.relative_to(Path(root)).as_posix())
+    except ValueError:
         return command
-    return [executable, '--pilotage-cli', script.name, *command[2:]]
+    if relative is None:
+        return command
+    return [executable, '--pilotage-cli', relative, *command[2:]]
 
 
 def dispatch_child(arguments, root):
-    """Run only an existing, locally bundled top-level Python script."""
+    """Run only an existing locally bundled script, preserving signed overlay routing."""
     if not arguments:
         raise ValueError('İç işlem komutu belirtilmedi.')
-    filename = arguments[0]
-    if (not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]*\.py', filename) or filename != Path(filename).name
-            or filename.startswith(('.', '_')) or filename in {'main.py', 'frozen_cli.py'}):
+    relative = _child_relative(arguments[0])
+    if relative is None:
         raise ValueError('Geçersiz iç işlem adı.')
-    script = Path(root) / filename
-    if not script.is_file() or script.is_symlink() or script.is_junction():
-        raise FileNotFoundError('İç işlem dosyası pakette bulunamadı: ' + filename)
-    # A signed overlay also owns child commands; runpy.run_path on the
-    # installed raw .py would bypass the verified code snapshot.
+    root = Path(root)
+    script = root / relative
+    if (not script.is_file() or
+            any(path.is_symlink() or path.is_junction() for path in
+                (script, *script.parents))):
+        raise FileNotFoundError('İç işlem dosyası pakette bulunamadı: ' + relative)
+    # A signed overlay also owns child commands; use the exact qualified
+    # module for modular paths, never bypass the verified code snapshot.
     from signed_code_overlay import verified_child_source
-    source = verified_child_source(script.stem)
+    source = verified_child_source(relative.removesuffix('.py').replace('/', '.'))
     previous_argv = sys.argv
     sys.argv = [str(script), *arguments[1:]]
     try:

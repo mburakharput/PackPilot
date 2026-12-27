@@ -11,7 +11,10 @@
   ],
   "inputs": [
     "tools/run_audit_tests.py",
-    "requirements-test.txt",
-    "requirements.txt"
+    "requirements.txt",
+    "pytest.ini",
+    "conftest.py",
+    "tests/conftest.py",
+    "tools/test_suites.py"
   ]
 }

@@ -40,6 +40,8 @@ IDENTITY_FIELDS = ('name', 'app', 'app_id', 'application', 'app_name', 'appName'
                    'application_name', 'product', 'product_name', 'productName',
                    'display_name', 'displayName', 'asset_prefix')
 SOURCE_RECEIPT_NAME = '.paketleme-source.json'
+SOURCE_RELEASE_PACKAGE = 'src/release'
+SOURCE_RELEASE_MARKERS = ('src/__init__.py', SOURCE_RELEASE_PACKAGE + '/__init__.py')
 
 
 def _read_project_json(path):
@@ -294,12 +296,24 @@ def _required_local_package_files(root):
     return frozenset(result)
 
 
+def _source_release_package(root):
+    """Distinguish a real Python source package from a generated release tree."""
+    # Its descendants still pass the ordinary secret, cache and link checks.
+    for name in SOURCE_RELEASE_MARKERS:
+        path = root / name
+        if not path.is_file() or any(_is_link_or_junction(p)
+                                     for p in (path, *path.parents) if p != root and root in p.parents):
+            return False
+    return True
+
+
 def _file_manifest(root, *, heartbeat=None, excluded_root_directories=()):
     root = Path(root)
     files = {}
     total_bytes = 0
     pending_paths = []
     local_packages = _required_local_package_files(root)
+    source_release_package = _source_release_package(root)
     for current, directories, filenames in os.walk(root, topdown=True, followlinks=False):
         current_path = Path(current)
         retained = []
@@ -313,6 +327,9 @@ def _file_manifest(root, *, heartbeat=None, excluded_root_directories=()):
             # Cargo target is a compiler cache, not a source input. Scope the
             # exclusion to actual Cargo roots so Java target semantics remain intact.
             if name.casefold() == 'target' and (current_path / 'Cargo.toml').is_file():
+                continue
+            if source_release_package and relative_dir == SOURCE_RELEASE_PACKAGE:
+                retained.append(name)
                 continue
             if not _is_excluded(name) or any(
                     item.startswith(relative_dir + '/') for item in local_packages):

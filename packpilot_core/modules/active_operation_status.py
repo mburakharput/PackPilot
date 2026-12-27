@@ -8,7 +8,7 @@ import re
 from pathlib import PurePath
 
 _NATIVE = re.compile(r'^\[\d+/\d+\]\s*(?:%\d+\s*)?(?P<file>test_[^\s]+\.py)\s*$', re.I)
-_STAGE = re.compile(r'^\[(?P<index>\d+)\]\s+(?P<title>.+)$')
+_STAGE = re.compile(r'^\[(?P<index>\d+)(?:/\d+)?\]\s+(?P<title>.+)$')
 
 
 
@@ -41,6 +41,9 @@ def _short(text, limit=115):
 def observed_work(message):
     """Return a useful, safe short status or None for unrelated/raw lines."""
     line = str(message).strip()
+    native = _NATIVE.match(line)
+    if native:
+        return 'Test dosyası çalışıyor: ' + _short(native.group('file'), 75)
     match = _STAGE.match(line)
     if match:
         return _short(match.group('title'))

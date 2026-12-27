@@ -150,7 +150,8 @@ def source_icon_pixmap(data, logical_size, device_ratio=1.0):
         from github_logo_cache import valid_image
         if not valid_image(data, '.svg'):
             return QPixmap()
-    target = max(1, round(logical_size * device_ratio))
+    render_ratio = max(float(device_ratio or 1.0), 2.0)
+    target = max(1, round(logical_size * render_ratio))
     if image_format == b'svg':
         reader.setScaledSize(QSize(target, target))
     if image_format == b'ico':
@@ -163,8 +164,9 @@ def source_icon_pixmap(data, logical_size, device_ratio=1.0):
                 size = reader.size()
                 if size.isValid() and 0 < max(size.width(), size.height()) <= 2048:
                     edge = min(size.width(), size.height())
-                    frames.append((edge < target, abs(edge - target), index))
-        if not frames or not reader.jumpToImage(min(frames)[2]):
+                    # Always prefer the largest native frame and supersample down smoothly.
+                    frames.append((-edge, index))
+        if not frames or not reader.jumpToImage(min(frames)[1]):
             return QPixmap()
     size = reader.size()
     if not size.isValid() or not 0 < max(size.width(), size.height()) <= 2048:
@@ -172,7 +174,21 @@ def source_icon_pixmap(data, logical_size, device_ratio=1.0):
     image = reader.read()
     if image.isNull():
         return QPixmap()
+    if image_format != b'svg' and image.hasAlphaChannel():
+        w, h = image.width(), image.height()
+        step = 2 if max(w, h) > 96 else 1
+        xs, ys = [], []
+        for y in range(0, h, step):
+            for x in range(0, w, step):
+                if image.pixelColor(x, y).alpha() > 48:
+                    xs.append(x)
+                    ys.append(y)
+        if xs and ys:
+            x0, x1 = max(0, min(xs) - 1), min(w - 1, max(xs) + 1)
+            y0, y1 = max(0, min(ys) - 1), min(h - 1, max(ys) + 1)
+            if (x1 - x0) > w * 0.25 and (y1 - y0) > h * 0.25:
+                image = image.copy(x0, y0, x1 - x0 + 1, y1 - y0 + 1)
     scaled = image.scaled(QSize(target, target), Qt.KeepAspectRatio, Qt.SmoothTransformation)
     pixmap = QPixmap.fromImage(scaled)
-    pixmap.setDevicePixelRatio(device_ratio)
+    pixmap.setDevicePixelRatio(render_ratio)
     return pixmap

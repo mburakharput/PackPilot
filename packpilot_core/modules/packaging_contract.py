@@ -206,24 +206,5 @@ def verify_pe_metadata(path, metadata, *, alternate_version=None):
 
 
 def capabilities(technology):
-    rows = {
-        'python': (['portable-exe', 'inno-setup'], None),
-        'windows-suite': (['project-installer'], 'Reviewed Kapcatch Windows installer recipe'),
-        'source-windows-setup': (['project-installer'], 'Approved source recipe for local Setup delivery'),
-        'electron': (['portable-bundle', 'inno-setup-from-unpacked', 'project-installer'], 'Unpacked runtime required for portable EXE and common Inno; upstream installer fallback explicitly reported'),
-        'dotnet': (['portable-exe', 'portable-bundle', 'inno-setup'], None),
-        'cpp': (['portable-exe', 'portable-bundle', 'inno-setup'], None),
-        'go': (['portable-exe', 'portable-bundle', 'inno-setup'], None),
-        'flutter': (['portable-bundle', 'inno-setup'], 'Flutter SDK ve Windows C++ araç zinciri gerekli'),
-        'rust': (['portable-exe', 'portable-bundle', 'inno-setup', 'dll-archive', 'raw-wasm-archive', 'web-archive', 'wheel-archive', 'node-addon-archive', 'tauri-bundle-archive', 'leptos-server-archive'], 'Cargo bin hedefi, kilitli bağımlılıklar ve açık runtime kaynakları gerekli; WebView2/DLL çalışma zamanı ayrıca doğrulanmalı'),
-        'java': (['jar-war-archive', 'jpackage-app-image', 'inno-setup'], 'Explicit java.main_jar recipe and installed jpackage required for Windows runtime bundle'),
-        'web': (['web-archive'], 'Desktop host/runtime recipe required for EXE/Setup'),
-        'node': (['web-archive'], 'Desktop host/runtime recipe required for EXE/Setup'),
-        'nextjs': (['standalone-or-static-archive'], 'Desktop host/runtime recipe required for EXE/Setup'),
-        'browser-extension': (['extension-zip'], 'Browser extension is not a desktop executable'),
-    }
-    formats, limitation = rows.get(technology, ([], 'No supported adapter'))
-    return dict(technology=technology, supported_formats=formats, limitation=limitation,
-                common_gates=['source-fingerprint', 'candidate-integrity', 'tests-status',
-                              'delivery-sha256', 'signature-status', 'workspace-cleanup'],
-                installation_requires_consent=True, release_eligible=False)
+    from packpilot_core.adapters.registry import capability_declaration
+    return capability_declaration(technology)

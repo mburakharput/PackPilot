@@ -22,10 +22,27 @@ def relevant_manifests(paths):
     names.update(p for p in paths if isinstance(p, str) and
                  p.split('/')[-1].lower().startswith('requirements') and p.lower().endswith('.txt'))
     names.update(p for p in paths if isinstance(p, str) and
-                 p.lower().endswith(('.csproj', '.fsproj', '.vbproj', '.vcxproj', '.slnx', '.appxmanifest', '.spec', '.iss', '.rc', '.qrc', '.ui', '.py', '.go', '.qml', '.pro', '.pri', '.kv')))
+                 p.lower().endswith((
+                     '.csproj', '.fsproj', '.vbproj', '.vcxproj', '.sln', '.slnx',
+                     '.appxmanifest', '.spec', '.iss', '.rc', '.qrc', '.ui',
+                     '.py', '.go', '.qml', '.pro', '.pri', '.kv',
+                     '.dproj', '.lpi', '.cabal', '.rockspec', '.nimble',
+                 )))
     # Read source text only when a bounded static family reader requests it.
-    nested = {'package.json', 'manifest.json', 'electron-builder.json',
-              'tsconfig.json', 'jsconfig.json', 'angular.json', 'CMakeLists.txt', 'Cargo.toml', 'tauri.conf.json', 'rust-toolchain.toml', 'config.toml', 'pom.xml', 'go.mod', 'go.work', 'wails.json', 'wails.config.json', 'FyneApp.toml', 'FyneApp.yaml', 'FyneApp.yml', 'fyne.toml', '.goreleaser.yaml', '.goreleaser.yml', '.goreleaser.json', 'build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings.gradle.kts', 'gradle.properties', 'libs.versions.toml'}
+    nested = {
+        'package.json', 'manifest.json', 'electron-builder.json',
+        'tsconfig.json', 'jsconfig.json', 'angular.json',
+        'CMakeLists.txt', 'meson.build', 'build.ninja',
+        'Cargo.toml', 'tauri.conf.json', 'rust-toolchain.toml', 'config.toml',
+        'pom.xml', 'go.mod', 'go.work', 'wails.json', 'wails.config.json',
+        'FyneApp.toml', 'FyneApp.yaml', 'FyneApp.yml', 'fyne.toml',
+        '.goreleaser.yaml', '.goreleaser.yml', '.goreleaser.json',
+        'build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings.gradle.kts',
+        'gradle.properties', 'libs.versions.toml',
+        'composer.json', 'Gemfile', 'build.zig', 'mix.exs', 'stack.yaml',
+        'VERSION', 'VERSION.txt', 'packpilot-package.json', 'pilotage-package.json',
+        'PACKAGE_INFO.json', 'RELEASE-INFO.json', 'windows-build.json',
+    }
     names.update(p for p in paths if isinstance(p, str) and
                  p.split('/')[-1] in nested.union(BUILDER_FILES, FORGE_FILES, EXTRA_FILES, FLUTTER_FILES, APPLE_FILES,
                  {'pyproject.toml', 'setup.cfg', 'Pipfile', 'tox.ini', 'pytest.ini', 'briefcase.toml', 'cxfreeze.toml',
@@ -76,8 +93,8 @@ def decode_manifest(name, raw):
         return tomllib.loads(text)
     if name.lower().endswith(('.cfg', '.ini')) or name.split('/')[-1].lower().startswith('requirements') and name.lower().endswith('.txt'):
         return text
-    if basename in ('rust-toolchain', 'Cargo.lock', 'CMakeLists.txt', 'VERSION', 'VERSION.txt', 'go.mod', 'go.work', 'FyneApp.yaml', 'FyneApp.yml', '.goreleaser.yaml', '.goreleaser.yml', 'pubspec.yaml', 'build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings.gradle.kts') or name.lower().endswith(
-            ('.xml', '.csproj', '.fsproj', '.vbproj', '.vcxproj', '.props', '.targets', '.appxmanifest', '.spec', '.iss', '.ps1', '.rc', '.qrc', '.ui')):
+    if basename in ('rust-toolchain', 'Cargo.lock', 'CMakeLists.txt', 'meson.build', 'build.ninja', 'build.zig', 'Gemfile', 'mix.exs', 'stack.yaml', 'VERSION', 'VERSION.txt', 'go.mod', 'go.work', 'FyneApp.yaml', 'FyneApp.yml', '.goreleaser.yaml', '.goreleaser.yml', 'pubspec.yaml', 'build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings.gradle.kts') or name.lower().endswith(
+            ('.xml', '.csproj', '.fsproj', '.vbproj', '.vcxproj', '.sln', '.props', '.targets', '.appxmanifest', '.spec', '.iss', '.ps1', '.rc', '.qrc', '.ui', '.dproj', '.lpi', '.cabal', '.rockspec', '.nimble')):
         return text
     if name.endswith('.properties'):
         return {key.strip(): value.strip() for line in text.splitlines()

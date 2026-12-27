@@ -22,6 +22,9 @@ _UNHELPFUL = ('PACKAGING_PROGRESS=', 'SOURCE_RESOURCE_AUDIT=', 'PROJECT_IDENTITY
 _HIGHLIGHT = ('[', 'Başlatılıyor:', 'Algılanan teknoloji:', 'Test komutu ',
               'Kaynak dosyaları', 'Çalışma kopyası', 'Paket dosyası:',
               'WORKSPACE_CLEANUP=', 'FINAL_OUTPUT_VERIFIED=', 'PROJECT_TESTS_',
+              'PROJECT_TECHNOLOGY=', 'PACKAGING_TECHNOLOGY=',
+              'SOURCE_PR_PLAN=', 'SOURCE_PR_PREVIEW=',
+              'TASLAK PR OLUŞTURULDU:', 'BİRLEŞTİRME TAMAMLANDI:', 'PR_İŞLEM_SONUCU=',
               'İşlem sonucu:', 'Hata (kod', 'Sonraki adım:', 'PAKET_HATASI=',
               'İşlemin durma nedeni:', 'GitHub commit doğrulandı:')
 

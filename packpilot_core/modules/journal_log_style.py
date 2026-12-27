@@ -12,6 +12,6 @@ def line_style(line):
     if (re.search(r'\b(tamamlandı|başarılı|doğrulandı|passed|success|completed)\b', lowered)
             or text.startswith(('PROJECT_TESTS_PASSED=', 'FINAL_OUTPUT_VERIFIED='))):
         return '#2eb875', True
-    if re.match(r'^\[\d+\]\s+', text) or re.search(r'\b(çalışıyor|devam ediyor|running)\b', lowered):
+    if re.match(r'^\[\d+(?:/\d+)?\]\s+', text) or re.search(r'\b(çalışıyor|devam ediyor|running)\b', lowered):
         return '#e3b447', True
     return None, False

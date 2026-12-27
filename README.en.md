@@ -24,10 +24,11 @@
 
 ## Key Features
 
-- **Multi-Technology Build & Packaging:** Build and package Python, PySide6, Electron, Rust/Tauri, and other Windows projects from a single application.
-- **Controlled Regression Testing & Validation:** Comprehensive automated test suite (600+ tests), SHA-256 file integrity verification, and evidence reporting.
-- **Windows Sandbox Isolation:** Test installation and upgrade scenarios in an isolated Windows Sandbox environment without modifying the host system (`SANDBOX_BUILD.md`).
-- **Release Security:** Signature and manifest checks, release approval gates, and rollback safety ([GUVENLIK.md](GUVENLIK.md)).
+- **Multi-Technology Build & Packaging:** Build and package 14 technology families / 8 Windows desktop families (`Python`, `JavaScript / TypeScript / Electron / Next.js`, `.NET / C#`, `Rust / Cargo / Tauri`, `C / C++`, `Java`, `Go / Wails`, `Flutter Windows`), composite/hybrid projects, and **Browser Extensions** (`Chrome / Edge / Firefox · MV2/MV3`) from a single application.
+- **Technology Identity & Live Progress:** Inline SVG badges for technologies and sub-technologies, live stage status indicators (running / succeeded / failed), and a unified operation journal.
+- **Controlled Regression Testing & Validation:** 784 test files across 7 suites (`unit`, `integration`, `ui`, `security`, `packaging`, `windows`, `sandbox` · 5,300+ tests), SHA-256 file integrity verification (`PACKAGE_FILES_SHA256.json`), and evidence reporting.
+- **Windows Sandbox Isolation:** Test installation and upgrade scenarios in an isolated Windows Sandbox environment without modifying the host system.
+- **Release Security:** Signature and manifest checks, release approval gates, and rollback safety.
 
 ---
 
@@ -39,14 +40,23 @@
 git clone https://github.com/mburakharput/PackPilot.git
 cd PackPilot
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-test.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe main.py
 ```
 
 ### Running Tests
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\Test-PackPilot.ps1
+python -m pip install -r requirements.txt
+.\Test-Windows.ps1
+.\Test-Windows.ps1 -Quick
+.\Test-Windows.ps1 -Resume
+.\Test-Windows.ps1 -FailedOnly
+python -m pytest tests
 ```
+
+The default and `-Full` run all tests. `Testi-Baslat.bat` forwards the same arguments. Use `-Quick` for critical checks or select one category with `-Unit`, `-Integration`, `-UI`, `-Security`, `-Packaging`, `-Windows` or `-Sandbox`. Sandbox tests exercise host contracts without a live installation.
+
+`-Resume` retries failures and unfinished cases in the saved suite. Source, configuration or dependency changes restart that suite. `-FailedOnly` selects recorded failures only. Logs and JUnit XML are in `test-sonuclari/`.
 
 ---
 
@@ -54,30 +64,36 @@ powershell -ExecutionPolicy Bypass -File .\Test-PackPilot.ps1
 
 ```text
 PackPilot/
-├── main.py                  # Main application entry point
+├── main.py                      # Main application entry point
+├── PackPilot.bat                # Windows quick launcher
+├── requirements.txt             # Unified runtime, build, and test dependencies
+├── Test-Windows.ps1             # Categorized Windows test runner
+├── Testi-Baslat.bat             # Quick launcher for Test-Windows.ps1
+├── build-windows.ps1            # Windows build script
+├── PACKAGE_FILES_SHA256.json    # File integrity SHA-256 index
 ├── src/
-│   ├── ui/                  # PySide6 panels, dialogs, themes, and navigation (40 modules)
-│   ├── runner/              # Local/remote runner, queue, and Windows trial modules (30 modules)
-│   ├── release/             # Release, draft, delivery, recovery, and updater (32 modules)
-│   ├── github/              # GitHub synchronization, PR gate, and Actions review (9 modules)
-│   ├── signing/             # Signing, receipts, candidate verification, and binary patching (24 modules)
-│   └── packaging/           # Packaging, building, source review, and profiles (37 modules)
-├── packpilot_core/          # Core contracts, adapters, and services
-├── tests/                   # Automated test suite
-├── assets/                  # Icon and image assets
-├── tools/                   # Build and auxiliary CLI tools
-└── build-windows.ps1        # Windows build script
+│   ├── ui/                      # PySide6 panels, dialogs, themes, and navigation (41 modules)
+│   ├── runner/                  # Local/remote runner, queue, and Windows trial modules (31 modules)
+│   ├── release/                 # Release, draft, delivery, recovery, and updater (33 modules)
+│   ├── github/                  # GitHub synchronization, PR gate, and Actions review (10 modules)
+│   ├── signing/                 # Signing, receipts, candidate verification, and binary patching (25 modules)
+│   └── packaging/               # Packaging, building, source review, and profiles (38 modules)
+├── packpilot_core/              # Core contracts, adapters, and services (368 modules)
+├── tests/                       # Automated test suite (784 test files, 7 categories)
+├── assets/                      # Icon and image assets
+└── tools/                       # Build and auxiliary CLI tools
 ```
 
 ---
 
-## Important Documents
+## Related Files
 
-- [GELISTIRME_DURUMU.md](GELISTIRME_DURUMU.md) — Current stage and acceptance table
-- [GUVENLIK.md](GUVENLIK.md) — Release and packaging security principles
-- [SANDBOX_BUILD.md](SANDBOX_BUILD.md) — Windows Sandbox build/test workflow
-- [TEKNOLOJI.md](TEKNOLOJI.md) — Supported project technologies
-- [REGRESYON.md](REGRESYON.md) — Regression test coverage
+- [requirements.txt](requirements.txt) — Runtime, build, and test dependencies
+- [PackPilot.bat](PackPilot.bat) — Windows launcher script
+- [Test-Windows.ps1](Test-Windows.ps1) — Categorized test runner (`Testi-Baslat.bat`)
+- [PACKAGE_FILES_SHA256.json](PACKAGE_FILES_SHA256.json) — SHA-256 file integrity index
+- [packpilot-tests.json](packpilot-tests.json) — Test suites and configuration
+- [LICENSE](LICENSE) — MIT license text
 
 ---
 

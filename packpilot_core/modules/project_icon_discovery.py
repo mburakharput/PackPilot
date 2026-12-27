@@ -165,10 +165,13 @@ def discover(names, read, desktop=None, *, declared_only=False):
             bundle = data.get('bundle') or (legacy.get('bundle') if isinstance(legacy, dict) else None)
             options = bundle.get('icon', []) if isinstance(bundle, dict) else []
         if isinstance(options, list):
-            for value in options:
-                candidate = valid(value, PurePosixPath(filename).parent.as_posix())
-                if candidate:
-                    return candidate
+            valid_options = [
+                candidate for value in options
+                if (candidate := valid(value, PurePosixPath(filename).parent.as_posix()))
+            ]
+            if valid_options:
+                from github_logo_cache import choose_icon
+                return choose_icon(valid_options) or valid_options[0]
     # An EXE's explicit PyInstaller icon or an installer's literal icon is
     # stronger evidence than unrelated logos and artwork in the same folder.
     installer_icons = set()

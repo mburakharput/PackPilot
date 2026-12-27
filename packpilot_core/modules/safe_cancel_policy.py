@@ -7,11 +7,11 @@ from pathlib import Path
 from path_safety import resolve_existing
 
 SAFE_SCRIPTS = frozenset({
-    'tool_check.py',
-    'runner_status.py',
-    'runner_preflight.py',
-    'runner_workflow_check.py',
-    'runner_workflow_policy.py',
+    'src/packaging/tool_check.py',
+    'src/runner/runner_status.py',
+    'src/runner/runner_preflight.py',
+    'src/runner/runner_workflow_check.py',
+    'src/runner/runner_workflow_policy.py',
 })
 
 
@@ -30,4 +30,4 @@ def can_cancel(command, root):
         return False
     if executable not in {'python.exe', 'pythonw.exe', 'python', 'python3', 'python3.exe'}:
         return False
-    return script.parent == base and script.name in SAFE_SCRIPTS
+    return script.is_relative_to(base) and script.relative_to(base).as_posix() in SAFE_SCRIPTS

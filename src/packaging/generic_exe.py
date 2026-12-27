@@ -492,8 +492,8 @@ def _build(args):
             env.update(getattr(args, '_recipe_version_env', {}))
         if custom_recipe or payload_recipe:
             env['PSModuleAnalysisCachePath'] = str(work / 'powershell-module-cache')
-        self_payload = payload_recipe and all((source / item).is_file() for item in (
-            'packpilot_package.py', 'tools/build_packpilot_payload.py', 'frozen_cli.py'))
+        from packpilot_core.adapters.self_source import has_packpilot_payload_builder
+        self_payload = payload_recipe and has_packpilot_payload_builder(source)
         if self_payload and (not test_only or getattr(args, 'preflight_build', False)):
             env['PILOTAGE_BUILD_PYTHON'] = preflight_packpilot_build(source, work, env, require_tests=test_only)
         if payload_recipe and not getattr(sys, 'frozen', False) and not env.get('PILOTAGE_BUILD_PYTHON'):

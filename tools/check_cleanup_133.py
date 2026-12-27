@@ -7,6 +7,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from src._paths import ensure_paths
+ensure_paths()
 
 from generic_exe import workspace
 from path_safety import resolve_existing
@@ -25,8 +27,8 @@ def main():
         print('CHECK_WORKSPACE=' + str(work), flush=True)
         result = run_owned_command([
             sys.executable, str(ROOT / 'tools' / 'run_audit_tests.py'),
-            'tests/test_pytest_workspace_policy.py', 'tests/test_packaging_contract_133.py',
-            'tests/test_generic_test_cleanup.py', 'tests/test_transfer_inbox.py',
+            'tests/security/test_pytest_workspace_policy.py', 'tests/packaging/test_packaging_contract.py',
+            'tests/integration/test_generic_test_cleanup.py', 'tests/integration/test_transfer_inbox.py',
             '-q', '--tb=short', '--basetemp', str(work / 'project-test-temp'),
             '--pilotage-disposable-tests', '--junitxml', str(args.report_dir / 'testler.xml'),
         ], cwd=ROOT, env=env, timeout=180, check=False)

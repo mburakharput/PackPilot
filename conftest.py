@@ -2,9 +2,14 @@
 from functools import lru_cache
 from pathlib import Path
 import os
-import re
+# Windows asyncio subclasses Popen at import time, before the per-test Git wrapper.
+import asyncio
+import subprocess
 import sys
 import pytest
+
+os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+os.environ.setdefault('PACKPILOT_OFFLINE_TESTS', '1')
 
 _QT_APP = None
 _QT_FONTS_LOADED = False
@@ -134,11 +139,13 @@ def isolated_qt_state(request, tmp_path, monkeypatch):
     global _QT_APP, _QT_FONTS_LOADED
     source = _test_source(str(getattr(request.module, '__file__', '')))
     if 'MainWindow(' not in source:
+        yield
         return
     # Keep headless source-level cases executable on machines without Qt.
     # Genuine GUI cases still require PySide6 and remain Windows acceptance tests.
     import importlib.util
     if importlib.util.find_spec('PySide6') is None:
+        yield
         return
     from PySide6.QtWidgets import QApplication
     from PySide6.QtGui import QFontDatabase
@@ -159,9 +166,7 @@ def isolated_qt_state(request, tmp_path, monkeypatch):
     monkeypatch.delenv('GITHUB_TOKEN', raising=False)
     monkeypatch.setattr(main, 'CONFIG_PATH', profile/'settings.json')
     monkeypatch.setattr(operation_queue_dialog, 'QUEUE_FILE', profile/'queue.json')
-    revisions = re.findall(r'_r([0-9]+)', request.module.__file__)
-    legacy = not revisions or max(map(int,revisions)) < 175
-    if legacy:
+    if not getattr(request.module, 'OWNS_PROJECT_SETUP', False):
         from recovery_panel import RecoveryPanel
         from app_update_panel import AppUpdatePanel
         monkeypatch.setattr(RecoveryPanel, 'sync_github_repositories', lambda *args: None)
@@ -169,3 +174,136 @@ def isolated_qt_state(request, tmp_path, monkeypatch):
         monkeypatch.setattr(AppUpdatePanel, 'automatic_check', lambda *args: None)
         if 'registry_path' not in source and any(name in source for name in ('RunDows','PackPilot','Kapcatch','APPLICATIONS')):
             request.getfixturevalue('registered_sample_projects')
+    yield
+    # Drain queued Qt events and stop any stray QThread children before teardown
+    # so Python GC never aborts with "QThread: Destroyed while thread is still running".
+    try:
+        from PySide6.QtCore import QThread
+        app = QApplication.instance()
+        if app is not None:
+            app.processEvents()
+            for widget in app.topLevelWidgets():
+                for thread in widget.findChildren(QThread):
+                    if thread.isRunning():
+                        thread.requestInterruption()
+                        thread.quit()
+                        thread.wait(2000)
+            app.processEvents()
+    except Exception:
+        pass
+
+
+@pytest.fixture(autouse=True)
+def isolated_queue_state( tmp_path, monkeypatch):
+    import tempfile
+    import stat
+    # Resolve every home-scoped preference below a test-owned directory;
+    # no test may inspect or mutate the operator's real release settings.
+    monkeypatch.setattr(Path, 'home', lambda: tmp_path)
+    temporary = tmp_path.parent / ('_system-temp-' + tmp_path.name)
+    temporary.mkdir()
+    monkeypatch.setattr(tempfile, 'tempdir', str(temporary))
+    # Only unlink links this test actually created; never follow their targets.
+    original_symlink = os.symlink
+    created_links = []
+    base = tmp_path.parent.absolute()
+    def symlink(source, destination, *args, **kwargs):
+        target = Path(os.path.abspath(destination))
+        if not target.is_relative_to(base) or kwargs.get('dir_fd') is not None:
+            raise ValueError('Test bağlantısı ayrılmış test alanında olmalı')
+        result = original_symlink(source, destination, *args, **kwargs)
+        info = target.lstat()
+        created_links.append((target, info.st_dev, info.st_ino, os.readlink(target)))
+        return result
+    monkeypatch.setattr(os, 'symlink', symlink)
+    # UI creation must not rewrite the user's real persistent queue.
+    try:
+        import operation_queue_dialog
+    except ImportError:
+        # A generator fixture MUST yield once, even if optional Qt is
+        # unavailable; otherwise unrelated pure-Python tests error.
+        yield
+        return
+    monkeypatch.setattr(operation_queue_dialog, 'QUEUE_FILE', tmp_path / 'ui-queue.json')
+    # A real bundled trust policy must not start live network checks in UI tests.
+    import app_update_panel
+    monkeypatch.setattr(app_update_panel.AppUpdatePanel, 'automatic_check', lambda self: None)
+    # Headless tests must explicitly mock expected prompts, not wait forever.
+    if os.environ.get('QT_QPA_PLATFORM') == 'offscreen':
+        from PySide6.QtWidgets import QFileDialog, QMessageBox
+        def unexpected_dialog(parent, title, *args, **kwargs):
+            pytest.fail('Beklenmeyen arayüz iletişim kutusu: ' + str(title))
+        for name in ('warning', 'information', 'critical', 'question'):
+            monkeypatch.setattr(QMessageBox, name, unexpected_dialog)
+        def unexpected_file_dialog(*args, **kwargs):
+            pytest.fail('Beklenmeyen dosya seçici: test seçimi taklit etmeli')
+        for name in ('exec', 'getOpenFileName', 'getExistingDirectory', 'getSaveFileName'):
+            monkeypatch.setattr(QFileDialog, name, unexpected_file_dialog)
+
+    original_popen = subprocess.Popen
+    def popen(command, *args, **kwargs):
+        if isinstance(command, (list, tuple)) and command and Path(str(command[0])).name.lower() in {'git', 'git.exe'}:
+            directory = kwargs.get('cwd')
+            if '-C' in command:
+                directory = command[command.index('-C') + 1]
+            if directory is not None:
+                candidate = Path(os.path.abspath(directory))
+                if candidate.is_relative_to(tmp_path.absolute()) or candidate.is_relative_to(temporary.absolute()):
+                    # Only this generated repository, only this child process.
+                    command = [command[0], '-c', 'core.longpaths=true',
+                               '-c', 'safe.directory=' + str(candidate), *command[1:]]
+        return original_popen(command, *args, **kwargs)
+    monkeypatch.setattr(subprocess, 'Popen', popen)
+    yield
+    from local_source_prepare import _path_has_link_component
+    for link, device, inode, destination in reversed(created_links):
+        try:
+            info = link.lstat()
+        except FileNotFoundError:
+            continue
+        if (stat.S_ISLNK(info.st_mode) and (info.st_dev, info.st_ino) == (device, inode)
+                and os.readlink(link) == destination
+                and not _path_has_link_component(link.parent)):
+            link.unlink()
+
+
+def pytest_collection_modifyitems(items):
+    for item in items:
+        if item.path.is_relative_to(ROOT / "tests"):
+            category = item.path.parent.name
+            if category in ("unit", "integration", "ui", "windows", "sandbox", "security", "packaging"):
+                item.add_marker(getattr(pytest.mark, category))
+
+
+@pytest.fixture
+def hardlink_pair(monkeypatch, request):
+    """Exercise real links when possible, otherwise model only NTFS link count."""
+    def create(source, alias):
+        try:
+            os.link(source, alias)
+        except PermissionError as exc:
+            if getattr(exc, "winerror", None) != 5:
+                raise
+            import stat
+            import warnings
+            warnings.warn("WinError 5: simulated st_nlink=2, real hardlink unavailable",
+                          pytest.PytestWarning, stacklevel=2)
+            request.node.user_properties.append(("hardlink_mode", "simulated"))
+            alias.write_bytes(source.read_bytes())
+            original_stat = Path.stat
+
+            def linked_stat(path, *args, **kwargs):
+                info = original_stat(path, *args, **kwargs)
+                if path not in (source, alias):
+                    return info
+                fields = list(info)
+                fields[stat.ST_NLINK] = 2
+                # Keep Windows attributes and high-resolution timestamps.
+                return os.stat_result(fields, info.__reduce__()[1][1])
+
+            monkeypatch.setattr(Path, "stat", linked_stat)
+        else:
+            request.node.user_properties.append(("hardlink_mode", "native"))
+            assert source.samefile(alias)
+        assert source.stat().st_nlink == alias.stat().st_nlink == 2
+    return create

@@ -6,7 +6,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QSize
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QFormLayout, QStackedLayout,
     QLabel, QComboBox, QLineEdit, QPushButton, QScrollArea, QSizePolicy, QFrame, QTabWidget,
-    QStyle, QListView, QPlainTextEdit)
+    QStyle, QListView, QPlainTextEdit, QGroupBox)
 from catalog import CATEGORIES
 from source_path_display import SOURCE_PLACEHOLDER
 from source_drop_widgets import AutomaticSourceDropField, AutomaticSourceDropPage
@@ -850,7 +850,7 @@ class MainPageBuildersMixin:
             button.hide()
         for button, _ in self.stage_panels[:7]:
             button.hide()
-        labels = self._workflow_stage_labels(self.category_choice.currentText() == 'Chrome / Edge Eklentileri')
+        labels = self._workflow_stage_labels(self.category_choice.currentText() == 'Tarayıcı Eklentileri')
         if self.source_mode == 'computer' and 1 in labels:
             labels[1] = 'Yerel kaynak ve sürüm'
         combo = self.workflow_stage_choice
@@ -866,7 +866,7 @@ class MainPageBuildersMixin:
             combo.blockSignals(False)
         self.workflow_source_choice.model().item(0).setEnabled(self.github_source_button.isEnabled())
         self.workflow_execution_choice.model().item(1).setEnabled(self.source_mode != 'computer' and self.actions_mode_button.isEnabled())
-        self.workflow_execution_choice.setVisible(self.category_choice.currentText() != 'Chrome / Edge Eklentileri')
+        self.workflow_execution_choice.setVisible(self.category_choice.currentText() != 'Tarayıcı Eklentileri')
         # The expert stage is already selected by the shared horizontal tabs.
         self.workflow_stage_choice.hide()
         for label in self.workflow_toolbar_labels:
@@ -983,83 +983,92 @@ class MainPageBuildersMixin:
                 publisher_layout.addWidget(detail)
             return heading
 
-        profile_heading('Windows Yayıncısı')
+        def _profile_card(title, description=''):
+            card = QGroupBox(title)
+            card_layout = QVBoxLayout(card)
+            card_layout.setContentsMargins(12, 12, 12, 12)
+            card_layout.setSpacing(8)
+            if description:
+                detail = QLabel(description)
+                detail.setObjectName('releaseChooserSubtitle')
+                detail.setWordWrap(True)
+                card_layout.addWidget(detail)
+            publisher_layout.addWidget(card)
+            return card_layout
+
+        def _fit_profile_button(button):
+            button.setMinimumHeight(40)
+            button.setMinimumWidth(0)
+            button.setMaximumWidth(16777215)
+            button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            button.setProperty('skipButtonStandardization', True)
+            return button
+
+        win_pub_card = _profile_card('Windows Yayıncısı')
         self.settings_publisher_name = QLineEdit()
         self.settings_publisher_name.setObjectName('settingsPublisherName')
         self.settings_publisher_name.setMaxLength(80)
         self.settings_publisher_name.setPlaceholderText('Yayıncı adı (örn. mburakharput)')
         self.settings_publisher_name.setToolTip('Yayıncı adını değiştirir; App ID ve imza anahtarları korunur.')
-        publisher_layout.addWidget(self.settings_publisher_name)
+        win_pub_card.addWidget(self.settings_publisher_name)
         publisher_buttons = QHBoxLayout()
         publisher_buttons.setSpacing(8)
-        repo_button = QPushButton('Bu depo için kaydet')
-        owner_button = QPushButton('Tüm depolarımda kullan')
+        repo_button = _fit_profile_button(QPushButton('Bu depo için kaydet'))
+        owner_button = _fit_profile_button(QPushButton('Tüm depolarımda kullan'))
         repo_button.clicked.connect(lambda: self._save_settings_publisher(False))
         owner_button.clicked.connect(lambda: self._save_settings_publisher(True))
-        for button in (repo_button, owner_button):
-            button.setMinimumHeight(40)
-            button.setMinimumWidth(0)
-            button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-            button.setProperty('skipButtonStandardization', True)
-            publisher_buttons.addWidget(button, 1)
-        publisher_layout.addLayout(publisher_buttons)
+        publisher_buttons.addWidget(repo_button, 1)
+        publisher_buttons.addWidget(owner_button, 1)
+        win_pub_card.addLayout(publisher_buttons)
 
-        profile_heading('GitHub Yayın Deposu', 'Ortak yayın hedefi · Depo kimliği korunur.')
+        gh_pub_card = _profile_card('GitHub Yayın Deposu', 'Ortak yayın hedefi · Depo kimliği korunur.')
         self.settings_release_repository = QComboBox()
         self.settings_release_repository.setObjectName('settingsReleaseRepository')
         self.settings_release_repository.addItem('Depoları yüklemek için listele', None)
         self.settings_release_repository.currentIndexChanged.connect(self._selected_release_repository_changed)
-        publisher_layout.addWidget(self.settings_release_repository)
+        gh_pub_card.addWidget(self.settings_release_repository)
         release_actions = QHBoxLayout()
         release_actions.setSpacing(8)
-        self.settings_release_refresh = QPushButton('Depoları listele')
+        self.settings_release_refresh = _fit_profile_button(QPushButton('Depoları listele'))
         self.settings_release_refresh.clicked.connect(self._refresh_settings_release_repositories)
-        self.settings_release_save = QPushButton('Depoyu kaydet')
+        self.settings_release_save = _fit_profile_button(QPushButton('Depoyu kaydet'))
         self.settings_release_save.clicked.connect(self._save_settings_release_repository)
-        for button in (self.settings_release_refresh, self.settings_release_save):
-            button.setMinimumHeight(40)
-            button.setMinimumWidth(0)
-            button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-            button.setProperty('skipButtonStandardization', True)
-            release_actions.addWidget(button, 1)
-        publisher_layout.addLayout(release_actions)
+        release_actions.addWidget(self.settings_release_refresh, 1)
+        release_actions.addWidget(self.settings_release_save, 1)
+        gh_pub_card.addLayout(release_actions)
         self.settings_release_repository_id = QLabel('GitHub ID: Henüz seçilmedi')
         self.settings_release_repository_id.setObjectName('settingsReleaseRepositoryId')
-        publisher_layout.addWidget(self.settings_release_repository_id)
+        gh_pub_card.addWidget(self.settings_release_repository_id)
         self.settings_release_message = QLabel('Kayıtlı yayın deposu tüm modlarda kullanılır.')
         self.settings_release_message.setObjectName('releaseChooserSubtitle')
         self.settings_release_message.setWordWrap(True)
-        publisher_layout.addWidget(self.settings_release_message)
+        gh_pub_card.addWidget(self.settings_release_message)
 
-        profile_heading('Derleme Çıktıları', 'Otomatik, Uzman ve Yayın Merkezi için ortak hedef.')
+        out_card = _profile_card('Derleme Çıktıları', 'Otomatik, Uzman ve Yayın Merkezi için ortak hedef.')
         self.settings_build_output = QLineEdit()
         self.settings_build_output.setObjectName('settingsBuildOutputDirectory')
         self.settings_build_output.setReadOnly(True)
         self.settings_build_output.setToolTip('Değişiklik yalnızca sonraki derlemeler için geçerlidir.')
-        publisher_layout.addWidget(self.settings_build_output)
+        out_card.addWidget(self.settings_build_output)
         output_actions = QHBoxLayout()
         output_actions.setSpacing(8)
-        self.settings_build_output_browse = QPushButton('Klasör seç')
+        self.settings_build_output_browse = _fit_profile_button(QPushButton('Klasör seç'))
         self.settings_build_output_browse.setObjectName('settingsBuildOutputBrowse')
         self.settings_build_output_browse.clicked.connect(self._choose_settings_build_output)
-        self.settings_build_output_new = QPushButton('Yeni oluştur')
+        self.settings_build_output_new = _fit_profile_button(QPushButton('Yeni oluştur'))
         self.settings_build_output_new.clicked.connect(self._create_settings_build_output)
-        self.settings_build_output_save = QPushButton('Hedefi kaydet')
+        self.settings_build_output_save = _fit_profile_button(QPushButton('Hedefi kaydet'))
         self.settings_build_output_save.clicked.connect(self._save_settings_build_output)
-        for button in (self.settings_build_output_browse, self.settings_build_output_new,
-                       self.settings_build_output_save):
-            button.setMinimumHeight(40)
-            button.setMinimumWidth(0)
-            button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-            button.setProperty('skipButtonStandardization', True)
-            output_actions.addWidget(button, 1)
-        publisher_layout.addLayout(output_actions)
+        output_actions.addWidget(self.settings_build_output_browse, 1)
+        output_actions.addWidget(self.settings_build_output_new, 1)
+        output_actions.addWidget(self.settings_build_output_save, 1)
+        out_card.addLayout(output_actions)
         self.settings_build_output_status = QLabel('Kaydedilen hedef sonraki derlemelerde kullanılır.')
         self.settings_build_output_status.setObjectName('releaseChooserSubtitle')
         self.settings_build_output_status.setWordWrap(True)
-        publisher_layout.addWidget(self.settings_build_output_status)
+        out_card.addWidget(self.settings_build_output_status)
 
-        profile_heading('Ed25519 İmza Anahtarları', 'Anahtarlar doğrulanarak güvenle taşınır.')
+        keys_card = _profile_card('Ed25519 İmza Anahtarları', 'Anahtarlar doğrulanarak güvenle taşınır.')
         signing_folder_row = QHBoxLayout()
         signing_folder_row.setSpacing(8)
         self.settings_key_directory = QLineEdit(str(configured_signing_directory(SIGNING_SETTINGS)))
@@ -1075,46 +1084,94 @@ class MainPageBuildersMixin:
         choose_keys_folder.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         choose_keys_folder.setProperty('skipButtonStandardization', True)
         signing_folder_row.addWidget(choose_keys_folder)
-        publisher_layout.addLayout(signing_folder_row)
+        keys_card.addLayout(signing_folder_row)
         publisher_layout.addStretch(1)
         publisher_page.setWidget(publisher_body)
         tabs.addTab(publisher_page, 'Geliştirici Profili')
 
-        tools_scroll = QScrollArea()
-        tools_scroll.setWidgetResizable(True)
-        tools_scroll.setFrameShape(QFrame.NoFrame)
-        tools_body = QWidget()
-        tools_layout = QVBoxLayout(tools_body)
-        tools_layout.setContentsMargins(12, 14, 12, 12)
-        tools_layout.setSpacing(10)
+        tools_root = QWidget()
+        tools_root_layout = QVBoxLayout(tools_root)
+        tools_root_layout.setContentsMargins(12, 12, 12, 12)
+        tools_root_layout.setSpacing(10)
+
+        header_box = QVBoxLayout()
+        header_box.setSpacing(3)
         tools_title = QLabel('Gerekli araçlar')
         tools_title.setObjectName('releaseChooserHeading')
-        tools_layout.addWidget(tools_title)
-        tools_intro = QLabel('Python, Git, Inno Setup ve diğer araçların durumunu kontrol edin.')
+        header_box.addWidget(tools_title)
+        tools_intro = QLabel('Python, Git, Inno Setup ve mühendislik araçlarını ayrı sekmelerden yönetin.')
+        tools_intro.setObjectName('releaseChooserSubtitle')
         tools_intro.setWordWrap(True)
-        tools_layout.addWidget(tools_intro)
+        header_box.addWidget(tools_intro)
+        tools_root_layout.addLayout(header_box)
+
+        tools_subtabs = QTabWidget()
+        tools_subtabs.setObjectName('toolsSubTabs')
+        self.tools_subtabs = tools_subtabs
+
+        # Tab 1: Araç Kontrolü & Kurulum
+        basic_scroll = QScrollArea()
+        basic_scroll.setWidgetResizable(True)
+        basic_scroll.setFrameShape(QFrame.NoFrame)
+        basic_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        basic_body = QWidget()
+        basic_layout = QVBoxLayout(basic_body)
+        basic_layout.setContentsMargins(6, 10, 6, 8)
+        basic_layout.setSpacing(12)
+
+        python_group = QGroupBox('Derleme Python Ortamı')
+        python_row = QHBoxLayout(python_group)
+        python_row.setContentsMargins(12, 10, 12, 10)
+        python_row.setSpacing(10)
         python_button = QPushButton('Derleme Python’unu seç…')
         python_button.clicked.connect(self._choose_build_python)
+        python_button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.build_python_label = QLabel(self.config.get('build_python') or 'Python otomatik seçilecek.')
         self.build_python_label.setWordWrap(True)
-        tools_layout.addWidget(self.build_python_label)
-        tools_layout.addWidget(python_button)
-        tools_layout.addWidget(self.tools_button)
-        tools_layout.addLayout(setup_row)
+        python_row.addWidget(self.build_python_label, 1)
+        python_row.addWidget(python_button)
+        basic_layout.addWidget(python_group)
+
+        check_group = QGroupBox('Araç Kontrolü ve Kurulum')
+        check_layout = QVBoxLayout(check_group)
+        check_layout.setContentsMargins(12, 10, 12, 10)
+        check_layout.setSpacing(10)
+        check_layout.addWidget(self.tools_button)
+        check_layout.addLayout(setup_row)
         self.tools_report = QPlainTextEdit()
         self.tools_report.setReadOnly(True)
+        self.tools_report.setMinimumHeight(180)
         self.tools_report.setPlaceholderText('Araç durumunu görmek için kontrolü başlatın. Sonuçlar burada görünür.')
-        tools_layout.addWidget(self.tools_report, 1)
+        check_layout.addWidget(self.tools_report, 1)
+        basic_layout.addWidget(check_group, 1)
+
+        basic_scroll.setWidget(basic_body)
+        tools_subtabs.addTab(basic_scroll, 'Araç Kontrolü ve Kurulum')
+
+        # Tab 2: Mühendislik Merkezi
+        eng_scroll = QScrollArea()
+        eng_scroll.setWidgetResizable(True)
+        eng_scroll.setFrameShape(QFrame.NoFrame)
+        eng_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        eng_body = QWidget()
+        eng_body.setMinimumWidth(0)
+        eng_layout = QVBoxLayout(eng_body)
+        eng_layout.setContentsMargins(4, 8, 8, 8)
+        eng_layout.setSpacing(8)
         from packpilot_core.ui.engineering_center_panel import install_engineering_center
         install_engineering_center(
             self,
-            tools_layout,
+            eng_layout,
             root_dir=ROOT,
             cache_dir=Path.home() / '.package-pilotage' / 'build-cache',
         )
-        self.tools_tab = tools_scroll
-        tools_scroll.setWidget(tools_body)
-        tabs.addTab(tools_scroll, 'Gerekli Araçlar')
+        eng_layout.addStretch(1)
+        eng_scroll.setWidget(eng_body)
+        tools_subtabs.addTab(eng_scroll, 'Mühendislik Merkezi')
+
+        tools_root_layout.addWidget(tools_subtabs, 1)
+        self.tools_tab = tools_root
+        tabs.addTab(tools_root, 'Gerekli Araçlar')
         github_settings = QWidget()
         github_layout = QVBoxLayout(github_settings)
         github_layout.setContentsMargins(12, 14, 12, 12)

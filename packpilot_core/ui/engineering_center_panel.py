@@ -7,35 +7,44 @@ Typed Project Dependency Graph, Secret Scan + CycloneDX/SPDX SBOM, and
 from __future__ import annotations
 
 import json
-from PySide6.QtCore import QObject, Slot
+from queue import SimpleQueue, Empty
+import threading
+from PySide6.QtCore import QObject, QTimer, Slot
 from pathlib import Path
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
     QFrame,
+    QGridLayout,
+    QGroupBox,
     QHBoxLayout,
     QInputDialog,
     QLabel,
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
+    QSizePolicy,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
-from packpilot_core.ui.background_workers import CallableTaskWorker
-
-
 class EngineeringTaskController(QObject):
-    """Keep engineering jobs and their UI completion on the Qt worker path."""
+    """Run pure Python work off the GUI thread; deliver and finish on the GUI."""
     def __init__(self, host, card, output, controls):
         super().__init__(card)
         self.host = host
-        self.card = card
         self.output = output
         self.controls = controls
         self.pending = None
+        self._poll = QTimer(self)
+        self._poll.setInterval(20)
+        self._poll.timeout.connect(self._collect)
+
+    def isRunning(self):
+        # The close inventory must also wait for delivery/rendering, not merely
+        # the end of the native thread, e.g. while a render opens a modal dialog.
+        return self.pending is not None
 
     def submit(self, task, render):
         if self.pending is not None:
@@ -43,44 +52,70 @@ class EngineeringTaskController(QObject):
         for button in self.controls:
             button.setEnabled(False)
         self.output.setPlainText('İnceleniyor… Sonuç bekleniyor.')
-        worker = CallableTaskWorker(task, parent=self.card)
-        self.pending = (worker, render)
-        worker.completed.connect(self._completed)
-        worker.finished.connect(self._finished)
-        self.host._engineering_task_worker = worker
-        worker.start()
+        results = SimpleQueue()
 
-    @Slot(object, object, object)
-    def _completed(self, _context, result, error):
-        if self.pending is None:
-            return
-        _worker, render = self.pending
+        def execute():
+            # No QObject creation, signal emission or widget access here.
+            try:
+                results.put((True, task()))
+            except Exception as exc:
+                results.put((False, str(exc)))
+
+        worker = threading.Thread(target=execute, name='packpilot-engineering-task',
+                                  daemon=False)
+        self.pending = (worker, results, render)
+        self.host._engineering_task_worker = self
         try:
-            if error is not None:
-                raise error
-            render(result)
-        except Exception as exc:
-            self.output.setPlainText(f'Mühendislik işlemi başarısız: {exc}')
+            worker.start()
+        except (RuntimeError, OSError) as exc:
+            self.output.setPlainText(f'Mühendislik işlemi başlatılamadı: {exc}')
+            self._finish()
+            return
+        self._poll.start()
 
     @Slot()
-    def _finished(self):
-        worker = self.sender()
-        if self.pending is not None and self.pending[0] is worker:
-            self.pending = None
-            if getattr(self.host, '_engineering_task_worker', None) is worker:
-                self.host._engineering_task_worker = None
-            for button in self.controls:
-                button.setEnabled(True)
-        if worker is not None:
-            worker.deleteLater()
+    def _collect(self):
+        if self.pending is None:
+            self._poll.stop()
+            return
+        worker, results, render = self.pending
+        if worker.is_alive():
+            return
+        # A completed Python task has exited before its result is consumed.
+        # Keep this controller busy until rendering completes, even if render
+        # enters a nested Qt event loop. No per-task QThread/deleteLater race.
+        worker.join()
+        self._poll.stop()
+        try:
+            try:
+                success, value = results.get_nowait()
+            except Empty:
+                raise RuntimeError('Arka plan işlemi sonuç üretmeden sonlandı.')
+            if not success:
+                raise RuntimeError(value)
+            render(value)
+        except Exception as exc:
+            self.output.setPlainText(f'Mühendislik işlemi başarısız: {exc}')
+        finally:
+            self._finish()
+
+    def _finish(self):
+        self._poll.stop()
+        self.pending = None
+        if getattr(self.host, '_engineering_task_worker', None) is self:
+            self.host._engineering_task_worker = None
+        for button in self.controls:
+            button.setEnabled(True)
 
 
 def install_engineering_center(host, parent_layout, *, root_dir: Path, cache_dir: Path) -> QWidget:
     """Attach the interactive Engineering Center widget into Settings -> Tools."""
     card = QFrame()
     card.setObjectName('engineeringCenterPanel')
+    card.setMinimumWidth(0)
+    card.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
     layout = QVBoxLayout(card)
-    layout.setContentsMargins(0, 10, 0, 0)
+    layout.setContentsMargins(0, 4, 8, 0)
     layout.setSpacing(8)
 
     heading = QLabel('Mühendislik Merkezi · Önbellek, SDK Sağlığı/Seçimi, Bağımlılık Haritası, SBOM ve Testler')
@@ -94,29 +129,51 @@ def install_engineering_center(host, parent_layout, *, root_dir: Path, cache_dir
     output.setMinimumHeight(140)
     output.setPlaceholderText('Seçilen aracın çıktısı, önbellek istatistikleri, bağımlılık haritası veya SBOM özeti burada görünür.')
 
-    row1 = QHBoxLayout()
-    btn_toolchain = QPushButton('SDK Sağlık Taraması')
+    def _fit(widget):
+        widget.setMinimumWidth(0)
+        widget.setMaximumWidth(16777215)
+        widget.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        widget.setProperty('skipButtonStandardization', True)
+        if isinstance(widget, QPushButton):
+            widget.setMinimumHeight(38)
+        return widget
+
+    def _card(title):
+        box = QGroupBox(title)
+        box.setMinimumWidth(0)
+        box.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        grid = QGridLayout(box)
+        grid.setContentsMargins(10, 10, 10, 10)
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(6)
+        layout.addWidget(box)
+        return grid
+
+    row1 = _card('SDK ve Önbellek')
+    btn_toolchain = _fit(QPushButton('SDK Sağlık Taraması'))
     btn_toolchain.setObjectName('engineeringToolchainProbeBtn')
-    btn_sdk_select = QPushButton('Proje SDK Seçimi…')
+    btn_sdk_select = _fit(QPushButton('Proje SDK Seçimi…'))
     btn_sdk_select.setObjectName('engineeringSdkSelectionBtn')
-    btn_cache_stats = QPushButton('Önbellek Durumu')
+    btn_cache_stats = _fit(QPushButton('Önbellek Durumu'))
     btn_cache_stats.setObjectName('engineeringCacheStatsBtn')
-    cache_eco_combo = QComboBox()
+    cache_eco_combo = _fit(QComboBox())
     cache_eco_combo.setObjectName('engineeringCacheEcosystemCombo')
     cache_eco_combo.addItem('Tüm ekosistemler', None)
     from packpilot_core.services.build_cache import SUPPORTED_ECOSYSTEMS
     for eco in sorted(SUPPORTED_ECOSYSTEMS):
         cache_eco_combo.addItem(eco, eco)
-    btn_cache_clear = QPushButton('Önbelleği Temizle')
+    btn_cache_clear = _fit(QPushButton('Önbelleği Temizle'))
     btn_cache_clear.setObjectName('engineeringCacheClearBtn')
-    row1.addWidget(btn_toolchain)
-    row1.addWidget(btn_sdk_select)
-    row1.addWidget(btn_cache_stats)
-    row1.addWidget(cache_eco_combo)
-    row1.addWidget(btn_cache_clear)
-    layout.addLayout(row1)
-    target_row = QHBoxLayout()
-    target_tool = QComboBox()
+    row1.addWidget(btn_toolchain, 0, 0)
+    row1.addWidget(btn_sdk_select, 0, 1)
+    row1.addWidget(btn_cache_stats, 0, 2)
+    row1.addWidget(cache_eco_combo, 1, 0, 1, 2)
+    row1.addWidget(btn_cache_clear, 1, 2)
+    for col in range(3):
+        row1.setColumnStretch(col, 1)
+
+    target_row = _card('Hedef Mimari Doğrulama')
+    target_tool = _fit(QComboBox())
     target_tool.setObjectName('engineeringTargetToolCombo')
     for label, value in [('MSVC + Windows SDK', 'msvc'), ('Rust', 'rustc'), ('Go', 'go'), ('Python', 'python'),
                         ('Node.js', 'node'), ('.NET SDK', 'dotnet'), ('Java / JDK', 'javac'),
@@ -124,48 +181,50 @@ def install_engineering_center(host, parent_layout, *, root_dir: Path, cache_dir
                         ('Flutter', 'flutter'), ('Dart', 'dart'), ('Inno Setup', 'iscc'),
                         ('NSIS', 'makensis'), ('WiX Toolset', 'wix')]:
         target_tool.addItem(label, value)
-    target_arch = QComboBox()
+    target_arch = _fit(QComboBox())
     target_arch.setObjectName('engineeringTargetArchCombo')
     target_arch.addItems(['x64', 'x86', 'arm64'])
-    btn_target_probe = QPushButton('Hedef Mimariyi Doğrula')
+    btn_target_probe = _fit(QPushButton('Hedef Mimariyi Doğrula'))
     btn_target_probe.setObjectName('engineeringTargetProbeBtn')
-    target_row.addWidget(target_tool)
-    target_row.addWidget(target_arch)
-    target_row.addWidget(btn_target_probe)
-    layout.addLayout(target_row)
+    target_row.addWidget(target_tool, 0, 0)
+    target_row.addWidget(target_arch, 0, 1)
+    target_row.addWidget(btn_target_probe, 0, 2)
+    target_row.setColumnStretch(0, 2)
+    target_row.setColumnStretch(1, 1)
+    target_row.setColumnStretch(2, 1)
 
-    row2 = QHBoxLayout()
-    btn_graph = QPushButton('Bağımlılık Haritası')
+    security_row = _card('Analiz, Güvenlik ve SBOM')
+    btn_graph = _fit(QPushButton('Bağımlılık Haritası'))
     btn_graph.setObjectName('engineeringDependencyGraphBtn')
-    btn_security = QPushButton('Güvenlik & SBOM Tara')
+    btn_security = _fit(QPushButton('Güvenlik & SBOM Tara'))
     btn_security.setObjectName('engineeringSecuritySbomBtn')
-    btn_tests = QPushButton('10 Kategori Test Keşfi')
+    btn_tests = _fit(QPushButton('10 Kategori Test Keşfi'))
     btn_tests.setObjectName('engineeringTestCategoriesBtn')
-    row2.addWidget(btn_graph)
-    row2.addWidget(btn_security)
-    row2.addWidget(btn_tests)
-    btn_cve = QPushButton('Çevrim İçi CVE Denetimi')
+    btn_cve = _fit(QPushButton('Çevrim İçi CVE Denetimi'))
     btn_cve.setObjectName('engineeringCveAuditBtn')
-    btn_sbom_export = QPushButton('SBOM Dışa Aktar')
+    btn_sbom_export = _fit(QPushButton('SBOM Dışa Aktar'))
     btn_sbom_export.setObjectName('engineeringSbomExportBtn')
-    security_row = QHBoxLayout()
-    security_row.addWidget(btn_cve)
-    security_row.addWidget(btn_sbom_export)
-    btn_job_sbom = QPushButton('İmzalı İş SBOM Kanıtı…')
+    btn_job_sbom = _fit(QPushButton('İmzalı İş SBOM Kanıtı…'))
     btn_job_sbom.setObjectName('engineeringJobSbomBtn')
-    btn_authenticode = QPushButton('Authenticode Adayı Hazırla…')
+    btn_authenticode = _fit(QPushButton('Authenticode Adayı Hazırla…'))
     btn_authenticode.setObjectName('engineeringAuthenticodeCandidateBtn')
-    security_row.addWidget(btn_authenticode)
-    btn_rotation = QPushButton('Anahtar Rotasyonunu Onayla…')
+    btn_rotation = _fit(QPushButton('Anahtar Rotasyonunu Onayla…'))
     btn_rotation.setObjectName('engineeringKeyRotationBtn')
-    security_row.addWidget(btn_rotation)
-    layout.addLayout(row2)
-    layout.addLayout(security_row)
-    layout.addWidget(btn_job_sbom)
+    security_row.addWidget(btn_graph, 0, 0)
+    security_row.addWidget(btn_security, 0, 1)
+    security_row.addWidget(btn_tests, 0, 2)
+    security_row.addWidget(btn_cve, 1, 0)
+    security_row.addWidget(btn_sbom_export, 1, 1)
+    security_row.addWidget(btn_job_sbom, 1, 2)
+    security_row.addWidget(btn_authenticode, 2, 0)
+    security_row.addWidget(btn_rotation, 2, 1)
+    for col in range(3):
+        security_row.setColumnStretch(col, 1)
     dep_tree = QTreeWidget()
     dep_tree.setObjectName('engineeringDependencyTree')
     dep_tree.setHeaderLabels(['Bileşen', 'Rol', 'Teknoloji', 'Yol'])
-    dep_tree.setMaximumHeight(160)
+    dep_tree.setMinimumWidth(0)
+    dep_tree.setMaximumHeight(180)
     dep_tree.hide()
     layout.addWidget(dep_tree)
     layout.addWidget(output)
@@ -179,7 +238,7 @@ def install_engineering_center(host, parent_layout, *, root_dir: Path, cache_dir
                 return candidate
         return root_dir
 
-    def toolchain_text():
+    def toolchain_text(src):
         from packpilot_core.services.toolchain_center import probe_all_toolchains
         from packpilot_core.ui.presenters import format_toolchain_summary
         probes = probe_all_toolchains(run_health_check=True)
@@ -189,7 +248,7 @@ def install_engineering_center(host, parent_layout, *, root_dir: Path, cache_dir
             ver = f' v{p.version}' if p.version else ''
             lines.append(f'[{status}] {p.tool}{ver} — {p.detail}')
         from packpilot_core.services.sdk_requirements import evaluate_requirements, load_selections
-        needs = evaluate_requirements(_active_source(), selected_paths=load_selections())
+        needs = evaluate_requirements(src, selected_paths=load_selections())
         lines += ['', 'Proje SDK gereksinimleri:' if needs else 'Proje dosyalarında SDK gereksinimi bulunamadı (uyumluluk doğrulanmadı).']
         for n in needs:
             selected = (f' · seçilen {n.get("selected_version")} — {n.get("selected_path")}'
@@ -204,11 +263,11 @@ def install_engineering_center(host, parent_layout, *, root_dir: Path, cache_dir
         return '\n'.join(lines)
 
     def run_toolchain_probe():
-        submit(toolchain_text, output.setPlainText)
-
-    def load_sdk_selection_candidates():
-        from packpilot_core.services.sdk_requirements import detect_requirements, installed_candidates, load_selections
         src = _active_source()
+        submit(lambda: toolchain_text(src), output.setPlainText)
+
+    def load_sdk_selection_candidates(src):
+        from packpilot_core.services.sdk_requirements import detect_requirements, installed_candidates, load_selections
         requirements = detect_requirements(src)
         return {'source': str(src), 'requirements': requirements,
                 'candidates': {tool: installed_candidates(tool) for tool in requirements},
@@ -260,7 +319,8 @@ def install_engineering_center(host, parent_layout, *, root_dir: Path, cache_dir
                             + str(path) + '\n' + '\n'.join(summary))
 
     def choose_project_sdks():
-        submit(load_sdk_selection_candidates, render_sdk_selection_candidates)
+        src = _active_source()
+        submit(lambda: load_sdk_selection_candidates(src), render_sdk_selection_candidates)
 
     def run_target_probe():
         selected_tool, selected_arch = target_tool.currentData(), target_arch.currentText()

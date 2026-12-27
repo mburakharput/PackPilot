@@ -2,9 +2,11 @@
 import sys as _pp_sys
 from pathlib import Path as _pp_Path
 
-_pp_mod = str(_pp_Path(__file__).resolve().parents[2] / 'packpilot_core' / 'modules')
-if _pp_mod not in _pp_sys.path:
-    _pp_sys.path.insert(0, _pp_mod)
+_root = str(_pp_Path(__file__).resolve().parents[2])
+if _root not in _pp_sys.path:
+    _pp_sys.path.insert(0, _root)
+from src._paths import ensure_paths
+ensure_paths()
 
 from version_suggestion import suggest
 

@@ -90,8 +90,7 @@ def package(source, output, version):
             continue
         if (len(relative.parts) == 1 and relative.suffix in {'.py', '.bat', '.ps1'}
                 or name == 'README.md' or name == '.gitignore' or name in SOURCE_BUILD_FILES
-                or name in REQUIRED or name in {'requirements-build.txt', 'requirements-test.txt',
-                                             'packpilot-tests.json', 'packpilot-package.json', 'update-policy.json', 'package-pilotage-update.pub'}
+                or name in REQUIRED or name in {'packpilot-tests.json', 'packpilot-package.json', 'update-policy.json', 'package-pilotage-update.pub'}
                 or (relative.parts[:2] == ('.github', 'workflows') and relative.suffix in {'.yml', '.yaml'})
                 or name in package_files
                 or relative.parts[0] in {'assets', 'tests', 'tools'}):

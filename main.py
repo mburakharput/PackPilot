@@ -569,7 +569,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         self.current_stage_title.setVisible(not automatic)
         self.current_stage_hint.setVisible(not automatic)
         self.execution_label.hide()
-        self.mode_switch.setVisible(not automatic and self.category_choice.currentText() != 'Chrome / Edge Eklentileri')
+        self.mode_switch.setVisible(not automatic and self.category_choice.currentText() != 'Tarayıcı Eklentileri')
         self.mode_summary.hide()
         self.source_label.setText('PROJE KAYNAĞI')
         self.operation_queue_button.setVisible(False)
@@ -892,7 +892,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         # Mutate shared registries in place: many feature modules imported
         # these mapping objects before the window was initialized.
         CATEGORIES.clear()
-        CATEGORIES.update({'Chrome / Edge Eklentileri': {}, 'Windows Uygulamaları': {}})
+        CATEGORIES.update({'Tarayıcı Eklentileri': {}, 'Windows Uygulamaları': {}})
         APPLICATIONS.clear()
         REPOSITORIES.clear()
         KINDS = {}
@@ -901,7 +901,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         for p in load(registry_path()):
             if not p['enabled']:
                 continue
-            category = 'Chrome / Edge Eklentileri' if p['kind'] == 'extension' else 'Windows Uygulamaları'
+            category = 'Tarayıcı Eklentileri' if p['kind'] == 'extension' else 'Windows Uygulamaları'
             visible = project_display(p)['name']
             # One visible caption per registered ID; do not overwrite another
             # project's mapping when two projects share the same display name.
@@ -921,7 +921,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         QMessageBox.warning(
             self, 'Uygulama seçimi gerekli',
             'İşleme başlamadan önce üstteki listeden '
-            + ('bir eklenti' if self.category_choice.currentText() == 'Chrome / Edge Eklentileri' else 'bir uygulama')
+            + ('bir eklenti' if self.category_choice.currentText() == 'Tarayıcı Eklentileri' else 'bir uygulama')
             + ' seçin.')
         self.app_choice.setFocus()
         return False
@@ -944,7 +944,8 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
             return
         app = APPLICATIONS[self.app_choice.currentText()]
         command = [sys.executable, str(ROOT / 'src' / 'release' / 'version_suggestion_cli.py'), app, labels[label]]
-        self._launch(command, 'Son kararlı sürüm önerisi (sonuç işlem günlüğünde)')
+        self._launch(command, 'Son kararlı sürüm önerisi (sonuç işlem günlüğünde)',
+                     workflow_stages=['Mevcut sürümü oku ve öneri hesapla'])
 
 
     def _notice_layout(self):
@@ -1151,7 +1152,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
             self._local_source_entries.pop(None, None)
             self._local_source_folders.pop(None, None)
         self._source_category = category
-        self.app_choice_label.setText('Eklenti' if category == 'Chrome / Edge Eklentileri' else 'Uygulama')
+        self.app_choice_label.setText('Eklenti' if category == 'Tarayıcı Eklentileri' else 'Uygulama')
         selectors = [self.app_choice]
         for name in ('expert_app_selection', 'automatic_app_selection'):
             selector = getattr(self, name, None)
@@ -1160,9 +1161,9 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         blocked = [selector.blockSignals(True) for selector in selectors]
         try:
             self.app_choice.clear()
-            self.app_choice.addItem('Eklenti seç...' if category == 'Chrome / Edge Eklentileri' else 'Uygulama seç...')
+            self.app_choice.addItem('Eklenti seç...' if category == 'Tarayıcı Eklentileri' else 'Uygulama seç...')
             self.app_choice.setIconSize(QSize(18, 18))
-            default_kind = 'extension' if category == 'Chrome / Edge Eklentileri' else 'windows'
+            default_kind = 'extension' if category == 'Tarayıcı Eklentileri' else 'windows'
             for project_name, project_id in CATEGORIES.get(category, {}).items():
                 meta = self.project_meta.get(project_id, {'kind': default_kind, 'logo': None})
                 icon = make_app_icon(project_name, project_id, kind=meta.get('kind', default_kind), logo_path=meta.get('logo'))
@@ -1272,12 +1273,13 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
 
     def _verify_local_extension(self):
         app = APPLICATIONS[self.app_choice.currentText()]
-        if self.category_choice.currentText() != 'Chrome / Edge Eklentileri':
+        if self.category_choice.currentText() != 'Tarayıcı Eklentileri':
             QMessageBox.warning(self, 'Paket doğrulama', 'Bu kontrol yalnızca tarayıcı eklentileri içindir.')
             return
         self._launch([sys.executable, str(ROOT / 'src' / 'packaging' / 'extension_zip_review.py'),
                       '--folder', str(self._output_destination(app))],
-                     'Yerel eklenti ZIP / Manifest V3 doğrulama')
+                     'Yerel eklenti ZIP / Manifest V3 doğrulama',
+                     workflow_stages=['Eklenti ZIP ve Manifest V3 yapısını doğrula'])
 
 
     def _launch_verified_result(self):
@@ -1339,7 +1341,9 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         self._launch([sys.executable, str(ROOT / 'src' / 'github' / 'github_pr_merge.py'),
                       '--app', app, '--pr', str(number), '--expected-sha', sha,
                       '--expected-repo', repo],
-                     'Onaylı GitHub PR birleştirme')
+                     'Onaylı GitHub PR birleştirme',
+                     workflow_stages=['PR ve depoyu doğrula', 'Commit ve güvenlik koşullarını denetle',
+                                      'Onaylanan işlemi GitHub’a gönder', 'GitHub sonucunu işle'])
         if self.thread is not None:
             self._package_after_pr_merge = (self._expert_profile_context(), version)
             self._pr_merge_succeeded = False
@@ -1356,7 +1360,8 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         if local_args:
             self._launch([sys.executable, str(ROOT / 'src' / 'packaging' / 'local_source_prepare.py'),
                           '--source', local_args[1], '--destination', destination],
-                         'Yerel kaynak çalışma kopyası')
+                         'Yerel kaynak çalışma kopyası',
+                         workflow_stages=['Yerel kaynağı doğrula ve çalışma kopyasını hazırla'])
             return
         if not self._selected_github_project():
             return
@@ -1367,18 +1372,21 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
                 QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
             return
         self._launch([sys.executable, str(ROOT / 'src' / 'github' / 'github_sync.py'), '--app', app,
-                      '--destination', destination], 'GitHub kaynak eşitleme')
+                      '--destination', destination], 'GitHub kaynak eşitleme',
+                     workflow_stages=['GitHub deposundan kaynakları indir ve doğrula'])
 
 
     def _runner_preflight(self):
         app = APPLICATIONS[self.app_choice.currentText()]
         self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_preflight.py'), '--app', app],
-                     'Runner kurulum ön kontrolü (salt okunur, kayıt yapılmaz)')
+                     'Runner kurulum ön kontrolü (salt okunur, kayıt yapılmaz)',
+                     workflow_stages=['Runner kurulum koşullarını denetle'])
 
     def _runner_setup_plan(self):
         app = APPLICATIONS[self.app_choice.currentText()]
         self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_setup_plan.py'), '--app', app],
-                     'Runner kurulum rehberi (yalnızca bilgi; kayıt yapılmaz)')
+                     'Runner kurulum rehberi (yalnızca bilgi; kayıt yapılmaz)',
+                     workflow_stages=['Runner kurulum planını hazırla'])
 
     def _runner_bundle_verify(self):
         # Read-only check: never extract or register a runner.
@@ -1400,7 +1408,8 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
             return
         self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_bundle.py'),
                       '--zip', chosen, '--sha256', digest.strip()],
-                     'Runner ZIP güvenlik doğrulaması (kurulum veya kayıt yapılmaz)')
+                     'Runner ZIP güvenlik doğrulaması (kurulum veya kayıt yapılmaz)',
+                     workflow_stages=['Runner ZIP bütünlüğünü ve SHA-256 değerini doğrula'])
 
     def _runner_stage_check(self):
         # Temporary unpack and cleanup only; no registration, no runner execution.
@@ -1421,7 +1430,8 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
             return
         self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_stage.py'),
                       '--zip', chosen, '--sha256', digest.strip()],
-                     'Runner geçici dosya kontrolü (kaydetme, kayıt veya çalıştırma yok)')
+                     'Runner geçici dosya kontrolü (kaydetme, kayıt veya çalıştırma yok)',
+                     workflow_stages=['Runner arşivini geçici alanda doğrula'])
 
     def _runner_install_files(self):
         # Explicit consent. Installs files only, never registers or starts runner.
@@ -1455,7 +1465,8 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_install.py'),
                       '--zip', chosen, '--sha256', digest.strip(),
                       '--destination', destination],
-                     'Onaylı runner dosyası kurulumu (kayıt ve çalıştırma yok)')
+                     'Onaylı runner dosyası kurulumu (kayıt ve çalıştırma yok)',
+                     workflow_stages=['Runner dosyalarını doğrula ve yeni klasöre çıkar'])
 
     def _runner_registration_readiness(self):
         app = APPLICATIONS[self.app_choice.currentText()]
@@ -1465,12 +1476,14 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
             return
         self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_registration.py'),
                       '--app', app, '--directory', folder],
-                     'Runner kayıt hazırlığı kontrol ediliyor (kayıt veya Actions yok)')
+                     'Runner kayıt hazırlığı kontrol ediliyor (kayıt veya Actions yok)',
+                     workflow_stages=['Runner kayıt hazırlığını kontrol et'])
 
     def _workflow_preflight(self):
         app = APPLICATIONS[self.app_choice.currentText()]
         self._launch([sys.executable, str(ROOT / "src" / "runner" / "runner_workflow_check.py"), "--app", app],
-                     "GitHub iş akışı salt okunur ön kontrolü; başlatma kapalı")
+                     "GitHub iş akışı salt okunur ön kontrolü; başlatma kapalı",
+                     workflow_stages=['GitHub workflow dosyasını salt okunur denetle'])
 
     def _workflow_policy_check(self):
         chosen, _ = QFileDialog.getOpenFileName(
@@ -1480,7 +1493,8 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
             return
         self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_workflow_policy.py'),
                       '--file', chosen],
-                     'Yalnızca elle başlatılan, özel runner workflow politikası kontrolü')
+                     'Yalnızca elle başlatılan, özel runner workflow politikası kontrolü',
+                     workflow_stages=['Workflow politikasını denetle'])
 
     def _live_dispatch_preflight(self):
         app = APPLICATIONS[self.app_choice.currentText()]
@@ -1495,23 +1509,27 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
             return
         self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_live_preflight.py'),
                       '--app', app, '--commit', sha],
-                     'GitHub commit ve runner salt okunur kontrolü (Actions başlatılmaz)')
+                     'GitHub commit ve runner salt okunur kontrolü (Actions başlatılmaz)',
+                     workflow_stages=['GitHub commit ve runner durumunu doğrula'])
 
     def _prepare_live_job_plan(self):
         app = APPLICATIONS[self.app_choice.currentText()]
         self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_plan_live.py'),
                       '--app', app],
-                     'GitHub dalı, commit, workflow ve runner kontrolü; derleme BAŞLATILMAZ')
+                     'GitHub dalı, commit, workflow ve runner kontrolü; derleme BAŞLATILMAZ',
+                     workflow_stages=['Canlı GitHub dalı, commit ve runner planını denetle'])
 
     def _monitor_runs(self):
         app = APPLICATIONS[self.app_choice.currentText()]
         self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_monitor.py'), '--app', app],
-                     'GitHub Actions salt okunur durum ve artifact listesi (paket indirilmez)')
+                     'GitHub Actions salt okunur durum ve artifact listesi (paket indirilmez)',
+                     workflow_stages=['GitHub Actions durum ve artifact listesini oku'])
 
     def _review_candidate(self):
         app = APPLICATIONS[self.app_choice.currentText()]
         self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_candidate_review.py'), '--app', app],
-                     'GitHub artifact ve iş kanıtı birlikte denetleniyor; imza/yayın YOK')
+                     'GitHub artifact ve iş kanıtı birlikte denetleniyor; imza/yayın YOK',
+                     workflow_stages=['GitHub artifact ve iş kanıtlarını birlikte denetle'])
 
     def _bridge_local_candidate(self):
         from PySide6.QtWidgets import QInputDialog
@@ -1531,7 +1549,8 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
             return
         self._launch([sys.executable, str(ROOT / 'src' / 'signing' / 'candidate_bridge_review.py'),
                       '--app', app, '--artifact', path, '--independent-sha256', digest],
-                     'Canlı GitHub kanıtı ve yerel paket kontrolü; imza/yayın YOK')
+                     'Canlı GitHub kanıtı ve yerel paket kontrolü; imza/yayın YOK',
+                     workflow_stages=['Canlı GitHub kanıtı ve yerel paketi karşılaştır'])
 
     def _review_build_evidence(self):
         from PySide6.QtWidgets import QInputDialog
@@ -1549,7 +1568,8 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
             return
         self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_evidence_review.py'),
                       '--app', app, '--run-id', str(run_id), '--commit', sha],
-                     'GitHub derleme kanıtları salt okunur inceleniyor; imza/yayın YOK')
+                     'GitHub derleme kanıtları salt okunur inceleniyor; imza/yayın YOK',
+                     workflow_stages=['GitHub derleme kanıtlarını salt okunur incele'])
 
     def _verify_artifact_zip(self):
         app = APPLICATIONS[self.app_choice.currentText()]
@@ -1573,25 +1593,30 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
             return
         self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_artifact_verify.py'), '--app', app,
                       '--archive', path, '--commit', commit.strip(), '--sha256', expected.strip(),
-                      '--run-id', str(run_id)], 'Artifact yerel güvenlik kontrolü (yayın yapılmaz)')
+                      '--run-id', str(run_id)], 'Artifact yerel güvenlik kontrolü (yayın yapılmaz)',
+                     workflow_stages=['Artifact ZIP güvenliğini ve SHA-256 değerini doğrula'])
 
     def _select_latest_artifact(self):
         app = APPLICATIONS[self.app_choice.currentText()]
         self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_artifact_select.py'),
                       '--app', app],
-                     'GitHub son başarılı manuel derleme paketini bul (yalnızca metadata)')
+                     'GitHub son başarılı manuel derleme paketini bul (yalnızca metadata)',
+                     workflow_stages=['Son başarılı manuel derleme paketini ara'])
 
     def _inspect_latest_artifact(self):
         app = APPLICATIONS[self.app_choice.currentText()]
         self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_artifact_auto.py'), '--app', app],
-                     'Son başarılı GitHub artifact adayını geçici indir ve doğrula (imza/yayın YOK)')
+                     'Son başarılı GitHub artifact adayını geçici indir ve doğrula (imza/yayın YOK)',
+                     workflow_stages=['Son başarılı GitHub artifact adayını indir ve doğrula'])
 
     def _import_actions_candidate(self):
         app = APPLICATIONS[self.app_choice.currentText()]
         destination = Path.home() / 'Downloads' / 'Paketleme-Merkezi' / 'Actions'
         self._launch([sys.executable, str(ROOT / 'src' / 'github' / 'github_actions_import.py'), '--app', app,
                       '--destination', str(destination)],
-                     'Son başarılı GitHub Actions adayını indir ve ZIP kontrolü yap (imza/yayın YOK)')
+                     'Son başarılı GitHub Actions adayını indir ve ZIP kontrolü yap (imza/yayın YOK)',
+                     workflow_stages=['GitHub Actions adayını indir',
+                                      'ZIP bütünlüğü ve kimliğini doğrula'])
 
     def _import_actions_local_zip(self):
         app = APPLICATIONS[self.app_choice.currentText()]
@@ -1605,7 +1630,8 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
             return
         self._launch([sys.executable, str(ROOT / 'src' / 'github' / 'github_actions_import.py'), '--app', app,
                       '--destination', destination, '--local-zip', archive],
-                     'Seçilen ZIP dosyasını GitHub Actions derleme kimliği ve SHA-256 ile eşleştir (imza/yayın YOK)')
+                     'Seçilen ZIP dosyasını GitHub Actions derleme kimliği ve SHA-256 ile eşleştir (imza/yayın YOK)',
+                     workflow_stages=['Yerel ZIP ve GitHub Actions kimliğini doğrula'])
 
     def _review_imported_actions_setup(self):
         app = self.current_app()
@@ -1624,7 +1650,9 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
             return
         self._launch([sys.executable, str(ROOT / 'src' / 'github' / 'actions_setup_review.py'), '--app', app,
                       '--archive', archive, '--report', report, '--destination', dest.strip()],
-                     'Doğrulanmış paket → SHA-256 ve derleme kanıtlarını incele (imza/yayın YOK)')
+                     'Doğrulanmış paket → SHA-256 ve derleme kanıtlarını incele (imza/yayın YOK)',
+                     workflow_stages=['Actions arşivini ve SHA-256 raporunu doğrula',
+                                      'Setup ve derleme kanıtlarını incele'])
 
     def _link_review_evidence(self):
         """Attach reviewed bytes to an existing managed job without promoting release state."""
@@ -1652,7 +1680,8 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
             return
         self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'release_job_cli.py'), 'link-review',
                       '--job', str(path), '--app', owner['app'], '--review-directory', folder],
-                     'İnceleme kanıtlarını yönetilen yayın adayına bağla (imza/yayın YOK)')
+                     'İnceleme kanıtlarını yönetilen yayın adayına bağla (imza/yayın YOK)',
+                     workflow_stages=['İnceleme kanıtlarını doğrula ve işe bağla'])
 
 
     def _inspect_evidence_next(self):
@@ -1668,7 +1697,8 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
             return
         self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'release_job_cli.py'), 'evidence-next',
                       '--job', str(path), '--app', owner['app']],
-                     'Eksik kanıtları ve sonraki güvenli adımı göster (imza/yayın YOK)')
+                     'Eksik kanıtları ve sonraki güvenli adımı göster (imza/yayın YOK)',
+                     workflow_stages=['Eksik kanıtları ve sonraki güvenli adımı belirle'])
 
     def _dispatch_evidence_next(self):
         """Run only an already guarded project-neutral workflow step."""
@@ -1718,7 +1748,8 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_artifact_download.py'),
                       '--app', app, '--run-id', str(run_id), '--artifact-id', str(artifact_id),
                       '--commit', commit.strip()],
-                     'GitHub artifact geçici indirme ve aday ZIP kontrolü (imza/yayın YOK)')
+                     'GitHub artifact geçici indirme ve aday ZIP kontrolü (imza/yayın YOK)',
+                     workflow_stages=['GitHub artifact dosyasını indir ve doğrula'])
 
 
     def _open_history_page(self, *, automatic=False):
@@ -2368,6 +2399,15 @@ def main():
         return 1
     window = MainWindow()
     window.show()
+    if os.environ.get('PACKPILOT_OFFLINE_TESTS') != '1':
+        def _auto_check_github_once():
+            if not getattr(window, '_github_startup_checked', False):
+                window._github_startup_checked = True
+                if (getattr(window, 'thread', None) is None
+                        and getattr(window, '_github_login_thread', None) is None
+                        and hasattr(window, '_github_check')):
+                    window._github_check()
+        QTimer.singleShot(1500, _auto_check_github_once)
     # A health acknowledgement is only possible after the real Qt window has
     # entered the event loop.  It MUST match the running (not advertised)
     # application version; a resource-only delta cannot fake a code upgrade.

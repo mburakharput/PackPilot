@@ -95,6 +95,7 @@ class SettingsGithubMixin:
         self._open_settings()
         if self.stage_stack.currentWidget() is self.settings_page:
             self.settings_tabs.setCurrentWidget(self.tools_tab)
+            self._mark_primary_navigation('settings', route='settings-tools')
 
     def _save_settings_publisher(self, owner_wide=False):
         self.publisher_name.setText(self.settings_publisher_name.text())
@@ -508,7 +509,8 @@ class SettingsGithubMixin:
         if not accepted:
             return
         self._launch([sys.executable, str(ROOT / 'src' / 'github' / 'github_pr_gate.py'),
-                      '--app', app, '--pr', str(number)], 'GitHub PR ve CI ön kontrolü')
+                      '--app', app, '--pr', str(number)], 'GitHub PR ve CI ön kontrolü',
+                     workflow_stages=['GitHub PR kaydını oku', 'Değişen dosyaları ve CI sonucunu göster'])
 
     def _merge_github_pr(self):
         """Only merge explicitly approved, fresh, CI-green non-draft PRs."""
@@ -540,13 +542,17 @@ class SettingsGithubMixin:
             return
         self._launch([sys.executable, str(ROOT / 'src' / 'github' / 'github_pr_merge.py'),
                       '--app', app, '--pr', str(number), '--expected-sha', sha, '--expected-repo', repo],
-                     'Onaylı GitHub PR birleştirme')
+                     'Onaylı GitHub PR birleştirme',
+                     workflow_stages=['PR ve depoyu doğrula', 'Commit ve güvenlik koşullarını denetle',
+                                      'Onaylanan işlemi GitHub’a gönder', 'GitHub sonucunu işle'])
 
     def _check_tools(self):
         if self.thread is not None:
             self._open_required_tools_settings()
             return
-        self._launch([sys.executable, str(ROOT / 'src' / 'packaging' / 'tool_check.py')], 'Gerekli araçların kontrolü')
+        self._launch([sys.executable, str(ROOT / 'src' / 'packaging' / 'tool_check.py')],
+                     'Gerekli araçların kontrolü',
+                     workflow_stages=['Sistemdeki derleme ve paketleme araçlarını denetle'])
 
     def _install_tool(self):
         tool = self.install_choice.currentData()
@@ -571,7 +577,8 @@ class SettingsGithubMixin:
         if answer != QMessageBox.StandardButton.Yes:
             return
         self._launch([sys.executable, str(ROOT / 'src' / 'packaging' / 'tool_install.py'),
-                      '--tool', tool, '--approved'], f'Kullanıcı onaylı araç kurulumu: {label}')
+                      '--tool', tool, '--approved'], f'Kullanıcı onaylı araç kurulumu: {label}',
+                     workflow_stages=[f'{label} aracını kur ve doğrula'])
 
     def _set_github_connection_ui(self, status, *, checked=True):
         """Synchronize header, source page and preparation card from one snapshot."""

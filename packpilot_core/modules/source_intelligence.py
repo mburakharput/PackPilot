@@ -335,26 +335,43 @@ def inspect_identity(paths, read):
         if len(framework_candidates) == 1:
             technology = next(iter(framework_candidates))
     if technology == 'Node.js':
-        frontend = {claim['value'] for claim in capabilities['groups']['architecture']
-                    if claim.get('field') == 'framework'
-                    and claim.get('confidence') == 'declared'
-                    and str(claim.get('rule', '')).startswith('package.')
-                    and claim.get('value') in ('React', 'Vue', 'Angular')}
-        if len(frontend) == 1:
-            technology = next(iter(frontend)) + ' / Node.js'
+        arch_values = {claim.get('value') for claim in capabilities['groups']['architecture']
+                       if claim.get('field') == 'framework'}
+        if 'Tauri' in arch_values or 'Tauri JS' in arch_values:
+            technology = 'Rust + Tauri'
+        else:
+            frontend = {claim['value'] for claim in capabilities['groups']['architecture']
+                        if claim.get('field') == 'framework'
+                        and claim.get('confidence') == 'declared'
+                        and str(claim.get('rule', '')).startswith('package.')
+                        and claim.get('value') in ('React', 'Vue', 'Angular', 'Svelte', 'Vite')}
+            if len(frontend) == 1:
+                technology = next(iter(frontend)) + ' / Node.js'
+            elif len(frontend) > 1:
+                ordered = sorted(frontend, key=lambda v: (v == 'Vite', v))
+                technology = ' + '.join(ordered[:2]) + ' / Node.js'
     if technology == 'Python':
         from source_intelligence_python_coverage import REGISTRY
+        packager_keys = ('pyinstaller', 'nuitka', 'cx_freeze', 'briefcase')
         application_frameworks = {value for key, record in REGISTRY.items()
-                                  if key not in ('pyinstaller', 'nuitka', 'cx_freeze', 'briefcase')
+                                  if key not in packager_keys
                                   for value in record.get('framework', ())}
+        packager_frameworks = {value for key, record in REGISTRY.items()
+                               if key in packager_keys
+                               for value in record.get('framework', ())}
         frameworks = {claim['value'].split(' / ', 1)[0]
                       for claim in capabilities['groups']['architecture']
                       if claim.get('rule') == 'python-declared-dependency'
                       and claim.get('value') in application_frameworks}
-        # A single declared application framework refines the language label.
-        # Packaging tools and conflicting declarations remain separate evidence.
-        if len(frameworks) == 1:
-            technology = 'Python + ' + next(iter(frameworks))
+        if frameworks:
+            technology = 'Python + ' + ' + '.join(sorted(frameworks)[:2])
+        else:
+            packagers = {claim['value'].split(' / ', 1)[0]
+                         for claim in capabilities['groups']['architecture']
+                         if claim.get('rule') == 'python-declared-dependency'
+                         and claim.get('value') in packager_frameworks}
+            if len(packagers) == 1:
+                technology = 'Python + ' + next(iter(packagers))
     return {
         'schema': 1,
         'components': components,

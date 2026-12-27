@@ -32,6 +32,27 @@ class AdapterSpec:
     supports_setup_exe: bool
     runtime_dependencies: tuple[str, ...]
     default_test_strategy: str
+    support_status: str = 'green'  # green | purple | blue | yellow
+    output_kinds: tuple[str, ...] = ()
+    packaging_policy: str = 'inno-setup'  # inno-setup | conditional-recipe | native-archive | platform-specific
+    limitation: str | None = None
+
+
+STATUS_BADGES: dict[str, str] = {
+    'green': '🟢',
+    'purple': '🟣',
+    'blue': '🔵',
+    'yellow': '🟡',
+}
+
+COMMON_GATES: tuple[str, ...] = (
+    'source-fingerprint',
+    'candidate-integrity',
+    'tests-status',
+    'delivery-sha256',
+    'signature-status',
+    'workspace-cleanup',
+)
 
 
 ADAPTER_SPECS: dict[str, AdapterSpec] = {
@@ -46,6 +67,9 @@ ADAPTER_SPECS: dict[str, AdapterSpec] = {
         supports_setup_exe=True,
         runtime_dependencies=('Python Runtime', 'Qt6/PySide6/PyQt DLLs (varsa)', 'Wheel/Native DLLs'),
         default_test_strategy='pytest / unittest / Python başlangıç doğrulaması',
+        support_status='green',
+        output_kinds=('portable-exe', 'inno-setup'),
+        packaging_policy='inno-setup',
     ),
     'javascript': AdapterSpec(
         technology='javascript',
@@ -58,6 +82,10 @@ ADAPTER_SPECS: dict[str, AdapterSpec] = {
         supports_setup_exe=True,
         runtime_dependencies=('Electron Runtime', 'Node.js', 'Native Addon (.node)'),
         default_test_strategy='npm test / typecheck / build doğrulaması',
+        support_status='green',
+        output_kinds=('portable-bundle', 'inno-setup-from-unpacked', 'project-installer', 'web-archive'),
+        packaging_policy='inno-setup',
+        limitation='Unpacked runtime required for portable EXE and common Inno; upstream installer fallback explicitly reported',
     ),
     'dotnet': AdapterSpec(
         technology='dotnet',
@@ -70,6 +98,9 @@ ADAPTER_SPECS: dict[str, AdapterSpec] = {
         supports_setup_exe=True,
         runtime_dependencies=('.NET Desktop/Core Runtime (framework-dependent ise)', 'NuGet Native DLLs'),
         default_test_strategy='dotnet test -c Release',
+        support_status='green',
+        output_kinds=('portable-exe', 'portable-bundle', 'inno-setup'),
+        packaging_policy='inno-setup',
     ),
     'rust': AdapterSpec(
         technology='rust',
@@ -87,6 +118,14 @@ ADAPTER_SPECS: dict[str, AdapterSpec] = {
         supports_setup_exe=True,
         runtime_dependencies=('MSVC C++ Runtime', 'WebView2 Runtime (Tauri)', 'Declared External DLLs/Resources'),
         default_test_strategy='cargo test --locked (+ Tauri frontend typecheck/test)',
+        support_status='green',
+        output_kinds=(
+            'portable-exe', 'portable-bundle', 'inno-setup',
+            'dll-archive', 'raw-wasm-archive', 'web-archive',
+            'wheel-archive', 'node-addon-archive', 'tauri-bundle-archive', 'leptos-server-archive',
+        ),
+        packaging_policy='inno-setup',
+        limitation='Cargo bin hedefi, kilitli bağımlılıklar ve açık runtime kaynakları gerekli; WebView2/DLL çalışma zamanı ayrıca doğrulanmalı',
     ),
     'cpp': AdapterSpec(
         technology='cpp',
@@ -99,6 +138,9 @@ ADAPTER_SPECS: dict[str, AdapterSpec] = {
         supports_setup_exe=True,
         runtime_dependencies=('MSVC Redistributable', 'Qt/vcpkg/Conan DLLs'),
         default_test_strategy='ctest / proje test hedefi',
+        support_status='green',
+        output_kinds=('portable-exe', 'portable-bundle', 'inno-setup'),
+        packaging_policy='inno-setup',
     ),
     'java': AdapterSpec(
         technology='java',
@@ -111,6 +153,10 @@ ADAPTER_SPECS: dict[str, AdapterSpec] = {
         supports_setup_exe=True,
         runtime_dependencies=('Bundled JRE (jlink/jpackage) veya JDK'),
         default_test_strategy='mvn test / gradle test',
+        support_status='green',
+        output_kinds=('jar-war-archive', 'jpackage-app-image', 'inno-setup'),
+        packaging_policy='inno-setup',
+        limitation='Explicit java.main_jar recipe and installed jpackage required for Windows runtime bundle',
     ),
     'go': AdapterSpec(
         technology='go',
@@ -123,6 +169,9 @@ ADAPTER_SPECS: dict[str, AdapterSpec] = {
         supports_setup_exe=True,
         runtime_dependencies=('Statik Go ikilisi', 'WebView2 (Wails)', 'CGO/MinGW DLLs (CGO ise)'),
         default_test_strategy='go test ./...',
+        support_status='green',
+        output_kinds=('portable-exe', 'portable-bundle', 'inno-setup'),
+        packaging_policy='inno-setup',
     ),
     'flutter': AdapterSpec(
         technology='flutter',
@@ -135,8 +184,157 @@ ADAPTER_SPECS: dict[str, AdapterSpec] = {
         supports_setup_exe=True,
         runtime_dependencies=('flutter_windows.dll', 'Visual Studio C++ Runtime', 'data/flutter_assets'),
         default_test_strategy='flutter test',
+        support_status='green',
+        output_kinds=('portable-bundle', 'inno-setup'),
+        packaging_policy='inno-setup',
+        limitation='Flutter SDK ve Windows C++ araç zinciri gerekli',
+    ),
+    'browser-extension': AdapterSpec(
+        technology='browser-extension',
+        display_name='Tarayıcı Eklentileri',
+        ecosystems=('Chromium MV3', 'Firefox WebExtension'),
+        packagers=('ZIP / XPI'),
+        required_tools=(),
+        architectures=(),
+        supports_portable_exe=False,
+        supports_setup_exe=False,
+        runtime_dependencies=('Hedef tarayıcı çalışma zamanı',),
+        default_test_strategy='manifest ve kaynak bütünlüğü doğrulaması',
+        support_status='purple',
+        output_kinds=('extension-zip',),
+        packaging_policy='native-archive',
+        limitation='Browser extension is not a desktop executable',
+    ),
+    'web': AdapterSpec(
+        technology='web',
+        display_name='Web / PWA / SSR / SSG',
+        ecosystems=('Statik Site', 'PWA', 'SSR', 'SSG', 'Next.js'),
+        packagers=('Web Arşivi',),
+        required_tools=('node', 'npm.cmd'),
+        architectures=(),
+        supports_portable_exe=False,
+        supports_setup_exe=False,
+        runtime_dependencies=('Hedef web sunucusu veya tarayıcı',),
+        default_test_strategy='build / lint / manifest doğrulaması',
+        support_status='blue',
+        output_kinds=('web-archive',),
+        packaging_policy='conditional-recipe',
+        limitation='Desktop host/runtime recipe required for EXE/Setup',
+    ),
+    'mobile': AdapterSpec(
+        technology='mobile',
+        display_name='Mobil (Android / iOS)',
+        ecosystems=('Android', 'iOS'),
+        packagers=('Platforma özgü araçlar (APK/AAB/IPA)',),
+        required_tools=(),
+        architectures=(),
+        supports_portable_exe=False,
+        supports_setup_exe=False,
+        runtime_dependencies=('Android SDK / macOS Xcode araç zinciri',),
+        default_test_strategy='platform test aracı',
+        support_status='yellow',
+        output_kinds=('apk-aab', 'ipa'),
+        packaging_policy='platform-specific',
+        limitation='Yerel mobil SDK ve uygun derleme çalışanı gerekli',
+    ),
+    'apple': AdapterSpec(
+        technology='apple',
+        display_name='Apple (macOS)',
+        ecosystems=('macOS', 'Swift', 'Xcode'),
+        packagers=('APP / DMG / PKG',),
+        required_tools=(),
+        architectures=(),
+        supports_portable_exe=False,
+        supports_setup_exe=False,
+        runtime_dependencies=('macOS ve Apple araç zinciri',),
+        default_test_strategy='xcodebuild / swift test',
+        support_status='yellow',
+        output_kinds=('app-dmg-pkg',),
+        packaging_policy='platform-specific',
+        limitation='macOS derleme çalışanı ve Apple araç zinciri gerekli',
+    ),
+    'games': AdapterSpec(
+        technology='games',
+        display_name='Oyun Motorları',
+        ecosystems=('Unity', 'Godot', 'Unreal', 'GameMaker'),
+        packagers=('Motor dışa aktarma adaptörü',),
+        required_tools=(),
+        architectures=(),
+        supports_portable_exe=False,
+        supports_setup_exe=False,
+        runtime_dependencies=('Oyun motoru SDK ve lisansı',),
+        default_test_strategy='motor test/export doğrulaması',
+        support_status='yellow',
+        output_kinds=('game-export',),
+        packaging_policy='platform-specific',
+        limitation='Oyun motoru SDK, lisans ve dışa aktarma gereksinimleri gerekli',
+    ),
+    'other': AdapterSpec(
+        technology='other',
+        display_name='Diğer Diller',
+        ecosystems=('PHP', 'Ruby', 'Zig', 'Elixir', 'Delphi', 'Lazarus', 'Haskell', 'Lua', 'Nim'),
+        packagers=('Doğal çıktı / uygun Windows EXE için Inno Setup',),
+        required_tools=(),
+        architectures=(),
+        supports_portable_exe=False,
+        supports_setup_exe=False,
+        runtime_dependencies=('Dile özgü araç zinciri',),
+        default_test_strategy='dile özgü test komutu',
+        support_status='yellow',
+        output_kinds=(),
+        packaging_policy='conditional-recipe',
+        limitation='Uygun gerçek adaptör ve doğrulama kanıtı gerekli',
     ),
 }
+
+# Explicit compatibility profile declarations served from the same single registry.
+DELIVERY_PROFILE_DECLARATIONS: dict[str, tuple[tuple[str, ...], str | None]] = {
+    'windows-suite': (('project-installer',), 'Reviewed Kapcatch Windows installer recipe'),
+    'source-windows-setup': (('project-installer',), 'Approved source recipe for local Setup delivery'),
+    'electron': (
+        ('portable-bundle', 'inno-setup-from-unpacked', 'project-installer'),
+        'Unpacked runtime required for portable EXE and common Inno; upstream installer fallback explicitly reported',
+    ),
+    'node': (('web-archive',), 'Desktop host/runtime recipe required for EXE/Setup'),
+    'nextjs': (('standalone-or-static-archive',), 'Desktop host/runtime recipe required for EXE/Setup'),
+}
+
+
+def capability_declaration(technology: str) -> dict[str, Any]:
+    """Return the single-source capability declaration for a technology or profile."""
+    if technology in DELIVERY_PROFILE_DECLARATIONS:
+        formats, limitation = DELIVERY_PROFILE_DECLARATIONS[technology]
+        return {
+            'technology': technology,
+            'supported_formats': list(formats),
+            'limitation': limitation,
+            'common_gates': list(COMMON_GATES),
+            'installation_requires_consent': True,
+            'release_eligible': False,
+        }
+    spec = ADAPTER_SPECS.get(technology)
+    if spec is None:
+        return {
+            'technology': technology,
+            'supported_formats': [],
+            'limitation': 'No supported adapter',
+            'common_gates': list(COMMON_GATES),
+            'installation_requires_consent': True,
+            'release_eligible': False,
+        }
+    return {
+        'technology': technology,
+        'supported_formats': list(spec.output_kinds),
+        'limitation': spec.limitation,
+        'common_gates': list(COMMON_GATES),
+        'installation_requires_consent': True,
+        'release_eligible': False,
+    }
+
+
+def list_capability_specs() -> tuple[AdapterSpec, ...]:
+    """Return all registered technology family specs in declaration order."""
+    return tuple(ADAPTER_SPECS.values())
 
 
 def detect_detailed_frameworks(source: str | Path) -> dict[str, Any]:

@@ -211,9 +211,20 @@ def detect_project(source):
         marker = next(p for p in (*sorted(root.glob('*.sln')), *sorted(root.glob('*.vcxproj'))) if p.is_file())
         evidence.add(marker.name)
         engines.add('MSBuild')
+    elif (root / 'build.ninja').is_file() and not (root / 'build.ninja').is_symlink():
+        technologies.add('cpp')
+        root_technologies.add('cpp')
+        evidence.add('build.ninja')
+        engines.add('Ninja')
+    elif any(p.is_file() and not p.is_symlink() for p in root.glob('*.pro')):
+        technologies.add('cpp')
+        root_technologies.add('cpp')
+        marker = next(p for p in sorted(root.glob('*.pro')) if p.is_file() and not p.is_symlink())
+        evidence.add(marker.name)
+        engines.add('qmake')
 
     for path in project_files:
-        if path.suffix.lower() == '.csproj':
+        if path.suffix.lower() in {'.csproj', '.fsproj', '.vbproj'}:
             if _valid_xml(path, issues) == 'Project':
                 technologies.add('dotnet')
                 if path.parent == root:
@@ -303,6 +314,38 @@ def detect_project(source):
         primary = 'multiple'
     elif 'node' in primary_technologies:
         primary = 'node'
+
+    if primary is None:
+        from packpilot_core.adapters.other_languages import plan_other_language
+        other_plan = plan_other_language(root)
+        if other_plan.get('language') == 'multiple':
+            primary = 'multiple'
+            technologies.update(other_plan.get('candidates', ()))
+            root_technologies.update(other_plan.get('candidates', ()))
+        elif other_plan.get('language'):
+            lang = other_plan['language']
+            primary = lang
+            technologies.add(lang)
+            root_technologies.add(lang)
+            engines.add(other_plan['display_name'])
+            if other_plan.get('evidence'):
+                evidence.add(other_plan['evidence'])
+        else:
+            from packpilot_core.adapters.platform_and_game import inspect_platform_target
+            plat = inspect_platform_target(root)
+            game_targets = [t for t in plat.get('targets', ()) if t['family'] == 'games']
+            if len(game_targets) == 1:
+                gt = game_targets[0]
+                primary = gt['target_id']
+                technologies.add(primary)
+                root_technologies.add(primary)
+                engines.add(gt['display_name'])
+                evidence.add(gt['evidence'])
+            elif len(game_targets) > 1:
+                primary = 'multiple'
+                for gt in game_targets:
+                    technologies.add(gt['target_id'])
+                    root_technologies.add(gt['target_id'])
 
     return {
         'primary': primary or 'unknown',

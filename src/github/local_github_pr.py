@@ -311,15 +311,17 @@ def prepare_local_pr(app, source, upload=False, *, require_private=False, source
     # Upload's original four rechecks remain mandatory but share one
     # displayed journal stage. Preview retains its four detailed stages.
     stage_total = 3 if upload else 4
+    print(f'[1/{stage_total}] ' + ('Ön inceleme kanıtları yeniden doğrulanıyor' if upload else 'Hedef özel depo doğrulanıyor'), flush=True)
     repository_metadata = verify_private_source_repository(app, expected_repository=repo)
     default_branch = repository_metadata['default_branch']
-    print(f'[1/{stage_total}] ' + ('Ön inceleme kanıtları yeniden doğrulanıyor' if upload else 'Kaynak ve hedef depo doğrulandı'), flush=True)
     with tempfile.TemporaryDirectory(prefix='PM-LocalPR-') as temp:
         parent = Path(temp)
         def source_progress(message):
             # Worker stdout is forwarded through queued Qt signals, never by
             # directly updating Qt widgets from this subprocess.
             print('Kaynak hazırlığı: ' + message, flush=True)
+        if not upload:
+            print(f'[2/{stage_total}] Güvenli kaynak kopyası ve güvenlik taraması hazırlanıyor', flush=True)
         print('Kaynak çalışma kopyası hazırlanıyor; büyük projelerde bu işlem sürebilir.', flush=True)
         snapshot = prepare_source_snapshot(source, parent, source_mode, progress=source_progress)
         # Sync must not bypass the credential scanner just because it computes
@@ -334,7 +336,8 @@ def prepare_local_pr(app, source, upload=False, *, require_private=False, source
         check_upload_safety(snapshot_files, root=snapshot, progress=lambda done, total:
             print(f'Güvenlik taraması: {done}/{total} dosya kontrol ediliyor', flush=True))
         if not upload:
-            print(f'[2/{stage_total}] Kaynak güvenlik taraması ve hazırlığı tamamlandı', flush=True)
+            print('Kaynak güvenlik taraması ve hazırlığı tamamlandı.', flush=True)
+            print(f'[3/{stage_total}] GitHub kaynağı indiriliyor ve dosyalar karşılaştırılıyor', flush=True)
         else:
             print('Ön inceleme kanıtı: kaynak güvenliği tekrar doğrulandı', flush=True)
         clone = parent / 'repo'
@@ -380,7 +383,8 @@ def prepare_local_pr(app, source, upload=False, *, require_private=False, source
         compare_monitor.stop()
         print(f'GitHub dosya karşılaştırması tamamlandı ({time.monotonic() - compare_started:.2f} sn).', flush=True)
         if not upload:
-            print(f'[3/{stage_total}] GitHub dosyaları karşılaştırıldı', flush=True)
+            print('GitHub dosyaları karşılaştırıldı.', flush=True)
+            print(f'[4/{stage_total}] Dosya değişiklik planı doğrulanıyor', flush=True)
         else:
             print('Ön inceleme kanıtı: GitHub dosyaları yeniden karşılaştırıldı', flush=True)
         verify_private_source_repository(app, expected_repository=repo,
@@ -403,6 +407,9 @@ def prepare_local_pr(app, source, upload=False, *, require_private=False, source
             if upload and expected_deletions != len(comparison['deleted']):
                 raise ValueError('Silme adedi onaydan sonra değişti; yeniden önizleme gerekli.')
         if not pending and not comparison['deleted']:
+            if upload:
+                print('[2/3] İzole PR dalı için gönderilecek değişiklik bulunamadı', flush=True)
+                print('[3/3] Değişiklik olmadığı için taslak PR oluşturulmadı', flush=True)
             print('Değişiklik yok; PR oluşturulmadı.')
             return
         print('Hedef depo: ' + repo)
@@ -415,13 +422,14 @@ def prepare_local_pr(app, source, upload=False, *, require_private=False, source
             print('Silinecek: ' + str(len(comparison['deleted'])) + ', korunacak: ' + str(len(comparison['protected'])) +
                   ', Actions workflow değişikliği: ' + str(len(comparison.get('workflow_changes', []))), flush=True)
         if not upload:
-            print(f'[4/{stage_total}] Değişiklik planı doğrulandı; açık onay bekleniyor', flush=True)
+            print('Değişiklik planı doğrulandı; açık onay bekleniyor.', flush=True)
         else:
             print('Ön inceleme kanıtı: değişiklik planı ve açık onay eşleşti', flush=True)
         if not upload:
             print('SOURCE_PR_PREVIEW=' + digest)
             print('ÖN İNCELEME: GitHub üzerinde değişiklik yapılmadı.')
             return
+        print('[2/3] İzole PR dalı hazırlanıyor ve değişiklikler gönderiliyor', flush=True)
         branch = (f'paketleme/yerel-kaynak-{digest[:32]}' if expected_preview
                   else f'paketleme/yerel-kaynak-{int(time.time())}-{os.getpid()}')
         run('git', 'switch', '-c', branch, cwd=clone)
@@ -450,9 +458,10 @@ def prepare_local_pr(app, source, upload=False, *, require_private=False, source
         # .gitignore (e.g. Tauri 2 src-tauri/gen/schemas/*.json) do not fail `git add`.
         if pending:
             stage_git_paths(clone, pending, force=True)
-        print('[2/3] İzole PR dalındaki değişiklikler hazırlandı', flush=True)
+        print('İzole PR dalındaki değişiklikler hazırlandı.', flush=True)
         staged = run('git', 'diff', '--cached', '--name-only', cwd=clone)
         if not staged:
+            print('[3/3] Değişiklik olmadığı için taslak PR oluşturulmadı', flush=True)
             print('Git farkı yok; PR oluşturulmadı.')
             return
         # The upload is deliberately limited to an isolated branch, not main.

@@ -371,8 +371,9 @@ class JournalProgressMixin:
             stage = stages[index]
             state = stage['status']
             title = stage['title']
-            if stage['number'] == 4 and getattr(self,'_packaging_technology',''):
-                title += ' · ' + self._packaging_technology
+            tech_label = getattr(self, '_packaging_technology', '')
+            if tech_label and stage['number'] == (4 if len(stages) <= 5 else 6):
+                title += ' · ' + tech_label
             row.setText(f"{stage['number']:02d}  {title}")
             row.setProperty('stageNumber', stage['number'])
             row.setProperty('stageTitle', title)
@@ -403,7 +404,10 @@ class JournalProgressMixin:
             getattr(self, 'operation_kind', ''),
             getattr(self, '_automatic_stages', None))
         source_pr_job = getattr(self, 'operation_kind', None) == 'github_source_pr'
-        heading = ('Kaynak Gönderimi · ' + getattr(self, 'operation_description', '')
+        op_desc = getattr(self, 'operation_description', '')
+        source_pr_prefix = ('GitHub PR · ' if 'github pr' in op_desc.casefold() and 'yerel kaynak' not in op_desc.casefold()
+                            else 'Kaynak Gönderimi · ')
+        heading = (source_pr_prefix + op_desc
                    if source_pr_job else
                    'İşlem Günlüğü · ' + section if self.usage_mode == 'automatic'
                    else 'İş akışı')
@@ -486,7 +490,8 @@ class JournalProgressMixin:
         self.progress_status.setText(f'%{model.percent()}')
         self.progress_status.setProperty('statusBadge', False)
         complete = sum(stage['status'] == 'Tamamlandı' for stage in getattr(self, '_current_journal_stages', []))
-        self.progress_stage_count.setText(f'Aşama {min(model.stage + 1, 5)} / 5')
+        total_stages = max(len(stages), 5)
+        self.progress_stage_count.setText(f'Aşama {min(model.stage + 1, total_stages)} / {total_stages}')
         snapshot = getattr(self, '_test_progress_snapshot', None)
         if model.stage == 2 and isinstance(snapshot, dict) and snapshot.get('total'):
             done, total = snapshot['completed'], snapshot['total']
@@ -781,7 +786,8 @@ class JournalProgressMixin:
     def _runner_status(self):
         app = APPLICATIONS[self.app_choice.currentText()]
         self._launch([sys.executable, str(ROOT / 'src' / 'runner' / 'runner_status.py'), '--app', app],
-                     'GitHub self-hosted runner durumu (salt okunur)')
+                     'GitHub self-hosted runner durumu (salt okunur)',
+                     workflow_stages=['GitHub runner durumunu sorgula'])
 
     def _inspect_review_evidence_status(self):
         job = self._select_release_job()
@@ -795,7 +801,8 @@ class JournalProgressMixin:
             return
         self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'release_job_cli.py'), 'evidence-status',
                       '--job', str(path), '--app', owner['app']],
-                     'Yayın adayının bağlı kanıtlarını ve eksik aşamalarını kontrol et (yayın YOK)')
+                     'Yayın adayının bağlı kanıtlarını ve eksik aşamalarını kontrol et (yayın YOK)',
+                     workflow_stages=['Yayın adayı kanıtlarını denetle'])
 
     def _open_release_status_page(self):
         self._release_status_page_widget.refresh()

@@ -235,15 +235,19 @@ def create_stage(host, navigation, title, controls, *, extra=None, note=None):
         facts_layout.setSpacing(3)
         from visual_identity import icon as identity_fact_icon
         fact_labels = []
-        for glyph in ('tag', 'package', 'key'):
+        fact_icons = []
+        tech_inline_row = None
+        for row_idx, glyph in enumerate(('tag', 'package', 'key')):
             fact_row = QHBoxLayout()
             fact_row.setContentsMargins(0, 0, 0, 0)
             fact_row.setSpacing(7)
             glyph_label = QLabel()
             glyph_label.setObjectName('expertSourceFactIcon')
-            glyph_label.setFixedSize(15, 15)
+            glyph_label.setFixedSize(16, 16)
+            glyph_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             glyph_label.setPixmap(identity_fact_icon(glyph, '#94B8DF').pixmap(14, 14))
             fact_row.addWidget(glyph_label)
+            fact_icons.append(glyph_label)
             value = QLabel('Henüz belirlenmedi')
             value.setObjectName('expertSourceFactValue')
             value.setTextFormat(Qt.PlainText)
@@ -251,11 +255,18 @@ def create_stage(host, navigation, title, controls, *, extra=None, note=None):
             value.setMinimumWidth(0)
             value.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
             fact_row.addWidget(value, 1)
+            if row_idx == 1:
+                tech_inline_row = QWidget()
+                tech_inline_row.setObjectName('expertSourceTechInline')
+                tech_inline_row.hide()
+                fact_row.addWidget(tech_inline_row, 1)
             facts_layout.addLayout(fact_row)
             fact_labels.append(value)
         identity_row.addWidget(facts_panel, 2)
         page._source_technical_metadata = technical
         page._source_fact_labels = tuple(fact_labels)
+        page._source_fact_icons = tuple(fact_icons)
+        page._source_tech_inline = tech_inline_row
         page._source_title_label = source_title
         status_layout.addLayout(identity_row)
         page._source_icon_label = icon
@@ -443,6 +454,8 @@ def create_stage(host, navigation, title, controls, *, extra=None, note=None):
         source_badge=getattr(page, '_source_ready_badge', None),
         technical_metadata=getattr(page, '_source_technical_metadata', None),
         technical_lines=getattr(page, '_source_fact_labels', None),
+        technical_icons=getattr(page, '_source_fact_icons', None),
+        technical_inline=getattr(page, '_source_tech_inline', None),
         progress_steps=getattr(page, '_progress_steps', []),
         next_stage_button=getattr(page, '_next_stage_button', None),
         context_rows=context_rows, analysis_toggle=analysis_toggle,
@@ -1088,28 +1101,75 @@ def refresh_context(host):
             metadata.setToolTip(technical_summary(
                 visible_profile, application=identity, repository=repository))
         fact_labels = section.get('technical_lines')
+        fact_icons = section.get('technical_icons')
+        tech_inline = section.get('technical_inline')
         if fact_labels is not None and metadata is not None:
-            for fact_label, fact_text in zip(fact_labels, metadata.text().splitlines()):
-                # Qt's initial layout width can be zero; eliding here made
-                # metadata permanently truncated even after the card resized.
-                # Wrapping shows the complete values without horizontal spill.
+            from visual_identity import icon as identity_fact_icon
+            from packpilot_core.ui.technology_icons import populate_technology_row, technology_icon_keys
+            for idx, (fact_label, fact_text) in enumerate(zip(fact_labels, metadata.text().splitlines())):
                 fact_label.setToolTip(fact_text)
-                # Long repository IDs and version tokens need legal wrap points.
-                # Display text remains complete; the tooltip keeps the exact value.
                 readable = fact_text.replace('/', '/\u200b').replace('.', '.\u200b').replace('-', '-\u200b')
                 fact_label.setText(readable)
+                if idx == 1 and tech_inline is not None:
+                    tech_value = fact_text.split(':', 1)[1].strip() if ':' in fact_text else fact_text
+                    if technology_icon_keys(tech_value):
+                        populate_technology_row(
+                            tech_inline, tech_value, size=14, prefix='Teknoloji:',
+                            max_parts=3, label_object_name='expertSourceFactValue',
+                        )
+                        tech_inline.setToolTip(fact_text)
+                        tech_inline.show()
+                        fact_label.hide()
+                        if fact_icons and idx < len(fact_icons):
+                            fact_icons[idx].setPixmap(identity_fact_icon('package', '#94B8DF').pixmap(14, 14))
+                            fact_icons[idx].show()
+                    else:
+                        tech_inline.hide()
+                        fact_label.show()
+                        if fact_icons and idx < len(fact_icons):
+                            fact_icons[idx].setPixmap(identity_fact_icon('package', '#94B8DF').pixmap(14, 14))
+                            fact_icons[idx].show()
         # Only actual evidence is allowed to mark a previous stage complete.
         # Merely visiting a page is not proof of testing, signing, or publishing.
         from expert_stage_status import progress_status
         verified_progress = progress_status(stage_evidence)
+        # Reflect live running (yellow) and failed (red) states honestly from
+        # observed host state without altering verified completion evidence.
+        route_step = {
+            'expert-source': 1, 'expert-config': 2, 'expert-customize': 3,
+            'expert-test': 4, 'expert-build': 5, 'expert-package': 6,
+            'expert-sign': 7, 'expert-release': 8,
+        }
+        running_step = None
+        failed_steps = set()
+        active_route = getattr(host, '_expert_journal_route', None)
+        if getattr(host, 'thread', None) is not None and active_route in route_step:
+            running_step = route_step[active_route]
+        if getattr(host, '_expert_source_error', False):
+            failed_steps.add(1)
+        last_test = getattr(host, '_expert_last_test', None)
+        if isinstance(last_test, tuple) and len(last_test) >= 4 and last_test[-1] not in (0, 130, 'compiled-test-required', None):
+            failed_steps.add(4)
+        journal_stages = getattr(host, '_current_journal_stages', ()) or ()
+        if active_route in route_step and getattr(host, 'thread', None) is None:
+            if any(str(s.get('status', '')) == 'Başarısız' for s in journal_stages if isinstance(s, dict)):
+                failed_steps.add(route_step[active_route])
         for step_no, (dot, caption, step_widget) in enumerate(section.get('progress_steps', ()), 1):
             # All eight dots (not just the first four) are bound to the same
             # source/version/commit-aware verified evidence as Next buttons.
             evidence = verified_progress[step_no - 1]
-            dot.setProperty('completedStageDot', bool(evidence))
-            dot.setText('' if evidence else str(step_no))
+            is_running = (step_no == running_step)
+            is_failed = (not is_running and step_no in failed_steps and not evidence)
+            dot.setProperty('completedStageDot', bool(evidence and not is_running))
+            dot.setProperty('runningStageDot', is_running)
+            dot.setProperty('failedStageDot', is_failed)
+            dot.setText('' if (evidence and not is_running) else str(step_no))
             dot.update()
-            caption.setProperty('completedStageCaption', bool(evidence))
+            caption.setProperty('completedStageCaption', bool(evidence and not is_running))
+            caption.setProperty('runningStageCaption', is_running)
+            caption.setProperty('failedStageCaption', is_failed)
+            caption.style().unpolish(caption)
+            caption.style().polish(caption)
             for line_attr in ('_left_line', '_right_line'):
                 line = getattr(step_widget, line_attr, None)
                 if line is not None:
@@ -1121,7 +1181,7 @@ def refresh_context(host):
         from expert_package_summary import package_context
         choice = section.get('package_format_choice')
         if choice is not None:
-            is_extension = discovered.get('technology') == 'Tarayıcı eklentisi'
+            is_extension = 'eklentisi' in str(discovered.get('technology') or '').casefold()
             choice.blockSignals(True)
             try:
                 choice.setItemText(0, 'Tarayıcı eklentisi (ZIP)' if is_extension else 'Otomatik seçim')

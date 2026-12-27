@@ -25,7 +25,7 @@ PACKAGE_SCHEMA = 2
 # Never offer a schema-2 snapshot to the existing flat 1.3.24 Setup.
 # A new full Setup with this bootstrap is required before enabling it.
 PACKAGE_MIN_RUNTIME = '1.3.25'
-PACKAGE_ROOTS = ('packpilot_core',)
+PACKAGE_ROOTS = ('packpilot_core', 'src')
 MAX_EXPANDED = 64 * 1024 * 1024
 MAX_ARCHIVE = 32 * 1024 * 1024
 MAX_FILES = 1200
@@ -50,7 +50,7 @@ def _module_name(name):
     return name.removesuffix('.py').replace('/', '.')
 
 
-def _valid_code_path(name, schema):
+def _valid_code_path(name, schema, *, source_tree=False):
     if not isinstance(name, str) or len(name) > 240:
         return False
     parts = name.split('/')
@@ -61,6 +61,8 @@ def _valid_code_path(name, schema):
                 *(f'lpt{i}' for i in range(1, 10))}
     if any(part.split('.')[0].casefold() in reserved for part in parts):
         return False
+    if not source_tree and parts[-1].casefold() in EXCLUDED:
+        return False
     if len(parts) == 1:
         return (name.casefold() not in {item.casefold() for item in EXCLUDED}
                 and name[:-3].casefold() not in PACKAGE_ROOTS)
@@ -70,12 +72,12 @@ def _valid_code_path(name, schema):
                     for part in parts[:-1]))
 
 
-def _valid_modules(files, schema=SCHEMA):
+def _valid_modules(files, schema=SCHEMA, *, source_tree=False):
     if not isinstance(files, dict) or not 1 <= len(files) <= MAX_FILES:
         raise ValueError('Kod paketi dosya listesi geçersiz')
     seen, modules, directories = set(), set(), {}
     for name, digest in files.items():
-        if not _valid_code_path(name, schema):
+        if not _valid_code_path(name, schema, source_tree=source_tree):
             raise ValueError('Kod paketi yolu geçersiz')
         module = _module_name(name).casefold()
         if (name.casefold() in seen or module in modules
@@ -137,13 +139,13 @@ def package_python_files(source):
             for filename in sorted(python_files):
                 file = no_links(folder / filename)
                 relative = file.relative_to(source).as_posix()
-                if not _valid_code_path(relative, PACKAGE_SCHEMA) or not file.is_file():
+                if not _valid_code_path(relative, PACKAGE_SCHEMA, source_tree=True) or not file.is_file():
                     raise ValueError('Python paket dosyası geçersiz: ' + relative)
                 found.append(file)
     if found:
         # Reuse the manifest's collision and hierarchy rules before copying.
         _valid_modules({'main.py': '0' * 64, **{
-            path.relative_to(source).as_posix(): '0' * 64 for path in found}}, PACKAGE_SCHEMA)
+            path.relative_to(source).as_posix(): '0' * 64 for path in found}}, PACKAGE_SCHEMA, source_tree=True)
     return tuple(sorted(found))
 
 
@@ -240,6 +242,16 @@ class _CodeLoader(importlib.abc.Loader):
         exec(compile(self.source, filename, 'exec'), module.__dict__)
 
 
+def _flat_source(sources, name):
+    """Resolve legacy top-level imports in the same order as src._paths."""
+    for prefix in ('packpilot_core.modules', 'src.ui', 'src.runner', 'src.release',
+                   'src.github', 'src.signing', 'src.packaging'):
+        key = prefix + '.' + name
+        if key in sources:
+            return key
+    return None
+
+
 class _CodeFinder(importlib.abc.MetaPathFinder):
     def __init__(self, sources, root, *, packages=()):
         self.sources, self.root = sources, Path(root)
@@ -249,8 +261,8 @@ class _CodeFinder(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
         resolved_name = fullname
         if fullname not in self.sources:
-            if path is None and ('packpilot_core.modules.' + fullname) in self.sources:
-                resolved_name = 'packpilot_core.modules.' + fullname
+            if path is None and (key := _flat_source(self.sources, fullname)):
+                resolved_name = key
             else:
                 if fullname.split('.')[0] in self.package_roots:
                     # Do not mix a complete signed package with stale frozen or
@@ -262,7 +274,7 @@ class _CodeFinder(importlib.abc.MetaPathFinder):
         package = resolved_name in self.packages
         relative = resolved_name.replace('.', '/') + ('/__init__.py' if package else '.py')
         return importlib.machinery.ModuleSpec(
-            fullname, _CodeLoader(fullname, self.sources[resolved_name], self.root, package=package),
+            fullname, _CodeLoader(resolved_name, self.sources[resolved_name], self.root, package=package),
             origin=str(self.root / relative), is_package=package)
 
 
@@ -294,7 +306,7 @@ def verified_child_source(name):
     if len(finders) != 1:
         raise ValueError('İç işlem imzalı kod paketinde bulunamadı')
     finder = finders[0]
-    key = name if name in finder.sources else ('packpilot_core.modules.' + name)
+    key = name if name in finder.sources else _flat_source(finder.sources, name)
     if key not in finder.sources or key in finder.packages:
         raise ValueError('İç işlem imzalı kod paketinde bulunamadı')
     return finder.sources[key]
@@ -319,7 +331,7 @@ def create_code_archive(source, output, policy_path, signing_key, *, runtime_bas
     for file in [*sorted(source.glob('*.py')), *package_files]:
         no_links(file)
         name = file.relative_to(source).as_posix()
-        if name in EXCLUDED or (file.parent == source and file.name.startswith('test_')):
+        if file.name.casefold() in EXCLUDED or (file.parent == source and file.name.startswith('test_')):
             continue
         if (not _valid_code_path(name, schema) or not file.is_file()
                 or file.stat().st_size > MAX_FILE):

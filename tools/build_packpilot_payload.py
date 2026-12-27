@@ -36,6 +36,9 @@ def main(argv=None):
     dist = ROOT / 'dist'
     if dist.exists() or _path_has_link_component(dist):
         parser.error('Derleme için yeni bir dist klasörü gerekli.')
+    from packpilot_core.adapters.self_source import is_packpilot_runtime_source
+    if not is_packpilot_runtime_source(ROOT):
+        parser.error('PackPilot runtime source layout is incomplete.')
     metadata = identity(ROOT, 'PackPilot', args.version)
     options = SimpleNamespace(name=metadata['name'], version=args.version,
                               publisher=metadata['publisher'], delivery_identity=metadata,

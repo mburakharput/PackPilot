@@ -26,6 +26,77 @@ def badge_color(project_id: str, kind: str = 'windows') -> str:
     return palette[index]
 
 
+_LOGO_CACHE = {}
+
+
+def _normalized_logo_pixmap(path: Path, canvas_size: int = 128):
+    """Load the largest frame of an icon, trim faint transparent borders, and
+    center it smoothly on a uniform square canvas for consistent sharpness."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QImageReader, QPainter, QPixmap
+    try:
+        stat = path.stat()
+        key = (str(path), stat.st_mtime_ns, stat.st_size, canvas_size)
+    except OSError:
+        return None
+    cached = _LOGO_CACHE.get(key)
+    if cached is not None:
+        return cached
+    reader = QImageReader(str(path))
+    best_img = None
+    best_area = 0
+    count = reader.imageCount()
+    if count and count > 1:
+        for frame in range(count):
+            if reader.jumpToImage(frame):
+                candidate = reader.read()
+                if not candidate.isNull():
+                    area = candidate.width() * candidate.height()
+                    if area > best_area:
+                        best_area = area
+                        best_img = candidate
+    else:
+        candidate = reader.read()
+        if not candidate.isNull():
+            best_img = candidate
+    if best_img is None or best_img.isNull():
+        return None
+    if best_img.hasAlphaChannel():
+        w, h = best_img.width(), best_img.height()
+        step = 2 if max(w, h) > 96 else 1
+        xs, ys = [], []
+        for y in range(0, h, step):
+            for x in range(0, w, step):
+                if best_img.pixelColor(x, y).alpha() > 48:
+                    xs.append(x)
+                    ys.append(y)
+        if xs and ys:
+            x0, x1 = max(0, min(xs) - 1), min(w - 1, max(xs) + 1)
+            y0, y1 = max(0, min(ys) - 1), min(h - 1, max(ys) + 1)
+            if (x1 - x0) > w * 0.25 and (y1 - y0) > h * 0.25:
+                best_img = best_img.copy(x0, y0, x1 - x0 + 1, y1 - y0 + 1)
+    raw = QPixmap.fromImage(best_img)
+    scaled = raw.scaled(
+        canvas_size, canvas_size,
+        Qt.AspectRatioMode.KeepAspectRatio,
+        Qt.TransformationMode.SmoothTransformation,
+    )
+    canvas = QPixmap(canvas_size, canvas_size)
+    canvas.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(canvas)
+    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+    painter.drawPixmap(
+        (canvas_size - scaled.width()) // 2,
+        (canvas_size - scaled.height()) // 2,
+        scaled,
+    )
+    painter.end()
+    if len(_LOGO_CACHE) > 128:
+        _LOGO_CACHE.clear()
+    _LOGO_CACHE[key] = canvas
+    return canvas
+
+
 def load_logo_icon(logo_path: str | None):
     if not logo_path:
         return None
@@ -33,6 +104,9 @@ def load_logo_icon(logo_path: str | None):
     if not path.is_file():
         return None
     from PySide6.QtGui import QIcon
+    pixmap = _normalized_logo_pixmap(path)
+    if pixmap is not None and not pixmap.isNull():
+        return QIcon(pixmap)
     icon = QIcon(str(path))
     return None if icon.isNull() else icon
 

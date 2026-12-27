@@ -591,12 +591,13 @@ def describe(source, app, version):
         else:
             mode = 'node-full-validation'
     elif 'dotnet' in technology['root_technologies'] and 'python' not in technology['root_technologies']:
-        projects = sorted(
-            path for path in source.rglob('*.csproj')
+        projects = sorted({
+            path for pattern in ('*.csproj', '*.fsproj', '*.vbproj')
+            for path in source.rglob(pattern)
             if not any(part in {'.git', 'bin', 'obj', 'node_modules'}
                        for part in path.relative_to(source).parts)
             and not path.is_symlink()
-        )
+        })
         from source_candidates import is_dotnet_test_project
         test_projects = [path for path in projects if is_dotnet_test_project(source, path)]
         if not test_projects:
@@ -609,7 +610,7 @@ def describe(source, app, version):
                      '--verbosity', 'minimal']]
         scope = test_project.parent
         files = [test_project]
-        files += [path for path in scope.rglob('*.cs')
+        files += [path for ext in ('*.cs', '*.fs', '*.vb') for path in scope.rglob(ext)
                   if not any(part in {'.git', 'bin', 'obj', 'node_modules'}
                              for part in path.relative_to(source).parts)]
         files += [path for path in source.rglob('*.sln')
@@ -625,10 +626,13 @@ def describe(source, app, version):
         if pom.is_file() and gradle is not None:
             raise ValueError('Maven ve Gradle tarifleri birlikte bulundu; test motoru belirsiz')
         if pom.is_file() and not pom.is_symlink():
-            test_sources = sorted(path for path in (source / 'src' / 'test').rglob('*.java')
-                                  if not path.is_symlink()) if (source / 'src' / 'test').is_dir() else []
+            test_sources = sorted({
+                path for ext in ('*.java', '*.kt')
+                for path in ((source / 'src' / 'test').rglob(ext) if (source / 'src' / 'test').is_dir() else ())
+                if not path.is_symlink()
+            })
             if not test_sources:
-                raise NoTestRecipe('Maven için src/test altında Java test kaynağı bulunamadı')
+                raise NoTestRecipe('Maven için src/test altında Java/Kotlin test kaynağı bulunamadı')
             mode = 'maven-tests'
             maven = 'mvn.cmd' if os.name == 'nt' else 'mvn'
             commands = [[maven, '-B', 'test']]
@@ -637,10 +641,13 @@ def describe(source, app, version):
                                         source / '.mvn' / 'wrapper' / 'maven-wrapper.properties')
                       if path.is_file() and not path.is_symlink()]
         elif gradle is not None:
-            test_sources = sorted(path for path in (source / 'src' / 'test').rglob('*.java')
-                                  if not path.is_symlink()) if (source / 'src' / 'test').is_dir() else []
+            test_sources = sorted({
+                path for ext in ('*.java', '*.kt')
+                for path in ((source / 'src' / 'test').rglob(ext) if (source / 'src' / 'test').is_dir() else ())
+                if not path.is_symlink()
+            })
             if not test_sources:
-                raise NoTestRecipe('Gradle için src/test altında Java test kaynağı bulunamadı')
+                raise NoTestRecipe('Gradle için src/test altında Java/Kotlin test kaynağı bulunamadı')
             wrapper = source / ('gradlew.bat' if os.name == 'nt' else 'gradlew')
             gradle_executable = str(wrapper) if wrapper.is_file() and not wrapper.is_symlink() else ('gradle.bat' if os.name == 'nt' else 'gradle')
             mode = 'gradle-tests'
@@ -702,6 +709,32 @@ def describe(source, app, version):
             ['ctest', '--preset', test_name],
         ]
         files = [preset_file, source / 'CMakeLists.txt']
+    elif 'flutter' in technology['root_technologies']:
+        pubspec = source / 'pubspec.yaml'
+        if pubspec.is_symlink() or not pubspec.is_file():
+            raise NoTestRecipe('Flutter için pubspec.yaml bulunamadı')
+        dart_tests = sorted(
+            path for path in (source / 'test').rglob('*_test.dart')
+            if not path.is_symlink()
+        ) if (source / 'test').is_dir() else []
+        if not dart_tests:
+            raise NoTestRecipe('Flutter projesinde test/*_test.dart bulunamadı')
+        mode = 'flutter-tests'
+        commands = [['flutter', 'test']]
+        files = [pubspec, *dart_tests]
+    elif 'browser-extension' in technology['root_technologies'] and (source / 'manifest.json').is_file():
+        mode = 'extension-checks'
+        commands = []
+        files = [source / 'manifest.json']
+        if app != 'generic-project' and kind_for(app) == 'extension':
+            commands.append([os.path.normcase(sys.executable), str(Path(__file__).with_name('paketleyici.py')), '--app', app,
+                             '--source', str(source), '--expected-version', version])
+        for script in sorted(source.rglob('*.js')):
+            if not script.is_symlink() and not any(part in {'.git', 'node_modules', 'dist', 'build'} for part in script.relative_to(source).parts):
+                files.append(script)
+                commands.append(['node', '--check', str(script)])
+        if not commands:
+            raise NoTestRecipe('Eklenti projesinde doğrulanabilir JS dosyası bulunamadı')
     elif suites:
         mode = 'pytest'
         commands = [[sys.executable, '-m', 'pytest', '-v', *suites]]
@@ -716,7 +749,20 @@ def describe(source, app, version):
                 files.append(script)
                 commands.append(['node', '--check', str(script)])
     else:
-        raise NoTestRecipe('Yerel test tarifi bulunamadı')
+        from packpilot_core.adapters.other_languages import OTHER_LANGUAGE_SPECS, plan_other_language
+        primary_tech = technology.get('primary')
+        if primary_tech in OTHER_LANGUAGE_SPECS:
+            other = plan_other_language(source)
+            test_steps = other.get('test_steps') or []
+            evidence_name = other.get('evidence')
+            if test_steps and evidence_name and (source / evidence_name).is_file():
+                mode = f'{primary_tech}-tests'
+                commands = [list(step) for step in test_steps]
+                files = [source / evidence_name]
+            else:
+                raise NoTestRecipe(f'{primary_tech} için tanımlı yerel test tarifi bulunamadı')
+        else:
+            raise NoTestRecipe('Yerel test tarifi bulunamadı')
     fingerprints = {}
     resolved_source = resolve_existing(source)
     for path in sorted(set(files)):

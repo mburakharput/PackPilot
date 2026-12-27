@@ -60,7 +60,7 @@ def preflight_packpilot_build(source, work, env, *, require_tests=False):
         _ge().run([interpreter, '-c', PROBE, str(source / 'requirements.txt')], work, env=env, timeout=30)
     except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
         raise ValueError('PackPilot derleme ön kontrolü başarısız. Gerekli Araçlar’da seçilen Python’a '
-                         'requirements-test.txt bağımlılıklarını kurun. Python: ' + command[0]) from exc
+                         'requirements.txt bağımlılıklarını kurun. Python: ' + command[0]) from exc
     installer_compiler('setup')
     return interpreter
 
@@ -252,7 +252,10 @@ def python_build(args, work, source, entry, *, payload_only=False, spec=None):
     emit_progress('technology-build')
     _ge().verified_build_work('python-build-tools-verified', 0., .05, 'Python ve PyInstaller doğrulandı')
     print('Python başlangıç dosyası: ' + str(entry.relative_to(source)), flush=True)
-    env = {**os.environ, 'PYTHONPATH': str(source)}
+    from packpilot_core.adapters.self_source import is_packpilot_runtime_source, python_source_paths
+    is_pilotage = is_packpilot_runtime_source(source)
+    source_paths = python_source_paths(source) if is_pilotage else (source,)
+    env = {**os.environ, 'PYTHONPATH': os.pathsep.join(map(str, source_paths))}
     dependencies = work / 'dependencies'
     requirements = source / 'requirements.txt'
     use_installed = getattr(args, 'use_installed_dependencies', False)
@@ -282,8 +285,6 @@ def python_build(args, work, source, entry, *, payload_only=False, spec=None):
     dist = work / 'dist'
     # PackPilot's frozen CLI invokes child tools; keep the complete runtime
     # directory beside the launcher instead of rebuilding a self-extracting EXE.
-    is_pilotage = all((source / name).is_file() for name in
-                      ('main.py', 'visual_identity.py', 'frozen_cli.py', 'generic_exe.py'))
     from portable_exe_support import detect_python_qt, python_package_settings
     py_settings = python_package_settings(source)
     use_onedir = is_pilotage or (portable_exe_mode and (
@@ -310,14 +311,18 @@ def python_build(args, work, source, entry, *, payload_only=False, spec=None):
     if not use_nuitka:
         if requirements.is_file() and not use_installed:
             command += ['--paths', str(dependencies)]
-        if (source / 'packpilot_core' / 'modules').is_dir():
+        if is_pilotage:
+            for path in source_paths:
+                command += ['--paths', str(path)]
+        elif (source / 'packpilot_core' / 'modules').is_dir():
             command += ['--paths', str(source / 'packpilot_core' / 'modules')]
         for module in args.python_startup_checks['dynamic_imports']:
             command += ['--hidden-import', module]
     # The project-local workflow.py is not the third-party 'workflow' distribution.
     # PyInstaller contrib hook-workflow.py calls copy_metadata('workflow') and crashes
     # when only the local module exists. Override that hook only for local projects.
-    if not use_nuitka and (source / 'workflow.py').is_file():
+    if not use_nuitka and ((source / 'workflow.py').is_file() or
+                           (is_pilotage and (source / 'src/release/workflow.py').is_file())):
         hooks = work / 'pyinstaller-hooks'
         hooks.mkdir(parents=True, exist_ok=True)
         (hooks / 'hook-workflow.py').write_text(
@@ -365,6 +370,14 @@ def python_build(args, work, source, entry, *, payload_only=False, spec=None):
             if module.endswith('.__init__'):
                 module = module.removesuffix('.__init__')
             command += ['--hidden-import', module]
+        # Local validation schemas are runtime data, not signed Python modules.
+        schemas = source / 'packpilot_core' / 'schemas'
+        if schemas.is_dir():
+            for path in (schemas, *schemas.rglob('*')):
+                from local_source_prepare import _path_has_link_component
+                if _path_has_link_component(path):
+                    raise ValueError('PackPilot schema path contains a link: ' + str(path))
+            shutil.copytree(schemas, payload / 'packpilot_core' / 'schemas', dirs_exist_ok=True)
         assets = source / 'assets'
         if not assets.is_dir() or assets.is_symlink():
             raise ValueError('Paketleme Merkezi için assets klasörü eksik veya bağlantı.')
@@ -483,6 +496,14 @@ def python_build(args, work, source, entry, *, payload_only=False, spec=None):
         smoke_home.mkdir()
         smoke_env = {**build_env, 'QT_QPA_PLATFORM': 'offscreen', 'USERPROFILE': str(smoke_home)}
         _ge().verify_exe_launch(result, work, smoke_env, (['--pilotage-smoke-test'], 90, 0))
+        # A frozen GUI can open successfully while its modular internal CLI
+        # dispatcher is broken. Exercise it without running packaging/publishing.
+        if (source / 'src/packaging/generic_exe.py').is_file():
+            _ge().verify_exe_launch(result, work, smoke_env,
+                                    (['--pilotage-cli', 'src/packaging/generic_exe.py',
+                                      '--help'], 90, 0))
+            print('WINDOWS_INTERNAL_CLI_VERIFIED=PackPilot modular CLI passed.', flush=True)
+
     if launch_check is not None:
         _ge().verify_exe_launch(result, work, env, launch_check)
     if is_pilotage or launch_check is not None:
@@ -511,8 +532,8 @@ def python_project_checks(python_cmd, source, entry, env, work, args, *, include
 
     commands = []
     tests = source / 'tests'
-    pilotage_suite = all((source / filename).is_file() for filename in
-                         ('main.py', 'frozen_cli.py', 'generic_exe.py', 'tools/run_audit_tests.py'))
+    from packpilot_core.adapters.self_source import has_packpilot_audit_runner
+    pilotage_suite = has_packpilot_audit_runner(source)
     if include_pytest and tests.is_dir() and any(tests.rglob('test_*.py')):
         # Build-gating project tests stop at first failing case; the independent
         # Test Center may continue to collect every failure by operator choice.

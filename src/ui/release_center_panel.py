@@ -489,7 +489,7 @@ class ReleaseCenterPanel(ReleaseCenterTabsMixin, ReleaseCenterSourceMixin, QWidg
             QMessageBox.warning(self, 'Uygulama seçimi', 'Bu uygulama artık kayıtlı değil. Listeyi yenileyin.')
             self._sync_home_application()
             return
-        category = 'Chrome / Edge Eklentileri' if meta.get('kind') == 'extension' else 'Windows Uygulamaları'
+        category = 'Tarayıcı Eklentileri' if meta.get('kind') == 'extension' else 'Windows Uygulamaları'
         index = self.host.category_choice.findText(category)
         if index < 0:
             QMessageBox.warning(self, 'Uygulama seçimi', 'Uygulama kategorisi bulunamadı.')
@@ -679,7 +679,7 @@ class ReleaseCenterPanel(ReleaseCenterTabsMixin, ReleaseCenterSourceMixin, QWidg
         self._version_worker = worker
         worker.completed.connect(self._versions_loaded)
         worker.finished.connect(self._versions_finished)
-        self._run_release_read(worker, 'GitHub sürüm kayıtlarını oku')
+        self._run_release_read(worker, 'GitHub sürüm kayıtlarını oku', show=False)
 
     def _versions_finished(self):
         previous_app = self._version_worker.app

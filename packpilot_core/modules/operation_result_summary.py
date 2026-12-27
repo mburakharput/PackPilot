@@ -90,6 +90,36 @@ def result_text(exit_code, folder, artifact, operation_kind=None, messages=()):
         return ('Ortak kaynak/test/imza ve GitHub taslak akışı tamamlandı.\n'
                 'Yerel iş ve uzak dosya doğrulama ayrıntıları işlem günlüğündedir.\n'
                 'Resmî yayın yapılmadı; bağımsız Windows testleri ve ayrı yayın onayı gerekir.')
+    if operation_kind == 'github_source_pr':
+        text_lines = tuple(str(line) for line in (messages or ()))
+        draft_line = next((line for line in reversed(text_lines) if line.startswith('TASLAK PR OLUŞTURULDU:')), None)
+        merged_line = next((line for line in reversed(text_lines) if line.startswith('BİRLEŞTİRME TAMAMLANDI:')), None)
+        pr_action_line = next((line for line in reversed(text_lines) if line.startswith('PR_İŞLEM_SONUCU=')), None)
+        if draft_line:
+            return (draft_line + '\n'
+                    'Bu işlem yalnızca izole inceleme dalında taslak PR oluşturdu; '
+                    'main dalı değiştirilmedi ve GitHub Release yayımlanmadı.')
+        if merged_line:
+            return (merged_line + '\n'
+                    'Açık onaylı PR main dalına birleştirildi. GitHub Release yayımlanmadı.')
+        if pr_action_line:
+            return ('GitHub PR işlemi tamamlandı: ' + pr_action_line.split('=', 1)[1] + '\n'
+                    'PR listesini yenileyip güncel durumu kontrol edin. GitHub Release yayımlanmadı.')
+        if any(line.startswith('SOURCE_PR_PREVIEW=') for line in text_lines):
+            return ('Kaynak fark ön incelemesi tamamlandı; GitHub üzerinde değişiklik yapılmadı.\n'
+                    'Sonraki adım: listelenen dosya değişikliklerini onaylayıp taslak PR oluşturun.')
+        if any('Değişiklik yok; PR oluşturulmadı.' in line or 'Git farkı yok; PR oluşturulmadı.' in line
+               for line in text_lines):
+            return ('Kaynaklar karşılaştırıldı; gönderilecek değişiklik bulunamadı ve PR oluşturulmadı.')
+        return ('GitHub kaynak/PR işlemi tamamlandı; yeni kurulum paketi beklenmez.\n'
+                'Sonuç ayrıntıları işlem günlüğündedir. Bu işlem GitHub Release yayımlamaz.')
+    if operation_kind == 'source_test':
+        return ('Projede tanımlı testler tamamlandı; bu işlem kurulum paketi oluşturmaz.\n'
+                'Test çıktısını ve süresini işlem günlüğünden kontrol edebilirsiniz.')
+    if operation_kind == 'contract_delta':
+        return ('Delta/sözleşme paketi işlemi tamamlandı.\n'
+                'Ayrıntılı doğrulama ve dosya bilgileri işlem günlüğündedir. '
+                'Resmî GitHub yayını bu işlemle yapılmaz.')
     if operation_kind == 'source_check':
         return ('Kaynak alma ve sürüm kontrolü tamamlandı.\n'
                 'Bu işlem yalnızca kaynakları doğrular; kurulum paketi oluşturmaz.\n'

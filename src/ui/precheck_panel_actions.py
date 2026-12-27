@@ -122,7 +122,7 @@ class PrecheckPanelActionsMixin:
         if not hasattr(self, 'precheck_labels'):
             return
         app = APPLICATIONS.get(self.app_choice.currentText())
-        extension = self.category_choice.currentText() == 'Chrome / Edge Eklentileri'
+        extension = self.category_choice.currentText() == 'Tarayıcı Eklentileri'
         actions_mode = self.execution_mode == 'actions' and not extension
         import time
         status = getattr(self, '_precheck_tools', None)

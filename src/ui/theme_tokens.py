@@ -25,7 +25,7 @@ _DARK = ThemeColors(
     '#2c394e', '#111b2c', '#253650', '#252c37', '#313945',
 )
 _LIGHT = ThemeColors(
-    '#f3f5f9', '#ffffff', '#19293b', '#64748b', '#245FA8',
+    '#f3f5f9', '#ffffff', '#19293b', '#475569', '#245FA8',
     '#dfe5ed', '#ffffff', '#ebf2fa', '#f1f2f4', '#e3e6ea',
 )
 

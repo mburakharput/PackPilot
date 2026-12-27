@@ -321,6 +321,19 @@ class SigningActionsMixin:
             if not launched:
                 self._finish_external_sign_preflight(failed=failed)
 
+    def _record_dialog_journal_event(self, message, *, title=None, exit_code=None):
+        """Record dialog-driven missing-file, failure, or cancel outcomes in the journal."""
+        if not hasattr(self, 'operation_log_lines') or not isinstance(self.operation_log_lines, list):
+            return
+        self.operation_log_lines.append(message)
+        if hasattr(self, 'progress_phase_title') and title:
+            self.progress_phase_title.setText(title)
+            self.progress_phase_title.show()
+        if hasattr(self, '_refresh_stage_journal') and exit_code is not None:
+            self._refresh_stage_journal(exit_code)
+        if hasattr(self, '_update_compact_journal'):
+            self._update_compact_journal()
+
     def _sign_package(self, method='current'):
         # The three visible Expert Mode actions call one verified signing
         # pipeline with an explicit method; no modal method picker is needed.
@@ -341,6 +354,10 @@ class SigningActionsMixin:
                 raise ValueError('Önceki PackPilot paketini dosyadan seçeceksiniz.')
             artifact, receipt, context = verified_current_build(self)
         except (ValueError, OSError, KeyError) as exc:
+            self._record_dialog_journal_event(
+                f'İmzalama için etkin derleme kaydı bulunamadı: {exc}. Önceki paket seçimi bekleniyor.',
+                title='Önceki derleme paketi seçiliyor',
+            )
             # Previous runs and UI refreshes can discard in-memory build state.
             # Recover ONLY from the user-selected artifact and its own receipt.
             if QMessageBox.question(
@@ -352,18 +369,33 @@ class SigningActionsMixin:
                 '\n\nMevcut paketi seçmek ister misiniz?',
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.Yes) != QMessageBox.StandardButton.Yes:
+                self._record_dialog_journal_event(
+                    'İmzalama kullanıcı tarafından iptal edildi (önceki paket seçilmedi).',
+                    title='İmzalama iptal edildi',
+                    exit_code=130,
+                )
                 return
             from signing_dialog_default_folder import preferred_signing_folder
             chosen, _ = QFileDialog.getOpenFileName(
                 self, 'Önceki doğrulanmış paketi seç', preferred_signing_folder(self),
                 'Windows paketleri (*.exe *.zip)')
             if not chosen:
+                self._record_dialog_journal_event(
+                    'İmzalama kullanıcı tarafından iptal edildi (dosya seçilmedi).',
+                    title='İmzalama iptal edildi',
+                    exit_code=130,
+                )
                 return
             try:
                 from expert_verified_signing import verified_recovery_build
                 artifact, receipt, context, recovered_result = verified_recovery_build(
                     self, chosen, allow_unselected=True)
             except (ValueError, OSError, KeyError, TypeError) as recovery_error:
+                self._record_dialog_journal_event(
+                    f'Önceki paket kurtarılamadı: {recovery_error}',
+                    title='Paket kurtarma başarısız',
+                    exit_code=1,
+                )
                 QMessageBox.warning(self, 'Paket kurtarılamadı', str(recovery_error))
                 return
             if QMessageBox.question(
@@ -375,6 +407,11 @@ class SigningActionsMixin:
                 'Eski derlemeyi yeniden oluşturmadan yerel imzalamaya devam edilsin mi?',
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
+                self._record_dialog_journal_event(
+                    'Mevcut paketten imzalama kullanıcı tarafından iptal edildi.',
+                    title='İmzalama iptal edildi',
+                    exit_code=130,
+                )
                 return
             recovered = True
             app = recovered_result['recovery_app']
@@ -382,6 +419,11 @@ class SigningActionsMixin:
             # The receipt is proof of build integrity, not of release authority.
             known_name = next((name for name, key in APPLICATIONS.items() if key == app), None)
             if known_name is None and not recovered_result.get('recovery_local_unregistered'):
+                self._record_dialog_journal_event(
+                    'Derlemenin kayıtlı uygulama bilgisi artık mevcut değil; imzalama durduruldu.',
+                    title='Kayıtlı uygulama gerekli',
+                    exit_code=1,
+                )
                 QMessageBox.warning(self, 'Kayıtlı uygulama gerekli',
                                     'Derlemenin uygulama kaydı artık mevcut değil.')
                 return
@@ -403,9 +445,19 @@ class SigningActionsMixin:
                 if not app:
                     app = self._require_signing_app()
                     if not app:
+                        self._record_dialog_journal_event(
+                            'İmzalama durduruldu: uygulama kimliği seçilmedi.',
+                            title='Uygulama seçimi gerekli',
+                            exit_code=1,
+                        )
                         return
         record = self._ensure_or_provision_signing_key(app)
         if record is None:
+            self._record_dialog_journal_event(
+                'İmzalama durduruldu: Ed25519 imza anahtarı hazırlanmadı veya iptal edildi.',
+                title='İmza anahtarı gerekli',
+                exit_code=130,
+            )
             return
         chosen = str(artifact)
         if QMessageBox.question(self, 'Yerel paket imzalama',
@@ -413,6 +465,11 @@ class SigningActionsMixin:
             'Bu işlem Windows Authenticode imzası veya GitHub yayını değildir. Devam edilsin mi?',
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
+            self._record_dialog_journal_event(
+                'Yerel paket imzalama kullanıcı tarafından iptal edildi.',
+                title='İmzalama iptal edildi',
+                exit_code=130,
+            )
             return
         self._expert_local_sign_pending = {
             'context': context, 'artifact': chosen, 'sha256': receipt['sha256'],
@@ -420,30 +477,64 @@ class SigningActionsMixin:
             'detached': recovered, 'version': receipt['version']}
         self._launch([sys.executable, str(ROOT / 'src' / 'signing' / 'signing_cli.py'), '--config', str(SIGNING_SETTINGS), '--app', app,
                       '--artifact', chosen, '--expected-sha256', receipt['sha256']],
-                     'Doğrulanmış derleme çıktısının yerel Ed25519 imzası')
+                     'Doğrulanmış derleme çıktısının yerel Ed25519 imzası',
+                     workflow_stages=['Paket ve Ed25519 anahtarını doğrula',
+                                      'Yerel imzayı oluştur ve bütünlüğü denetle'])
 
     def _sign_reviewed_candidate(self):
         app = self._require_signing_app()
         if not app:
+            self._record_dialog_journal_event(
+                'Aday paket imzalama durduruldu: uygulama seçimi gerekli.',
+                title='Uygulama seçimi gerekli',
+                exit_code=1,
+            )
             return
         if self._ensure_or_provision_signing_key(app) is None:
+            self._record_dialog_journal_event(
+                'Aday paket imzalama durduruldu: Ed25519 imza anahtarı hazırlanmadı.',
+                title='İmza anahtarı gerekli',
+                exit_code=130,
+            )
             return
         artifact, _ = QFileDialog.getOpenFileName(self, 'İmzalanacak aday paketi seç', str(Path.home()), 'Paket (*.zip *.exe)')
         if not artifact:
+            self._record_dialog_journal_event(
+                'Aday paket imzalama iptal edildi (paket dosyası seçilmedi).',
+                title='İmzalama iptal edildi',
+                exit_code=130,
+            )
             return
         candidate, _ = QFileDialog.getOpenFileName(self, 'Aday kanıtı JSON dosyasını seç', str(Path(artifact).parent), 'JSON (*.json)')
         if not candidate:
+            self._record_dialog_journal_event(
+                'Aday paket imzalama iptal edildi (aday kanıtı JSON seçilmedi).',
+                title='İmzalama iptal edildi',
+                exit_code=130,
+            )
             return
         public_key, _ = QFileDialog.getOpenFileName(self, 'Bağımsız olarak doğrulanmış açık anahtarı seç', str(Path.home()), 'PEM (*.pem)')
         if not public_key:
+            self._record_dialog_journal_event(
+                'Aday paket imzalama iptal edildi (açık anahtar PEM seçilmedi).',
+                title='İmzalama iptal edildi',
+                exit_code=130,
+            )
             return
         if QMessageBox.question(self, 'Aday paket imzası',
                 'Seçilen aday ve anahtar eşleşmeleri kontrol edilerek yerel Ed25519 imzası oluşturulacak. '
                 'Bu işlem GitHub yayını yapmaz. İmzalamayı onaylıyor musunuz?',
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
+            self._record_dialog_journal_event(
+                'Aday paket imzalama kullanıcı tarafından iptal edildi.',
+                title='İmzalama iptal edildi',
+                exit_code=130,
+            )
             return
         self._launch([sys.executable, str(ROOT / 'src' / 'signing' / 'candidate_signing_cli.py'),
             '--config', str(SIGNING_SETTINGS), '--app', app, '--artifact', artifact,
             '--candidate', candidate, '--trusted-public-key', public_key,
-            '--operator-approved'], 'Doğrulanmış adayın yerel imzalanması')
+            '--operator-approved'], 'Doğrulanmış adayın yerel imzalanması',
+            workflow_stages=['Aday kanıtı ve anahtarı doğrula',
+                             'Yerel imzayı oluştur ve bütünlüğü denetle'])

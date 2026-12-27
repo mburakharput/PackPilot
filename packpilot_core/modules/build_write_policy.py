@@ -6,7 +6,7 @@ or filename allowlist, and does not authorize overwriting an existing input.
 """
 from pathlib import Path, PurePosixPath
 import os
-from local_source_prepare import _path_has_link_component
+from local_source_prepare import _path_has_link_component, SOURCE_RELEASE_PACKAGE, SOURCE_RELEASE_MARKERS
 
 OUTPUT_NAMES = {
     'python': ('build', 'dist'),
@@ -56,6 +56,8 @@ def declared_output_roots(files, technology):
             and any(PurePosixPath(f).parent in recipe_dirs
                     and PurePosixPath(f).suffix.lower() == '.iss' for f in files)):
         roots.add('build-windows')
+    if all(marker in files for marker in SOURCE_RELEASE_MARKERS):
+        roots.discard(SOURCE_RELEASE_PACKAGE)
     return frozenset(roots)
 
 
@@ -72,6 +74,7 @@ def check_new_outputs(source, actual, original, technology, *, generated_files=(
     """Verify new files only, never suppress changed/deleted original inputs."""
     source = Path(source)
     roots = declared_output_roots(original, technology)
+    protected_release_package = all(marker in original for marker in SOURCE_RELEASE_MARKERS)
     explicit = set(generated_files)
     if expected_artifact:
         explicit.add(expected_artifact)
@@ -89,6 +92,9 @@ def check_new_outputs(source, actual, original, technology, *, generated_files=(
             name = (rel_parent / folder).as_posix()
             if candidate.is_symlink() or getattr(candidate, 'is_junction', lambda: False)():
                 raise ValueError('Derleme ağacında bağlantılı dizine izin verilmiyor: ' + name)
+            if protected_release_package and name == SOURCE_RELEASE_PACKAGE:
+                # This is an original source input, never a writable output root.
+                continue
             if folder.casefold() in output_names:
                 # A top-level recognized output folder, or one belonging to a
                 # recognized subproject, is permitted; other nesting is not.

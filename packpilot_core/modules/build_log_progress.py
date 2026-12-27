@@ -37,6 +37,24 @@ class BuildLogMilestones:
             key, fraction, label = 'setup-compiled', .94, 'Windows Setup derlemesi tamamlandı'
         elif line.startswith('SOURCE_RECIPE_SETUP_VERIFIED='):
             key, fraction, label = 'setup-verified', .97, 'Windows Setup dosyası doğrulandı'
+        elif re.search(r'^\s*--\s*Configuring done\b', line, re.I):
+            key, fraction, label = 'cmake-configured', .20, 'CMake yapılandırması tamamlandı'
+        elif re.search(r'^\s*--\s*Generating done\b', line, re.I):
+            key, fraction, label = 'cmake-generated', .30, 'CMake derleme dosyaları üretildi'
+        elif re.search(r'Linking (?:CXX|C) executable\b', line, re.I):
+            key, fraction, label = 'native-linked', .72, 'Yerel C/C++ yürütülebilir dosyası bağlandı'
+        elif re.search(r'Finished\s+[\'"]?release[\'"]?\s+(?:profile|\[optimized\])', line, re.I):
+            key, fraction, label = 'cargo-release', .72, 'Rust release derlemesi tamamlandı'
+        elif re.search(r'\bRestore complete\b', line, re.I):
+            key, fraction, label = 'dotnet-restore', .22, '.NET bağımlılıkları geri yüklendi'
+        elif re.search(r'\[INFO\]\s*BUILD SUCCESS\b', line, re.I) or re.search(r'\bBUILD SUCCESSFUL\b', line, re.I):
+            key, fraction, label = 'jvm-built', .72, 'JVM derlemesi tamamlandı'
+        elif re.search(r'Built build[\\/]windows\b', line, re.I):
+            key, fraction, label = 'flutter-built', .72, 'Flutter Windows derlemesi tamamlandı'
+        elif '[SuccessX]' in line:
+            key, fraction, label = 'nim-built', .72, 'Nim derlemesi tamamlandı'
+        elif re.search(r'^Linking\s+.*\.exe\s*$', line, re.I):
+            key, fraction, label = 'fpc-linked', .72, 'Lazarus/FPC yürütülebilir dosyası bağlandı'
         if key is None or key in self.completed:
             return None
         self.completed.add(key)

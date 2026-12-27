@@ -78,7 +78,12 @@ def project_visible_name(project):
         return stored.strip() if isinstance(stored, str) else ''
     facts = project.get('source_facts') or {}
     if automatic_name_allowed(project) and isinstance(facts, dict) and facts.get('name'):
-        return readable_name(facts['name'])
+        fact_name = str(facts['name']).strip()
+        repo = project.get('repository', '')
+        slug = repo.rsplit('/', 1)[-1] if isinstance(repo, str) and '/' in repo else ''
+        if slug and fact_name.casefold() == slug.casefold() and fact_name.islower() and not slug.islower():
+            return readable_name(slug)
+        return readable_name(fact_name)
     return readable_name(stored)
 
 

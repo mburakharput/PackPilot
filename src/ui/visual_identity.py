@@ -89,6 +89,23 @@ def icon(name, color='#5AAAF2', *, badge=False):
     return QIcon(pixmap)
 
 
+def application_kind_text(kind):
+    return 'Tarayıcı eklentisi' if kind == 'extension' else 'Windows uygulaması'
+
+
+def set_application_kind_icon(label, kind, *, dark):
+    """Use the same filled marks as the application category buttons."""
+    from PySide6.QtCore import Qt
+
+    kind = 'extension' if kind == 'extension' else 'windows'
+    mark = 'extension-puzzle' if kind == 'extension' else 'windows-logo'
+    label.setProperty('applicationKind', kind)
+    label.setAlignment(Qt.AlignCenter)
+    label.setPixmap(icon(mark, '#cbd5e1' if dark else '#334155').pixmap(17, 17))
+    label.setToolTip(application_kind_text(kind))
+    label.setAccessibleName(application_kind_text(kind))
+
+
 def action_name(label):
     text = label.casefold()
     if 'ana sayfa' in text:
@@ -124,7 +141,7 @@ def action_name(label):
 def apply(window):
     from PySide6.QtCore import QSize
     from PySide6.QtGui import QIcon
-    from PySide6.QtWidgets import QPushButton, QToolButton
+    from PySide6.QtWidgets import QLabel, QPushButton, QToolButton
     window.setWindowIcon(QIcon(str(LOGO)))
     dark = window.theme.currentIndex() == 0
     base = '#cbd5e1' if dark else '#334155'
@@ -187,5 +204,7 @@ def apply(window):
                       'Hazır paketi kontrol et': 'verify', 'Önceki işlemler': 'history'}.items():
         if key in getattr(window, 'automatic_action_cards', {}):
             window.automatic_action_cards[key].setIcon(icon(name, palette.get(name, base), badge=False))
+    for label in window.findChildren(QLabel, 'registeredApplicationKind'):
+        set_application_kind_icon(label, label.property('applicationKind'), dark=dark)
     from navigation_icons import apply_navigation_icons
     apply_navigation_icons(window)

@@ -12,6 +12,14 @@ def section_for_operation(description, kind='', pending=None):
         return 'GitHub Yayını'
     if any(word in text for word in ('imza', 'sign', 'ed25519')):
         return 'Dijital İmzalama'
+    if any(word in text for word in ('delta', 'sözleşme', 'contract')):
+        return 'Delta / Sözleşme'
+    if any(word in text for word in ('runner', 'actions')):
+        return 'GitHub Runner'
+    if any(word in text for word in ('araç', 'tool', 'kurulumu')):
+        return 'Araç Kontrolü'
+    if any(word in text for word in ('kurtar', 'recover', 'kilit')):
+        return 'İş Kurtarma'
     if any(word in text for word in ('test', 'pytest')):
         return 'Test Merkezi'
     if any(word in text for word in ('derle', 'build', 'paket')):

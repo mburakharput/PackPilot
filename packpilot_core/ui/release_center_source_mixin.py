@@ -96,7 +96,7 @@ class ReleaseCenterSourceMixin:
         self._source_profile_worker = worker
         worker.completed.connect(self._local_profile_completed)
         worker.finished.connect(self._local_profile_finished)
-        self._run_release_read(worker, 'Yerel kaynak kimliğini oku')
+        self._run_release_read(worker, 'Yerel kaynak kimliğini oku', show=False)
 
     def _local_profile_completed(self, source, profile, error):
         if source != self._source_profile_pending:
@@ -106,7 +106,7 @@ class ReleaseCenterSourceMixin:
             return
         self._source_profile_result = dict(profile)
         self.source_release_register.setVisible(bool(profile.get('name') and profile.get('app_id')
-                                                    and profile.get('technology') != 'Tarayıcı eklentisi'))
+                                                    and 'eklentisi' not in str(profile.get('technology') or '').casefold()))
         name = profile.get('name') or 'Belirlenemedi'
         technology = profile.get('technology') or 'Belirlenemedi'
         version = profile.get('version') or 'Belirlenemedi'
@@ -316,7 +316,7 @@ class ReleaseCenterSourceMixin:
             if match >= 0:
                 category_box.setCurrentIndex(match)
             category_box.blockSignals(False)
-        is_extension = selected_category == 'Chrome / Edge Eklentileri'
+        is_extension = selected_category == 'Tarayıcı Eklentileri'
         for identity, meta in sorted(profiles.items(), key=lambda item: item[1]['name'].casefold()):
             if (meta.get('kind') == 'extension') != is_extension:
                 continue
@@ -520,7 +520,7 @@ class ReleaseCenterSourceMixin:
         self._source_pr_list_worker = worker
         worker.completed.connect(self._source_pr_loaded)
         worker.finished.connect(self._source_pr_finished)
-        self._run_release_read(worker, 'GitHub PR listesini oku')
+        self._run_release_read(worker, 'GitHub PR listesini oku', show=False)
 
     def _source_pr_loaded(self, app, repo, records, error):
         from registered_project_sync import registered_repository
@@ -768,7 +768,7 @@ class ReleaseCenterSourceMixin:
             # The source may be of a different category; switch the canonical
             # category first and let the existing selector refresh itself.
             meta = getattr(self.host, 'project_meta', {}).get(app, {})
-            kind = 'Chrome / Edge Eklentileri' if meta.get('kind') == 'extension' else 'Windows Uygulamaları'
+            kind = 'Tarayıcı Eklentileri' if meta.get('kind') == 'extension' else 'Windows Uygulamaları'
             cat = self.home_category.findText(kind)
             if cat >= 0:
                 self.home_category.setCurrentIndex(cat)
@@ -807,7 +807,7 @@ class ReleaseCenterSourceMixin:
         self._private_repo_check_worker = worker
         worker.completed.connect(self._private_source_repository_checked)
         worker.finished.connect(self._private_source_repository_check_finished)
-        self._run_release_read(worker, 'Özel GitHub deposunu doğrula')
+        self._run_release_read(worker, 'Özel GitHub deposunu doğrula', show=False)
 
     def _private_source_repository_checked(self, app, repo, result, error):
         # Ignore responses belonging to a previous app/depot selection.
@@ -832,9 +832,14 @@ class ReleaseCenterSourceMixin:
         self.source_repo_verify_button.setEnabled(True)
 
     def observe_source_pr_worker_step(self, number, description):
+        text = str(description or '').casefold()
+        # Only local-to-PR preview/upload jobs drive the Source Sending 6-step
+        # timeline. PR management/merge/gate actions belong to steps 5/6.
+        if 'yerel kaynak' not in text:
+            return
         from source_pr_stage_feedback import source_pr_step_for_worker
         stage = source_pr_step_for_worker(
-            number, uploading='taslak PR' in description and 'ön incelemesi' not in description)
+            number, uploading='taslak pr' in text and 'ön incelemesi' not in text)
         if stage is not None:
             self._set_source_active_step(stage)
 
@@ -954,6 +959,9 @@ class ReleaseCenterSourceMixin:
         # The worker and CLI re-verify all evidence. No publishing authority is granted.
         self.host._launch(dialog.command,
             'DELTA_ONLY GitHub taslağı · yeniden imza ve uzak dosya doğrulaması',
+            workflow_stages=['Yerel iş ve paket kanıtlarını doğrula',
+                             'Yeniden imzalama ve manifesti denetle',
+                             'GitHub taslağını oluştur ve doğrula'],
             release_app=selected)
 
     def _load_previous_jobs(self):
@@ -993,7 +1001,8 @@ class ReleaseCenterSourceMixin:
             return
         command = [sys.executable, str(Path(__file__).resolve().parents[2] / 'src' / 'release' / 'recovery_cli.py'),
                    'resume-review', '--job', str(candidate), '--app', app]
-        self.host._launch(command, 'Yerel iş kanıtlarını incele')
+        self.host._launch(command, 'Yerel iş kanıtlarını incele',
+                          workflow_stages=['İş klasörü ve kanıtlarını doğrula'])
 
     def _recover_previous_job(self):
         """Explicit local recovery only; worker rechecks the lease and marker."""
@@ -1021,7 +1030,8 @@ class ReleaseCenterSourceMixin:
             return
         command = [sys.executable, str(Path(__file__).resolve().parents[2] / 'src' / 'release' / 'recovery_cli.py'),
                    'recover-local-lock', *options, '--confirm-processes-stopped']
-        self.host._launch(command, 'Kesilen yerel işin kilidini kurtar')
+        self.host._launch(command, 'Kesilen yerel işin kilidini kurtar',
+                          workflow_stages=['İş kilidi ve kesinti işaretini kurtar'])
 
     def _adopt_previous_job(self):
         from release_session_bridge import adopt_job
@@ -1106,7 +1116,7 @@ class ReleaseCenterSourceMixin:
         worker.completed.connect(self._repositories_loaded)
         worker.finished.connect(self._repository_worker_finished)
         stack = getattr(self.host, 'stage_stack', None)
-        self._run_release_read(worker, 'GitHub depolarını oku', show=bool(stack and stack.currentWidget() is self))
+        self._run_release_read(worker, 'GitHub depolarını oku', show=False)
 
     def _repository_worker_finished(self):
         self._repository_worker = None
@@ -1142,7 +1152,7 @@ class ReleaseCenterSourceMixin:
         worker.completed.connect(self._preview_loaded)
         worker.finished.connect(self._preview_finished)
         stack = getattr(self.host, 'stage_stack', None)
-        self._run_release_read(worker, 'GitHub kaynak deposunu incele', show=bool(stack and stack.currentWidget() is self))
+        self._run_release_read(worker, 'GitHub kaynak deposunu incele', show=False)
 
     def _preview_timed_out(self):
         # Never forcibly kill a QThread inside a native OS call.

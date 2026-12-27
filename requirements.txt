@@ -1,4 +1,5 @@
-# PackPilot runtime dependencies (needed by the application at runtime).
+# PackPilot dependencies (runtime, build, and test).
+# Runtime
 PySide6>=6.7,<7
 cryptography>=43,<51
 PyYAML>=6,<7
@@ -8,4 +9,9 @@ json5>=0.9.25,<1
 tomlkit>=0.12,<1
 jsonschema>=4.18,<5
 
+# Build (excluded from bundled runtime via PyInstaller --exclude-module)
+PyInstaller>=6,<7
 
+# Test (excluded from bundled runtime via PyInstaller --exclude-module)
+pytest>=8,<10
+pytest-qt>=4.4,<5

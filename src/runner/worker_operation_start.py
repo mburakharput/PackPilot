@@ -278,3 +278,4 @@ def start_operation(self, command, description, *, worker_class, workflow_stages
                 heartbeat.timeout.connect(self._beat_pr_gui_heartbeat)
             heartbeat.start()
         self.thread.start()
+        QTimer.singleShot(0, self._refresh_stage_journal)

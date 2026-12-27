@@ -63,8 +63,15 @@ class OverallProgress:
         if self.plan_locked or self.stage > 0 or not isinstance(audit, dict):
             return
         technologies = audit.get('technologies', [])
-        factors = {'python': 60., 'electron': 120., 'node': 80., 'dotnet': 70.,
-                   'cpp': 120., 'java': 80., 'nextjs': 110.}
+        factors = {
+            'python': 60., 'electron': 120., 'node': 80., 'dotnet': 70.,
+            'cpp': 120., 'java': 80., 'nextjs': 110., 'rust': 130.,
+            'go': 55., 'flutter': 110., 'zig': 65., 'nim': 50.,
+            'lazarus': 55., 'delphi': 70., 'haskell': 110.,
+            'php': 35., 'ruby': 35., 'elixir': 60., 'lua': 30.,
+            'browser-extension': 25., 'unity': 150., 'godot': 90.,
+            'unreal': 180., 'gamemaker': 90.,
+        }
         baseline = max((factors.get(x, 60.) for x in technologies), default=80.)
         count = audit.get('file_count_scanned', 1)
         if isinstance(count, int) and not isinstance(count, bool) and count > 0:
@@ -167,14 +174,31 @@ def plan_workload(command):
         leaf = name.replace('\\', '/').rsplit('/', 1)[-1]
         if leaf.endswith('.py'):
             technologies.add('python')
-        for suffix, tech in (('.csproj', 'dotnet'), ('.java', 'java'), ('.cpp', 'cpp')):
+        for suffix, tech in (
+            ('.csproj', 'dotnet'), ('.fsproj', 'dotnet'), ('.vbproj', 'dotnet'),
+            ('.java', 'java'), ('.kt', 'java'), ('.cpp', 'cpp'), ('.c', 'cpp'),
+            ('.go', 'go'), ('.rs', 'rust'), ('.dart', 'flutter'),
+            ('.zig', 'zig'), ('.nim', 'nim'), ('.nimble', 'nim'),
+            ('.lpi', 'lazarus'), ('.dproj', 'delphi'), ('.cabal', 'haskell'),
+            ('.rockspec', 'lua'),
+        ):
             if leaf.endswith(suffix): technologies.add(tech)
-        if leaf == 'CMakeLists.txt': technologies.add('cpp')
+        for marker, tech in (
+            ('CMakeLists.txt', 'cpp'), ('meson.build', 'cpp'), ('build.ninja', 'cpp'),
+            ('Cargo.toml', 'rust'), ('go.mod', 'go'), ('pubspec.yaml', 'flutter'),
+            ('build.zig', 'zig'), ('composer.json', 'php'), ('Gemfile', 'ruby'),
+            ('mix.exs', 'elixir'), ('project.godot', 'godot'), ('manifest.json', 'browser-extension'),
+        ):
+            if leaf == marker: technologies.add(tech)
         if leaf == 'package.json':
             technologies.add('node')
             if '"electron"' in text: technologies.add('electron')
         if leaf.startswith('test_') or leaf.endswith('_test.py'):
             result['tests'] += len(re.findall(r'(?m)^\s*(?:async\s+)?def\s+test_\w+\s*\(', text))
+        elif leaf.endswith('_test.go'):
+            result['tests'] += max(1, len(re.findall(r'(?m)^\s*func\s+Test\w+\s*\(', text)))
+        elif leaf.endswith('_test.dart'):
+            result['tests'] += 1
     try:
         # A missing/unsupported input must never turn into a scan of its parent.
         # A file path is only a supported workload source when it is a ZIP.
@@ -204,7 +228,7 @@ def plan_workload(command):
                     path = Path(directory, name)
                     if path.is_symlink() or (hasattr(path, 'is_junction') and path.is_junction()): continue
                     size = path.stat().st_size
-                    text = path.read_text(encoding='utf-8', errors='replace') if size <= min(1024 * 1024, text_budget) and (name.startswith('test_') or name.endswith('_test.py') or name == 'package.json') else ''
+                    text = path.read_text(encoding='utf-8', errors='replace') if size <= min(1024 * 1024, text_budget) and (name.startswith('test_') or name.endswith('_test.py') or name.endswith('_test.go') or name == 'package.json') else ''
                     if text: text_budget -= size
                     record(name, size, text)
                     if result['file_count_scanned'] >= 20000:

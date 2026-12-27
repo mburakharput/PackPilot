@@ -506,7 +506,15 @@ def card_manifest_priority(paths):
     }
     identity_suffixes = ('.csproj', '.fsproj', '.vbproj', '.vcxproj',
                          '.uproject', '.yyp', '.lpi', '.dproj')
+    def _is_root_requirements(p):
+        parts = PurePosixPath(p).parts
+        if len(parts) != 1:
+            return False
+        lower = parts[0].casefold()
+        return lower == 'requirements.txt' or (lower.startswith('requirements-') and lower.endswith('.txt'))
+
     eligible = {p for p in eligible if PurePosixPath(p).name in identity_names
+                or _is_root_requirements(p)
                 or p.lower().endswith(identity_suffixes)}
     # Some products declare their only version/icon in a setup recipe while
     # package.json merely names a build tool. Retain a bounded number of
@@ -519,7 +527,7 @@ def card_manifest_priority(paths):
     if not eligible:
         eligible.update(setup_candidates[:3])
     explicit = {'packpilot-package.json', 'pilotage-package.json', 'PACKAGE_INFO.json',
-                'package.json', 'electron-builder.json', 'pyproject.toml',
+                'package.json', 'electron-builder.json', 'pyproject.toml', 'requirements.txt',
                 'Cargo.toml', 'go.mod', 'pom.xml', 'pubspec.yaml',
                 'manifest.json', 'manifest.webmanifest', 'release-config.json', 'Info.plist',
                 'AndroidManifest.xml', 'CMakeLists.txt', 'FyneApp.toml',
@@ -542,7 +550,7 @@ def card_manifest_priority(paths):
         owned = path in product_configs or (parent in product_roots and
                   leaf in ('package.json', 'Cargo.toml', 'pyproject.toml'))
         priority = (0 if owned else
-                    1 if len(parts) == 1 and leaf in explicit else
+                    1 if (len(parts) == 1 and (leaf in explicit or _is_root_requirements(path))) else
                     2 if path.lower().endswith(('.csproj', '.fsproj', '.vbproj',
                         '.vcxproj', '.uproject', '.yyp', '.lpi', '.dproj')) else
                     3 if leaf in explicit else 4)
@@ -570,7 +578,7 @@ def identity_backfill_candidates(paths, *, already, component=None, missing=()):
         'packpilot-package.json', 'pilotage-package.json', 'PACKAGE_INFO.json',
         'electron-builder.yml', 'electron-builder.yaml', 'electron-builder.json',
         'tauri.conf.json', 'RELEASE-INFO.json', 'release-config.json', 'VERSION', 'VERSION.txt',
-        'pubspec.yaml', 'pyproject.toml', 'Cargo.toml', 'composer.json',
+        'pubspec.yaml', 'pyproject.toml', 'requirements.txt', 'Cargo.toml', 'composer.json',
         'Info.plist', 'AndroidManifest.xml', 'ProjectSettings.asset',
         'project.godot', 'wails.json', 'FyneApp.toml', 'DefaultGame.ini',
     }
@@ -599,6 +607,7 @@ def identity_backfill_candidates(paths, *, already, component=None, missing=()):
         category = 0 if setup else 1 if explicit else 2
         return (category, len(PurePosixPath(path).parts), path.casefold())
     candidates = {p for p in eligible if PurePosixPath(p).name in product_basenames
+                  or (len(PurePosixPath(p).parts) == 1 and PurePosixPath(p).name.casefold().startswith('requirements-') and PurePosixPath(p).name.casefold().endswith('.txt'))
                   or p.lower().endswith(product_suffixes)
                   or p.lower().endswith(setup_suffixes)}
     return sorted(candidates, key=rank)

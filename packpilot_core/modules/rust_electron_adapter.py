@@ -85,6 +85,8 @@ def configure(root, output, plan):
     plan['rust_electron'] = {'native': native, 'kind': kind, 'version': version}
     plan['engine'] = 'Rust + Electron / electron-builder'
     plan['extra_tools'] = ['rustc']
+    plan['composite'] = True
+    plan['components'] = ['Cargo', 'electron-builder']
     return plan
 
 

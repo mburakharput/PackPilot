@@ -136,7 +136,9 @@ class ReleaseWorkflowActionsMixin:
             return
         self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'local_delivery.py'), '--app', owner['app'],
                       '--version', owner['version'], '--job', str(path), '--approve-draft'],
-                     'Yerel adayın GitHub yüklemesini yeniden dene ve uzak dosyaları doğrula')
+                     'Yerel adayın GitHub yüklemesini yeniden dene ve uzak dosyaları doğrula',
+                     workflow_stages=['Yerel iş ve paket kanıtlarını doğrula',
+                                      'GitHub taslağını yükle ve uzak dosyaları doğrula'])
 
     def _cleanup_local_candidate(self):
         if not self._require_application():
@@ -158,7 +160,9 @@ class ReleaseWorkflowActionsMixin:
             return
         self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'local_delivery.py'), '--app', owner['app'],
                       '--version', owner['version'], '--job', str(path), '--cleanup-source', '--authorized'],
-                     'Uzak aday dosyalarını doğrula ve yalnız geçici kaynak kopyasını temizle')
+                     'Uzak aday dosyalarını doğrula ve yalnız geçici kaynak kopyasını temizle',
+                     workflow_stages=['Uzak GitHub aday dosyalarını doğrula',
+                                      'Geçici kaynak kopyasını temizle'])
 
     def _prepare_managed_candidate(self):
         _, mode, source = self._expert_profile_context()
@@ -205,7 +209,9 @@ class ReleaseWorkflowActionsMixin:
         self._launch([sys.executable, str(ROOT / 'src' / 'signing' / 'managed_candidate_sign_cli.py'),
                       '--job', str(path), '--config', str(SIGNING_SETTINGS),
                       '--trusted-public-key', trusted, '--authorized'],
-                     'Yönetilen Setup için Ed25519 imzalama ve bağımsız anahtar doğrulaması')
+                     'Yönetilen Setup için Ed25519 imzalama ve bağımsız anahtar doğrulaması',
+                     workflow_stages=['Yönetilen iş ve paket kanıtlarını doğrula',
+                                      'Ed25519 imzasını oluştur ve anahtarı doğrula'])
 
     def _sign_mizansen_bridge(self):
         """Sign a bridge candidate without changing the registered Mizansen key."""
@@ -253,7 +259,9 @@ class ReleaseWorkflowActionsMixin:
             return
         self._launch([sys.executable, str(ROOT / 'src' / 'signing' / 'bridge_sign_cli.py'), '--job', str(path),
                       '--config', str(SIGNING_SETTINGS), '--legacy-private-key', old_key,
-                      '--authorized'], 'Mizansen: eski güven anahtarıyla köprü manifest imzası')
+                      '--authorized'], 'Mizansen: eski güven anahtarıyla köprü manifest imzası',
+                     workflow_stages=['Eski anahtar ve iş kanıtlarını doğrula',
+                                      'Köprü manifest imzasını oluştur ve doğrula'])
 
     def _sign_and_prepare_draft(self):
         """Sign tested managed candidate, upload draft and verify remote bytes."""
@@ -291,7 +299,10 @@ class ReleaseWorkflowActionsMixin:
                       '--version', owner['version'],
                       '--config', str(SIGNING_SETTINGS), '--trusted-key', key,
                       '--approve-draft'],
-                     'Ed25519 imzala → GitHub taslağı → uzak dosyaları doğrula')
+                     'Ed25519 imzala → GitHub taslağı → uzak dosyaları doğrula',
+                     workflow_stages=['Setup dosyasını Ed25519 ile imzala',
+                                      'GitHub taslağını oluştur ve dosyaları yükle',
+                                      'Uzak GitHub dosyalarını yeniden doğrula'])
 
     def _inspect_release_job(self):
         if not self._require_application():
@@ -299,7 +310,8 @@ class ReleaseWorkflowActionsMixin:
         job = self._select_release_job()
         if job:
             self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'release_job_cli.py'), 'inspect', '--job', job,
-                          '--app', self.current_app()], 'Yayın adayının yerel doğrulaması')
+                          '--app', self.current_app()], 'Yayın adayının yerel doğrulaması',
+                         workflow_stages=['Yayın adayı ve kanıtlarını doğrula'])
 
     def _create_release_draft(self):
         job = self._select_release_job()
@@ -338,7 +350,10 @@ class ReleaseWorkflowActionsMixin:
         self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'release_job_cli.py'), 'draft', '--job', job,
                       '--app', self.current_app(), '--trusted-key', key, '--approve-draft',
                       '--notes', notes],
-                     'GitHub taslak Release ve uzak dosya doğrulaması')
+                     'GitHub taslak Release ve uzak dosya doğrulaması',
+                     workflow_stages=['Yayın planı ve imzayı doğrula',
+                                      'GitHub taslak Release oluştur ve dosyaları yükle',
+                                      'Uzak taslak dosyalarını doğrula'])
 
     def _verify_release_draft(self):
         job = self._select_release_job()
@@ -348,7 +363,8 @@ class ReleaseWorkflowActionsMixin:
         if key:
             self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'release_job_cli.py'), 'verify-draft', '--job', job,
                           '--app', self.current_app(), '--trusted-key', key],
-                         'GitHub taslak dosyalarının uzak bütünlük kontrolü')
+                         'GitHub taslak dosyalarının uzak bütünlük kontrolü',
+                         workflow_stages=['Uzak GitHub taslak dosyalarını doğrula'])
 
     def _publish_release_job(self):
         job = self._select_release_job()
@@ -381,4 +397,7 @@ class ReleaseWorkflowActionsMixin:
         self._launch([sys.executable, str(ROOT / 'src' / 'release' / 'release_job_cli.py'), 'publish', '--job', job,
             '--app', self.current_app(), '--trusted-key', key, '--approval', typed,
             *(['--first-release'] if first_release else []), *test_args],
-            'Onaylı GitHub yayını')
+            'Onaylı GitHub yayını',
+            workflow_stages=['Yayın onayı ve imzalı taslağı doğrula',
+                             'GitHub sürümünü yayımla',
+                             'Yayımlanan dosyaları uzaktan doğrula'])

@@ -33,6 +33,11 @@ def planned_build(args, work, source, env):
     if planned['issues'] or kind not in {
         'dotnet-publish-directory-candidate', 'cpp-build-directory-candidate',
         'go-build-directory-candidate', 'flutter-windows-directory-candidate',
+        'python-briefcase-candidate', 'python-cxfreeze-candidate',
+        'native-binary', 'windows-executable-candidate',
+        'php-package-archive', 'ruby-bundle-archive',
+        'otp-release-archive', 'lua-rock-archive',
+        'game-export',
         'electron-installer-candidate', 'electron-app-image-candidate',
         'web-build-candidate', 'java-package-candidate',
         *RUST_KINDS,
@@ -54,6 +59,8 @@ def planned_build(args, work, source, env):
         raise ValueError('Konsol penceresi seçeneği yalnız Python projelerinde geçerli.')
     windows_payload = kind in {'dotnet-publish-directory-candidate', 'cpp-build-directory-candidate',
                                'go-build-directory-candidate', 'flutter-windows-directory-candidate',
+                               'python-briefcase-candidate', 'python-cxfreeze-candidate',
+                               'native-binary', 'windows-executable-candidate',
                                'rust-windows-payload-candidate'}
     launch_check = _ge().read_launch_check(source) if windows_payload else None
     java_recipe = None
@@ -181,8 +188,17 @@ def planned_build(args, work, source, env):
     candidates = {
         **{rust_kind: [work / 'rust-payload'] for rust_kind in RUST_KINDS},
         'dotnet-publish-directory-candidate': [work / 'publish'],
-        'cpp-build-directory-candidate': [work / 'cmake-build' / 'Release', work / 'meson-build', work / 'msbuild-release'],
+        'cpp-build-directory-candidate': [work / 'cmake-build' / 'Release', work / 'meson-build', work / 'msbuild-release', work / 'qmake-build'],
         'go-build-directory-candidate': [work / 'go-build', source / 'build' / 'bin'],
+        'python-briefcase-candidate': [source / 'build'],
+        'python-cxfreeze-candidate': [source / 'build'],
+        'native-binary': [source / 'zig-out' / 'bin', source / 'dist-newstyle', source / 'build', source],
+        'windows-executable-candidate': [source / 'bin', source / 'Release', source],
+        'php-package-archive': [source],
+        'ruby-bundle-archive': [source],
+        'otp-release-archive': [source / '_build' / 'prod' / 'rel', source / '_build'],
+        'lua-rock-archive': [source],
+        'game-export': [work / 'game-export'],
         'flutter-windows-directory-candidate': [
             source / 'build' / 'windows' / 'x64' / 'runner' / 'Release',
             source / 'build' / 'windows' / 'runner' / 'Release',
@@ -251,6 +267,11 @@ def planned_build(args, work, source, env):
         return executable
     if kind in ('electron-installer-candidate', 'dotnet-publish-directory-candidate',
                 'web-build-candidate', 'cpp-build-directory-candidate', 'go-build-directory-candidate',
+                'python-briefcase-candidate', 'python-cxfreeze-candidate',
+                'native-binary', 'windows-executable-candidate',
+                'php-package-archive', 'ruby-bundle-archive',
+                'otp-release-archive', 'lua-rock-archive',
+                'game-export',
                 'flutter-windows-directory-candidate', 'java-package-candidate', *RUST_KINDS):
         from candidate_validation import verify_candidate
         adapter = ('electron' if kind == 'electron-installer-candidate' else
@@ -258,8 +279,15 @@ def planned_build(args, work, source, env):
                    'rust' if kind in RUST_KINDS else
                    'cpp' if kind == 'cpp-build-directory-candidate' else
                    'go' if kind == 'go-build-directory-candidate' else
+                   'python' if kind in {'python-briefcase-candidate', 'python-cxfreeze-candidate'} else
                    'flutter' if kind == 'flutter-windows-directory-candidate' else
                    'java' if kind == 'java-package-candidate' else
+                   planned['technology'] if kind in {
+                       'native-binary', 'windows-executable-candidate',
+                       'php-package-archive', 'ruby-bundle-archive',
+                       'otp-release-archive', 'lua-rock-archive',
+                       'game-export',
+                   } else
                    'nextjs' if (folder.name == '.next' or folder.name == 'nextjs-standalone-payload') else 'node')
         evidence = verify_candidate(folder, adapter, output_kind=kind)
         from runtime_payload_adapters import verify_runtime_payload
@@ -299,6 +327,8 @@ def planned_build(args, work, source, env):
             args.delivery_identity['architecture'] = None
     if kind in {'dotnet-publish-directory-candidate', 'cpp-build-directory-candidate',
                 'go-build-directory-candidate', 'flutter-windows-directory-candidate',
+                'python-briefcase-candidate', 'python-cxfreeze-candidate',
+                'native-binary', 'windows-executable-candidate',
                 'rust-windows-payload-candidate'}:
         executables = [folder / name for name in files if name.lower().endswith('.exe')]
         if not executables:
@@ -488,8 +518,8 @@ def planned_project_checks(source, env, *, work=None):
 
     def runner(command, **options):
         audit = source / 'tools/run_audit_tests.py'
-        self_suite = work is not None and all((source / name).is_file() for name in
-                                              ('main.py', 'frozen_cli.py', 'generic_exe.py', 'tools/run_audit_tests.py'))
+        from packpilot_core.adapters.self_source import has_packpilot_audit_runner
+        self_suite = work is not None and has_packpilot_audit_runner(source)
         selected_python = env.get('PILOTAGE_BUILD_PYTHON')
         if os.path.normcase(command[0]) == os.path.normcase(sys.executable):
             if selected_python:

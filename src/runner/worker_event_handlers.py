@@ -273,14 +273,6 @@ class WorkerEventHandlersMixin:
                 'resume-verify': 'Devam edilen imza doğrulanıyor',
             }
             self.operation_phase.setText(labels.get(stage, 'Paket kanıtları kontrol ediliyor'))
-        elif message.startswith('PACKAGE_REVIEW_STAGE='):
-            stage = message.split('=', 1)[1]
-            labels = {'found': 'Paket bulundu', 'integrity': 'Dosya sağlamlığı doğrulanıyor',
-                      'integrity-verified': 'Dosya sağlamlığı doğrulandı',
-                      'signature': 'Güvenlik imzası kontrol ediliyor',
-                      'signature-check': 'Güvenlik imzası kontrol ediliyor',
-                      'previous-evidence': 'Önceki işlem kanıtları inceleniyor'}
-            self.operation_phase.setText(labels.get(stage, 'Paket kanıtları kontrol ediliyor'))
         elif message == 'SIGNING_STAGE=key-check':
             self.operation_phase.setText('Güvenlik anahtarı kontrol ediliyor')
         elif message.startswith('SIGNING_STAGE=key-verified:'):
@@ -934,11 +926,11 @@ class WorkerEventHandlersMixin:
             cursor.movePosition(QTextCursor.End)
             cursor.select(QTextCursor.BlockUnderCursor)
             fmt = QTextCharFormat()
-            fmt.setForeground(QColor('#48d597' if result == 0 else '#f87171'))
+            fmt.setForeground(QColor('#48d597' if result == 0 else '#eab308' if result == 130 else '#f87171'))
             cursor.mergeCharFormat(fmt)
             self.log.setTextCursor(cursor)
             self.log.ensureCursorVisible()
-        self.quick_status.setStyleSheet('color: #48d597;' if result == 0 else 'color: #f87171;')
+        self.quick_status.setStyleSheet('color: #48d597;' if result == 0 else 'color: #eab308;' if result == 130 else 'color: #f87171;')
         if self._required_project_file:
             self.result_heading.setText('Dosya bekleniyor')
             self.quick_status.setText('Dosya bekleniyor')

@@ -166,7 +166,7 @@ def declared_profile(paths, read):
         if isinstance(authors, list) and authors:
             first = authors[0]
             data['publisher'] = _s(first.get('name') if isinstance(first, dict) else first)
-        candidates = [p for p in ('main.py', 'app.py', 'src/main.py', '__main__.py') if p in files]
+        candidates = [p for p in ('main.py', 'app.py', 'app/main.py', 'src/main.py', 'src/app.py', '__main__.py') if p in files]
         entry = ''
         console_scripts = project.get('scripts') or poetry.get('scripts')
         if isinstance(console_scripts, dict) and len(console_scripts) == 1:
@@ -184,7 +184,28 @@ def declared_profile(paths, read):
         if any(p.startswith('tests/') and p.endswith('.py') for p in files):
             data['test_recipe'] = 'python -m pytest -q tests'
     if extension.get('manifest_version') in (2, 3) and not package:
-        data['technology'] = 'Tarayıcı eklentisi'
+        bss = extension.get('browser_specific_settings')
+        has_gecko = isinstance(bss, dict) and isinstance(bss.get('gecko'), dict)
+        bg = extension.get('background') if isinstance(extension.get('background'), dict) else {}
+        update_url = str(extension.get('update_url') or '').casefold()
+        has_chromium = (
+            bool(extension.get('minimum_chrome_version'))
+            or bool(bg.get('service_worker'))
+            or bool(extension.get('side_panel'))
+            or 'clients2.google.com' in update_url
+            or 'edge.microsoft.com' in update_url
+        )
+        if has_gecko and not has_chromium:
+            primary = 'Firefox Eklentisi'
+        elif 'edge.microsoft.com' in update_url:
+            primary = 'Edge Eklentisi'
+        elif 'clients2.google.com' in update_url:
+            primary = 'Chrome Eklentisi'
+        elif has_chromium:
+            primary = 'Chrome / Edge Eklentisi'
+        else:
+            primary = 'Tarayıcı eklentisi'
+        data['technology'] = f"{primary} + Manifest V{extension['manifest_version']}"
         data['name'] = _s(extension.get('name'))
         data['version'] = _s(extension.get('version'))
         background = extension.get('background') if isinstance(extension.get('background'), dict) else {}
@@ -276,13 +297,89 @@ def declared_profile(paths, read):
             data['entry'] = 'src/main.rs'
         if any(p.startswith('tests/') and p.endswith('.rs') for p in files):
             data['test_recipe'] = 'cargo test'
+    if 'technology' not in data and 'meson.build' in files:
+        data['technology'] = 'C/C++'
+        data['recipe'] = 'meson.build'
+        meson_text = _text(read, 'meson.build')
+        m_proj = re.search(r"(?s)\bproject\s*\(\s*['\"]([\w.-]+)['\"]", meson_text)
+        if m_proj:
+            data['name'] = _s(m_proj[1])
+        m_ver = re.search(r"\bversion\s*:\s*['\"](\d+(?:\.\d+){0,3})['\"]", meson_text)
+        if m_ver:
+            data['version'] = m_ver[1]
+        data['entry'] = _unique_file(files, lambda p: p.endswith(('.cpp', '.cc', '.c')) and
+                                     PurePosixPath(p).name in ('main.cpp', 'main.cc', 'main.c'))
     if 'technology' not in data and 'go.mod' in files:
         data['technology'] = 'Go'
         data['recipe'] = 'go.mod'
+        wails = _object(read, 'wails.json', files)
+        if wails:
+            info = wails.get('info') if isinstance(wails.get('info'), dict) else {}
+            data['name'] = _s(info.get('productName') or wails.get('name'))
+            data['version'] = _s(info.get('productVersion'))
+            data['publisher'] = _s(info.get('companyName'))
+        fyne = _object(read, 'FyneApp.toml', files)
+        if fyne:
+            details = fyne.get('Details') if isinstance(fyne.get('Details'), dict) else {}
+            data['name'] = data.get('name') or _s(details.get('Name'))
+            data['version'] = data.get('version') or _s(details.get('Version'))
+            data['app_id'] = data.get('app_id') or _s(details.get('ID'))
         if 'main.go' in files:
             data['entry'] = 'main.go'
         if any(p.endswith('_test.go') for p in files):
             data['test_recipe'] = 'go test ./...'
+    if 'technology' not in data:
+        if 'composer.json' in files:
+            comp = _object(read, 'composer.json', files)
+            data['technology'] = 'PHP'
+            data['recipe'] = 'composer.json'
+            data['name'] = _s(comp.get('name'))
+            data['version'] = _s(comp.get('version'))
+        elif 'mix.exs' in files:
+            mix_text = _text(read, 'mix.exs')
+            data['technology'] = 'Elixir'
+            data['recipe'] = 'mix.exs'
+            m_app = re.search(r'\bapp:\s*:([A-Za-z0-9_]+)', mix_text)
+            m_ver = re.search(r'\bversion:\s*"([^"]+)"', mix_text)
+            if m_app:
+                data['name'] = m_app[1]
+            if m_ver:
+                data['version'] = _s(m_ver[1])
+        elif 'build.zig' in files:
+            data['technology'] = 'Zig'
+            data['recipe'] = 'build.zig'
+        elif 'Gemfile' in files:
+            data['technology'] = 'Ruby'
+            data['recipe'] = 'Gemfile'
+        else:
+            nimble = _unique_file(files, lambda p: p.lower().endswith('.nimble') and '/' not in p)
+            cabal = _unique_file(files, lambda p: p.lower().endswith('.cabal') and '/' not in p)
+            lpi = _unique_file(files, lambda p: p.lower().endswith('.lpi') and '/' not in p)
+            dproj = _unique_file(files, lambda p: p.lower().endswith('.dproj') and '/' not in p)
+            if nimble:
+                data['technology'] = 'Nim'
+                data['recipe'] = nimble
+                data['name'] = PurePosixPath(nimble).stem
+                m_ver = re.search(r'(?m)^\s*version\s*=\s*"([^"]+)"', _text(read, nimble))
+                if m_ver:
+                    data['version'] = _s(m_ver[1])
+            elif cabal:
+                data['technology'] = 'Haskell'
+                data['recipe'] = cabal
+                ctext = _text(read, cabal)
+                m_name = re.search(r'(?im)^\s*name:\s*([A-Za-z0-9_.-]+)', ctext)
+                m_ver = re.search(r'(?im)^\s*version:\s*([0-9][0-9.]*)', ctext)
+                data['name'] = _s(m_name[1]) if m_name else PurePosixPath(cabal).stem
+                if m_ver:
+                    data['version'] = _s(m_ver[1])
+            elif lpi:
+                data['technology'] = 'Lazarus'
+                data['recipe'] = lpi
+                data['name'] = PurePosixPath(lpi).stem
+            elif dproj:
+                data['technology'] = 'Delphi'
+                data['recipe'] = dproj
+                data['name'] = PurePosixPath(dproj).stem
     # Gradle's plain properties file is decoded by the common reader, not JSON.
     # Project identity may also be declared directly as a quoted constant.
     java = config.get('java')
@@ -334,6 +431,11 @@ def declared_profile(paths, read):
     windows = _object(read, 'windows-build.json', files)
     release = _object(read, 'release-config.json', files)
     application = _s(windows.get('application'))
+    exe_stem = ''
+    if not application:
+        exe_name = _s(windows.get('executable'))
+        if exe_name and '/' not in exe_name and '\\' not in exe_name and '..' not in exe_name and exe_name.lower().endswith('.exe'):
+            exe_stem = exe_name[:-4].strip()
     if application and not data.get('name'):
         data['name'] = application
     if application and not data.get('entry'):
@@ -385,6 +487,8 @@ def declared_profile(paths, read):
             choices = {fact[key] for fact in installer_facts if fact.get(key)}
             if len(choices) == 1 and not data.get(key):
                 data[key] = next(iter(choices))
+    elif not installer_facts and exe_stem and not data.get('name'):
+        data['name'] = exe_stem
     # A unique PyInstaller spec can declare its Python entry independently of
     # the script filename.  Parsing the AST never executes the spec.
     specs = sorted(name for name in files if name.lower().endswith('.spec'))

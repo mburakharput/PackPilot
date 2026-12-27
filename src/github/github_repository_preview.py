@@ -342,9 +342,15 @@ def _preview_repository_impl(repository, *, include_icon=False, component=None, 
     from source_profile_core import identity_backfill_candidates
     from source_read_contract import DeferredReadError
     card = set(prioritized[:CARD_INITIAL_BATCH])
-    for version_file in ('VERSION', 'VERSION.txt'):
+    for version_file in ('VERSION', 'VERSION.txt', 'requirements.txt'):
         if version_file in paths:
             card.add(version_file)
+    extra_reqs = sorted(
+        p for p in paths
+        if '/' not in p and p.casefold().startswith('requirements-') and p.casefold().endswith('.txt')
+        and not any(tok in p.casefold() for tok in ('test', 'dev', 'lint', 'doc'))
+    )
+    card.update(extra_reqs[:6])
     # Explicit builder declarations and the package they own are one product.
     builder_configs = [p for p in prioritized if PurePosixPath(p).name in
                        ('electron-builder.yml', 'electron-builder.yaml',
@@ -454,7 +460,7 @@ def _preview_repository_impl(repository, *, include_icon=False, component=None, 
         result.setdefault(field, '')
     result['repository'] = repository
     result['url'] = 'https://github.com/' + repository
-    result['kind'] = ('extension' if result['technology'] == 'Tarayıcı eklentisi'
+    result['kind'] = ('extension' if 'eklentisi' in str(result['technology']).casefold()
                       else 'windows')
     # Fetch limitation is explicit; a partial card is not a complete profile.
     # The initial application card does not need every CI, quality or release
@@ -499,7 +505,7 @@ def _preview_repository_impl(repository, *, include_icon=False, component=None, 
                         result['_icon_bytes'] = image
             except (OSError, ValueError, TypeError, KeyError, AttributeError):
                 pass  # Identity hints remain usable without a remote image preview.
-    if result.get('technology') == 'Tarayıcı eklentisi' or result.get('recipe') == 'manifest.json':
+    if 'eklentisi' in str(result.get('technology') or '').casefold() or result.get('recipe') == 'manifest.json':
         result['kind'] = 'extension'
     else:
         result['kind'] = 'windows'
