@@ -5,7 +5,7 @@ from common_release_layout import layout
 from release_remote_integrity import gh
 
 
-def suggest(app, *, api=gh, increment='patch'):
+def suggest(app, *, api=gh, increment='patch', fallback=None):
     if increment not in ('major', 'minor', 'patch'):
         raise ValueError('Sürüm artış türü geçersiz')
     info = layout(app, '0.0.0')
@@ -22,7 +22,10 @@ def suggest(app, *, api=gh, increment='patch'):
         if re.fullmatch(r'\d+\.\d+\.\d+', value):
             versions.append(tuple(map(int, value.split('.'))))
     if not versions:
-        raise ValueError('Kararlı uygulama sürümü bulunamadı')
+        candidate = str(fallback or '').strip()
+        if re.fullmatch(r'\d+\.\d+\.\d+', candidate):
+            return candidate
+        raise ValueError('Bu uygulama için henüz yayınlanmış kararlı sürüm bulunamadı.')
     major, minor, patch = max(versions)
     if increment == 'major':
         return f'{major + 1}.0.0'

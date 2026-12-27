@@ -17,9 +17,9 @@ def test_project_version_is_readonly_and_declared():
     assert values['version'] == detected['version'] == '0.2.0'
     assert values['name'] == 'Saved'
 
-def test_new_source_target_is_blank_not_rehydrated():
+def test_new_source_target_prefills_from_source_and_stays_editable():
     assert "fresh_source = getattr(host, '_package_target_form_context', None) != context" in PACKAGE
-    assert "elif fresh_source:\n            version.clear()" in PACKAGE
+    assert "elif fresh_source:\n            version.setText(source_version)" in PACKAGE
     assert "if key == 'version':" in PACKAGE
     assert "default=default or host.version.text()" not in PACKAGE
 

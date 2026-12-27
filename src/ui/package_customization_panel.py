@@ -293,7 +293,9 @@ def install_panel(host, layout, primary, *, actions_widget=None):
         if locked:
             version.setText(source_version)
         elif fresh_source:
-            version.clear()
+            version.setText(source_version)
+        elif not version.text().strip() and source_version:
+            version.setText(source_version)
     def refresh():
         nonlocal automatic_name
         from source_package_adapter import supported_customization_adapter

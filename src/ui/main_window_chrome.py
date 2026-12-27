@@ -248,6 +248,7 @@ def initialize_window_selectors_and_result(self, layout, heading_subrow):
     self.result_home_button.clicked.connect(self._open_dashboard)
     self.result_home_button.setVisible(False)
     result_layout.addWidget(self.result_home_button)
-    self.recovery_button = QPushButton('Projeler ve yerel işler')
+    self.recovery_button = QPushButton('Projeler ve yerel işler', self)
     self.recovery_button.setObjectName('secondaryButton')
     self.recovery_button.clicked.connect(self._open_recovery)
+    self.recovery_button.hide()

@@ -574,7 +574,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         self.source_label.setText('PROJE KAYNAĞI')
         self.operation_queue_button.setVisible(False)
         self.windows_test_button.setVisible(False)
-        self.recovery_button.setVisible(True)
+        self.recovery_button.hide()
         self.automatic_progress_panel.setVisible(False)  # Suppress duplicate status header.
         self._refresh_compact_progress_rows()
         self.detail_log_toggle.setChecked(False)
@@ -892,7 +892,7 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
         # Mutate shared registries in place: many feature modules imported
         # these mapping objects before the window was initialized.
         CATEGORIES.clear()
-        CATEGORIES.update({'Tarayıcı Eklentileri': {}, 'Windows Uygulamaları': {}})
+        CATEGORIES.update({'Windows Uygulamaları': {}, 'Tarayıcı Eklentileri': {}})
         APPLICATIONS.clear()
         REPOSITORIES.clear()
         KINDS = {}
@@ -914,6 +914,11 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
                 REPOSITORIES[p['id']] = p['repository']
             self.registered_projects[p['id']] = p
             self.project_meta[p['id']] = {**project_display(p), 'name': visible, 'logo': cached_logo(p)}
+        from project_display_names import turkish_sort_key
+        for category_name in tuple(CATEGORIES):
+            CATEGORIES[category_name] = dict(
+                sorted(CATEGORIES[category_name].items(), key=lambda item: turkish_sort_key(item[0]))
+            )
 
     def _require_application(self):
         if self.app_choice.currentText() in APPLICATIONS:
@@ -944,6 +949,21 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
             return
         app = APPLICATIONS[self.app_choice.currentText()]
         command = [sys.executable, str(ROOT / 'src' / 'release' / 'version_suggestion_cli.py'), app, labels[label]]
+        source_version = ''
+        for candidate in (
+            (getattr(self, '_expert_source_detected_profile', None) or {}).get('version'),
+            (getattr(self, '_expert_detected_profile', None) or {}).get('version'),
+            self.version.text() if hasattr(self, 'version') else '',
+        ):
+            text = str(candidate or '').strip()
+            if re.fullmatch(r'\d+\.\d+\.\d+', text):
+                source_version = text
+                break
+            if re.fullmatch(r'\d+\.\d+', text):
+                source_version = text + '.0'
+                break
+        if source_version:
+            command.append(source_version)
         self._launch(command, 'Son kararlı sürüm önerisi (sonuç işlem günlüğünde)',
                      workflow_stages=['Mevcut sürümü oku ve öneri hesapla'])
 

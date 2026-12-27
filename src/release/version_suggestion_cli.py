@@ -12,10 +12,16 @@ from version_suggestion import suggest
 
 
 def main(argv):
-    if len(argv) != 2 or argv[1] not in {'patch', 'minor', 'major'}:
-        print('Kullanım: version_suggestion_cli.py <uygulama-kimliği> <patch|minor|major>', file=_pp_sys.stderr)
+    if len(argv) not in (2, 3) or argv[1] not in {'patch', 'minor', 'major'}:
+        print('Kullanım: version_suggestion_cli.py <uygulama-kimliği> <patch|minor|major> [kaynak-sürümü]', file=_pp_sys.stderr)
         return 2
-    print('VERSION_SUGGESTION=' + suggest(argv[0], increment=argv[1]))
+    fallback = argv[2] if len(argv) == 3 else None
+    try:
+        suggested = suggest(argv[0], increment=argv[1], fallback=fallback)
+    except ValueError as exc:
+        print(f'SÜRÜM_ÖNERİSİ_BİLGİ: {exc}', file=_pp_sys.stderr)
+        return 1
+    print('VERSION_SUGGESTION=' + suggested)
     return 0
 
 
