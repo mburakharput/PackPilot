@@ -31,6 +31,15 @@ _TURKISH_WORDS = {
 }
 
 
+_BRAND_HYPHEN_RE = re.compile(r'[a-zçğıöşü]{1,2}-[A-ZÇĞİÖŞÜ][^\s-]+')
+
+
+def is_hyphenated_brand_name(value):
+    """Return True for authored hyphenated brand names like 'e-Okul+' or 'e-Devlet'."""
+    name = str(value or '').strip()
+    return '-' in name and '_' not in name and bool(_BRAND_HYPHEN_RE.fullmatch(name))
+
+
 def readable_name(value):
     """Display-only humanization; technical IDs and user-authored text remain intact.
 
@@ -45,6 +54,8 @@ def readable_name(value):
     if not name:
         return ''
     if any(char.isspace() for char in name):
+        return name
+    if is_hyphenated_brand_name(name):
         return name
     separated = '_' in name or '-' in name
     name = re.sub(r'[_-]+', ' ', name)

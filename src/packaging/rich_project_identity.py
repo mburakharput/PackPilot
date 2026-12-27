@@ -4,6 +4,7 @@ Never turns repository hints into verified build, signing or publication evidenc
 Technical repository identifiers remain unchanged; only the visible product name
 is normalized when a manifest provides no human-friendly product name.
 """
+from project_display_names import is_hyphenated_brand_name
 from project_registry import registry_path
 import re
 
@@ -28,6 +29,8 @@ def registered_name(app_id):
 def readable_repository_name(value):
     """Cosmetic fallback, never to be used as an identifier for any action."""
     raw = str(value or '').strip().split('/')[-1]
+    if is_hyphenated_brand_name(raw):
+        return raw
     return re.sub(r'\s+', ' ', re.sub(r'[-_]+', ' ', raw)).strip()
 
 
@@ -41,7 +44,7 @@ def normalize_preview(detected, app_id, mode, source):
     existing = str(output.get('name') or '').strip()
     repository_slug = str(source or '').strip().split('/')[-1] if mode == 'github' else ''
     canonical = registered_name(app_id)
-    slug_like = bool(existing and (existing.casefold() in {
+    slug_like = bool(existing and not is_hyphenated_brand_name(existing) and (existing.casefold() in {
         str(app_id or '').casefold(), repository_slug.casefold()
     } or re.search(r'[-_]', existing)))
     if canonical and (not existing or slug_like):

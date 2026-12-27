@@ -20,6 +20,10 @@ def test_manifest_product_name_not_overwritten():
     p = normalize_preview({'name':'Studio Pro'}, 'video-rip-studio', 'github',
                           'mburakharput/Video-Rip-Studio')
     assert p['name'] == 'Studio Pro'
+    ext = normalize_preview({'name': 'e-Okul+'}, '', 'local',
+                            'C:/Users/MBH/Desktop/e-okul-plus-3.1.2.zip')
+    assert ext['name'] == 'e-Okul+'
+    assert readable_repository_name('e-Okul+') == 'e-Okul+'
 
 
 def test_unknown_metadata_has_explicit_not_detected_fields():

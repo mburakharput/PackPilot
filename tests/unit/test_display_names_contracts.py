@@ -12,6 +12,8 @@ def test_general_word_boundaries_and_turkish_vocabulary():
     assert readable_name('RunDows') == 'RunDows'
     assert readable_name('ParaNoya') == 'ParaNoya'
     assert readable_name('MediAsist') == 'MediAsist'
+    assert readable_name('e-Okul+') == 'e-Okul+'
+    assert readable_name('e-Devlet') == 'e-Devlet'
     assert readable_name('Öğretmen Asistanı') == 'Öğretmen Asistanı'
     assert readable_name('Türkçe Ders Planı') == 'Türkçe Ders Planı'
 
