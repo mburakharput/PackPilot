@@ -544,10 +544,10 @@ def finish_stages(host):
             package_format.addItem('Windows kurulum dosyası (Setup.exe)', 'setup')
             package_format.addItem('Taşınabilir paket (Portable)', 'portable')
             package_format.setFixedSize(520, 44)
-            from output_paths import desktop_path, startup_output_root
+            from output_paths import DEFAULT_OUTPUT_FOLDER, desktop_path, startup_output_root
             from pathlib import Path
             desktop = desktop_path()
-            target = startup_output_root() or ((desktop if desktop.is_dir() else Path.home()) / 'Package-Pilotage-Ciktilar')
+            target = startup_output_root() or ((desktop if desktop.is_dir() else Path.home()) / DEFAULT_OUTPUT_FOLDER)
             folder = QLineEdit(str(target))
             folder.setObjectName('expertPackageOutputFolder')
             folder.setFixedSize(424, 44)

@@ -7,7 +7,7 @@ from workflow import commands
 
 def test_desktop_default_is_not_source_checkout(tmp_path):
     actual = default_output('izrota', tmp_path / 'Desktop')
-    assert actual == tmp_path / 'Desktop' / 'Package-Pilotage-Ciktilar' / 'izrota'
+    assert actual == tmp_path / 'Desktop' / 'PackPilotEXE' / 'izrota'
 
 
 def test_output_override(tmp_path, monkeypatch):

@@ -49,7 +49,7 @@ def test_switching_saved_folder_redirects_subsequent_builds(tmp_path, monkeypatc
 
 def test_missing_preference_keeps_desktop_default(tmp_path, monkeypatch):
     monkeypatch.setattr(output_paths, 'OUTPUT_PREFERENCES', tmp_path / 'no-file.json')
-    expected = tmp_path / 'Desktop' / 'Package-Pilotage-Ciktilar' / 'packpilot'
+    expected = tmp_path / 'Desktop' / 'PackPilotEXE' / 'packpilot'
     assert output_paths.default_output('packpilot', tmp_path / 'Desktop') == expected
     assert output_paths.configured_output_root() is None
 
@@ -72,7 +72,7 @@ def test_missing_or_corrupt_preference_fails_closed(tmp_path, monkeypatch):
         output_paths.default_output('packpilot')
     file.write_text(json.dumps({'schema': 1, 'directory': str(tmp_path / 'missing')}), encoding='utf-8')
     assert output_paths.configured_output_root() is None
-    assert output_paths.default_output('packpilot') == output_paths.desktop_path() / 'Package-Pilotage-Ciktilar' / 'packpilot'
+    assert output_paths.default_output('packpilot') == output_paths.desktop_path() / 'PackPilotEXE' / 'packpilot'
 
 
 def test_symlink_to_another_directory_rejected(tmp_path):

@@ -21,6 +21,7 @@ def desktop_path():
     return Path.home() / 'Desktop'
 
 
+DEFAULT_OUTPUT_FOLDER = 'PackPilotEXE'
 OUTPUT_PREFERENCES = Path.home() / '.package-pilotage' / 'build-output.json'
 
 
@@ -141,7 +142,7 @@ def default_output(app, desktop=None):
         selected = configured_output_root()
         if selected is not None:
             return selected
-    return (Path(desktop) if desktop is not None else desktop_path()) / 'Package-Pilotage-Ciktilar' / app
+    return (Path(desktop) if desktop is not None else desktop_path()) / DEFAULT_OUTPUT_FOLDER / app
 
 
 def output_location(app, custom=None, desktop=None):

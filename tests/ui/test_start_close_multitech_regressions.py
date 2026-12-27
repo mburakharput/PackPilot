@@ -19,7 +19,7 @@ def test_deleted_saved_output_is_not_required_for_startup(tmp_path, monkeypatch)
     destination.rmdir()
     assert output_paths.startup_output_root() is None
     assert output_paths.configured_output_root() is None
-    assert output_paths.default_output('packpilot') == output_paths.desktop_path() / 'Package-Pilotage-Ciktilar' / 'packpilot'
+    assert output_paths.default_output('packpilot') == output_paths.desktop_path() / 'PackPilotEXE' / 'packpilot'
     assert json.loads(prefs.read_text('utf-8'))['directory'] == str(destination)
 
 

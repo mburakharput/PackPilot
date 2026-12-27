@@ -274,9 +274,9 @@ class GenericPackagePageMixin:
         allow_tools.setToolTip('Beyan edilen Electron/electron-builder ve CI test araçları için. Genel araç kurulumu veya yayın yapmaz.')
         allow_tools.setChecked(self.config.get('allow_temporary_build_tools', False))
         form.addRow(allow_tools)
-        from output_paths import desktop_path, startup_output_root
+        from output_paths import DEFAULT_OUTPUT_FOLDER, desktop_path, startup_output_root
         desktop = desktop_path()
-        destination = startup_output_root() or ((desktop if desktop.is_dir() else Path.home()) / 'Package-Pilotage-Ciktilar')
+        destination = startup_output_root() or ((desktop if desktop.is_dir() else Path.home()) / DEFAULT_OUTPUT_FOLDER)
         output = QLineEdit(str(destination))
         output.setProperty('automaticOutputFolder', str(destination))
         output_row = QHBoxLayout()

@@ -294,8 +294,8 @@ class HomeDashboard(QScrollArea):
         self._metric_cols = 2 if width < 520 else 4
 
     def output_folder(self):
-        from output_paths import desktop_path, configured_output_root
-        return configured_output_root() or desktop_path() / 'Package-Pilotage-Ciktilar'
+        from output_paths import DEFAULT_OUTPUT_FOLDER, desktop_path, configured_output_root
+        return configured_output_root() or desktop_path() / DEFAULT_OUTPUT_FOLDER
 
     def inspect_source(self):
         from package_form_metadata import preview_fields

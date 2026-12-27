@@ -12,7 +12,7 @@ def ensure_output_folder(destination, source):
         # An archive's containing folder is not the project's source tree.
         if original.is_dir() and target.resolve().is_relative_to(original.resolve()):
             raise ValueError('Çıktı klasörü kaynak projenin dışında olmalı.')
-    target.mkdir(parents=False, exist_ok=True)
+    target.mkdir(parents=True, exist_ok=True)
     if not target.is_dir():
         raise ValueError('Çıktı hedefi klasör değil.')
     return target

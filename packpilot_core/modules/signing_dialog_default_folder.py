@@ -41,6 +41,6 @@ def preferred_signing_folder(host):
                 return selected
     except (AttributeError, KeyError, OSError, ValueError, RuntimeError):
         pass
-    from output_paths import desktop_path
-    return (_directory(desktop_path() / 'Package-Pilotage-Ciktilar')
+    from output_paths import DEFAULT_OUTPUT_FOLDER, desktop_path
+    return (_directory(desktop_path() / DEFAULT_OUTPUT_FOLDER)
             or _directory(Path.home()) or str(Path.home()))

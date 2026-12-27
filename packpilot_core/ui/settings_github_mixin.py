@@ -202,10 +202,10 @@ class SettingsGithubMixin:
         self.statusBar().showMessage('Ayarlar kaydedildi. Başlangıç iş akışı ve kategorisi sonraki açılışta uygulanır.')
 
     def _refresh_settings_build_output(self):
-        from output_paths import configured_output_root, desktop_path
+        from output_paths import DEFAULT_OUTPUT_FOLDER, configured_output_root, desktop_path
         try:
             selected = configured_output_root()
-            self.settings_build_output.setText(str(selected or (desktop_path() / 'Package-Pilotage-Ciktilar')))
+            self.settings_build_output.setText(str(selected or (desktop_path() / DEFAULT_OUTPUT_FOLDER)))
             self.settings_build_output_status.setText('Kaydedilmiş ortak hedef' if selected else 'Henüz özel hedef kaydedilmedi; masaüstü varsayılanı kullanılıyor.')
         except ValueError as exc:
             self.settings_build_output.setText('')
@@ -224,10 +224,10 @@ class SettingsGithubMixin:
     def _create_settings_build_output(self):
         # Ask for the name first so this button cannot look like another
         # "select existing folder" action. Persisting is explicitly separate.
-        from output_paths import desktop_path, create_output_directory
+        from output_paths import DEFAULT_OUTPUT_FOLDER, desktop_path, create_output_directory
         name, accepted = QInputDialog.getText(
             self, 'Yeni derleme çıktı klasörü', 'Oluşturulacak yeni klasörün adı:',
-            text='Package-Pilotage-Ciktilar-Yeni')
+            text=f'{DEFAULT_OUTPUT_FOLDER}-Yeni')
         if not accepted:
             self.settings_build_output_status.setText('Yeni klasör oluşturma iptal edildi.')
             return
