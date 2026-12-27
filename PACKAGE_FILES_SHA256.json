@@ -597,7 +597,7 @@
   "src/ui/operation_history_dialog.py": "d13fde721c8dabd05a71682f8ca30f050a040acf4b2769a6ed7f934d82da49a5",
   "src/ui/operation_journal_setup.py": "b8753445f5032c1559c05934e6695286f8766cf74ef8085452217f42a50380df",
   "src/ui/operation_queue_dialog.py": "abeab3c8c099c522bb34373a06e87a9b205cbbe038ffea5d9a477456ec2ad458",
-  "src/ui/package_customization_panel.py": "771f79cc54e4f9a52fd201d28e6dbe087a919b82b90d126bc4927607f4c78565",
+  "src/ui/package_customization_panel.py": "92711b284e9468288b0a227d4d611243dcda230c2ffc04591a20be90c3989815",
   "src/ui/package_form_layout.py": "846660055444d7352e1a41a5f870e895bf3dd95d09cd0397031a54e59bd12b47",
   "src/ui/package_global_defaults_panel.py": "42c2445f80d339bd71783df83da4949f383ecab1038fbff88e84ba3f2db353db",
   "src/ui/precheck_panel_actions.py": "1c669e5d341f7ceea05dbd2755f4ebb6b73e79131bca5184e14e94a72b814927",

@@ -407,11 +407,28 @@ def install_panel(host, layout, primary, *, actions_widget=None):
             return reject('Hedef sürüm', 'Hedef sürüm 2–4 sayısal parçadan oluşmalı (ör. 3.6).')
         if values['setup_name'] and not re.fullmatch(r'[A-Za-z0-9_.{}-]{1,110}',values['setup_name']):
             return reject('Dosya adı', 'Kurulum dosya adı yalnızca güvenli karakterler içermeli.')
+        output_will_be_created = False
         if values['output']:
-            out=Path(values['output']).expanduser()
-            if not out.is_absolute() or not out.is_dir():
+            from local_source_prepare import _path_has_link_component
+            out = Path(values['output']).expanduser()
+            if not out.is_absolute():
                 return reject('Çıktı klasörü',
-                              'Kaydedilmiş çıktı klasörüne erişilemiyor.')
+                              'Çıktı klasörü mutlak bir yol olmalı.')
+            if _path_has_link_component(out):
+                return reject('Çıktı klasörü',
+                              'Çıktı klasörü yolu bağlantı içeremez.')
+            if out.exists() and not out.is_dir():
+                return reject('Çıktı klasörü',
+                              'Kaydedilmiş çıktı hedefi bir klasör değil.')
+            if not out.exists():
+                output_will_be_created = True
+                if interactive:
+                    QMessageBox.information(
+                        host,
+                        'Çıktı klasörü',
+                        f'Çıktı klasörü henüz mevcut değil:\n{out}\n\n'
+                        'Derleme aşamasında otomatik olarak oluşturulacaktır.',
+                    )
         from source_package_adapter import supported_customization_adapter
         selected_delivery_mode = delivery_choice.currentData() or 'auto'
         is_portable_mode = selected_delivery_mode == 'portable_exe'
@@ -462,11 +479,12 @@ def install_panel(host, layout, primary, *, actions_widget=None):
             host._expert_package_customization_verified = (
                 host._expert_profile_context(), dict(read_values()))
             host._expert_package_approval_commit = getattr(host, '_expert_source_commit', '')
+            suffix = ' · Çıktı klasörü derleme aşamasında oluşturulacak.' if output_will_be_created else ''
             if is_portable_mode:
-                show_status('Kaydedildi ve doğrulandı · Yalnızca Çalıştırılabilir EXE (Portable) seçildi; kurulum paketi ve yama uygulanmayacak.')
+                show_status('Kaydedildi ve doğrulandı · Yalnızca Çalıştırılabilir EXE (Portable) seçildi; kurulum paketi ve yama uygulanmayacak.' + suffix)
             else:
                 show_status('Kaydedildi ve doğrulandı · ' +
-                               ('Paket betiği oluşturuldu.' if adapter in ('inno', 'inno-payload') else 'Paket ayarları doğrulandı.'))
+                               ('Paket betiği oluşturuldu.' if adapter in ('inno', 'inno-payload') else 'Paket ayarları doğrulandı.') + suffix)
         from expert_stage_layout import refresh_context
         refresh_context(host)
 
