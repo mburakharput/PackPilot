@@ -88,6 +88,7 @@ PackPilot/
 
 ## İlgili Dosyalar
 
+- [TEKNOLOJI.md](TEKNOLOJI.md) — Detaylı teknoloji destek matrisi
 - [requirements.txt](requirements.txt) — Çalışma, derleme ve test bağımlılıkları
 - [PackPilot.bat](PackPilot.bat) — Windows başlatma betiği
 - [Test-Windows.ps1](Test-Windows.ps1) — Kategorili test çalıştırıcısı (`Testi-Baslat.bat`)

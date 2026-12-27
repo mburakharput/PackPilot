@@ -88,6 +88,7 @@ PackPilot/
 
 ## Related Files
 
+- [TEKNOLOJI.md](TEKNOLOJI.md) — Detailed technology support matrix (Turkish)
 - [requirements.txt](requirements.txt) — Runtime, build, and test dependencies
 - [PackPilot.bat](PackPilot.bat) — Windows launcher script
 - [Test-Windows.ps1](Test-Windows.ps1) — Categorized test runner (`Testi-Baslat.bat`)
