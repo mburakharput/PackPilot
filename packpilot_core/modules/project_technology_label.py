@@ -101,8 +101,15 @@ def local_label(source, technology):
                 return 'C/C++ + ' + sub
         if any(p.is_file() and not p.is_symlink() for p in root.glob('*.pro')):
             return 'C/C++ + qmake'
-        if any(p.is_file() and not p.is_symlink() for p in (*root.glob('*.sln'), *root.glob('*.vcxproj'))):
+        if any(p.is_file() and not p.is_symlink() for p in root.glob('*.vcxproj')):
             return 'C/C++ + MSBuild'
+        for sln in sorted(root.glob('*.sln')):
+            if sln.is_file() and not sln.is_symlink() and sln.stat().st_size <= 256 * 1024:
+                stext = sln.read_text(encoding='utf-8-sig', errors='ignore').casefold()
+                if any(ext in stext for ext in ('.csproj', '.fsproj', '.vbproj')):
+                    return '.NET'
+                if '.vcxproj' in stext:
+                    return 'C/C++ + MSBuild'
     if technology == 'java':
         if (root / 'build.gradle.kts').is_file():
             return 'Java / Kotlin + Gradle'

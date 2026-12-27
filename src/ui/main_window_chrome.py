@@ -114,7 +114,7 @@ def initialize_window_heading(self, layout):
 def initialize_window_selectors_and_result(self, layout, heading_subrow):
     top = QHBoxLayout()
     top.setSpacing(8)
-    self.category_choice = QComboBox()
+    self.category_choice = QComboBox(self)
     self.category_choice.addItems(CATEGORIES)
     # Automatic Mode honors the startup preference; Expert Mode keeps its
     # agreed Windows-first source selection when opened directly.
@@ -126,24 +126,26 @@ def initialize_window_selectors_and_result(self, layout, heading_subrow):
     if startup_index >= 0:
         self.category_choice.setCurrentIndex(startup_index)
     self.category_choice.currentTextChanged.connect(self._changed_category)
-    self.category_choice_label = QLabel('Kategori')
+    self.category_choice.hide()
+    self.category_choice_label = QLabel('Kategori', self)
     # The category selector is owned by Expert Mode > Kaynak Yönetimi.
     # It is inserted into the stage form below; do not show it on Home.
     self.category_choice_label.hide()
-    self.app_choice = QComboBox()
+    self.app_choice = QComboBox(self)
     self.app_choice.currentTextChanged.connect(self._changed_app)
-    self.app_choice_label = QLabel('Uygulama')
+    self.app_choice_label = QLabel('Uygulama', self)
     # Retain the canonical app selector and model for existing handlers.
     # The stage-specific combo mirrors it without duplicating the top bar.
     self.app_choice_label.hide()
     self.app_choice.hide()
-    self.tools_check_button = QPushButton('Gerekli araçları kontrol et')
+    self.tools_check_button = QPushButton('Gerekli araçları kontrol et', self)
     self.tools_check_button.setToolTip('Python, Inno Setup ve diğer derleme araçlarını kontrol et.')
     self.tools_check_button.clicked.connect(self._check_tools)
     self.tools_check_button.hide()
-    self.theme = QComboBox()
+    self.theme = QComboBox(self)
     self.theme.addItems(['Koyu tema', 'Açık tema'])
     self.theme.setCurrentIndex(1 if self.config.get('theme') == 'light' else 0)
+    self.theme.hide()
     for combo in (self.category_choice, self.app_choice, self.theme):
         combo.setView(QListView(combo))
         combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)

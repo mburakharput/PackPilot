@@ -229,8 +229,9 @@ class NavigationControllerMixin:
             for control in (self.app_choice_label, self.app_choice,
                             self.category_choice_label, self.tools_check_button):
                 control.hide()
-            # Reuse the *same* category combo/model inside the Source stage.
-            self.category_choice.setVisible(group == 'manual' and route == 'expert-source' and self.source_mode == 'github')
+            # Keep the canonical category combo hidden so it never flashes
+            # outside a layout; stage selectors mirror its shared model.
+            self.category_choice.hide()
         self._active_nested_route = route
         destination = (group, route)
         requested = getattr(self, '_navigation_requested_route', None)
