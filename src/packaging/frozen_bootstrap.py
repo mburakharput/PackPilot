@@ -24,7 +24,8 @@ def start():
     from secure_update import load_policy
     # Frozen Setup embeds these identity files; the externally signed bundle
     # cannot modify the bootstrap itself or the pinned trust policy.
-    base = (runtime_root / 'VERSION.txt').read_text(encoding='utf-8').strip()
+    _vp = runtime_root / 'metadata' / 'VERSION.txt'
+    base = (_vp if _vp.is_file() else runtime_root / 'VERSION.txt').read_text(encoding='utf-8').strip()
     verified_version = install_code_overlay(runtime_root, runtime_root / 'update-policy.json', min_version=base)
     if verified_version is not None:
         sys._packpilot_verified_code_version = verified_version

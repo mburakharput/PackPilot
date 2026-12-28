@@ -144,7 +144,7 @@ def test_package_scan_ignores_bytecode(snapshot):
 def test_real_source_package_contains_moved_core(tmp_path):
     from packpilot_package import package, verify_archive, archive_name
     root = Path(__file__).resolve().parents[2]
-    version = (root / 'VERSION.txt').read_text().strip()
+    version = (root / 'metadata' / 'VERSION.txt').read_text().strip()
     package(root, tmp_path, version)
     path = tmp_path / archive_name(version)
     verify_archive(path, version)

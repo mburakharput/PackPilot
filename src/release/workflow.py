@@ -269,7 +269,8 @@ def eligible_test_artifact(app, destination, output=None):
     from catalog import SELF_APP
     if app == SELF_APP:
         from packpilot_package import archive_name
-        version = (Path(destination) / 'VERSION.txt').read_text(encoding='utf-8').strip()
+        vp = Path(destination) / 'metadata' / 'VERSION.txt'
+        version = (vp if vp.is_file() else Path(destination) / 'VERSION.txt').read_text(encoding='utf-8').strip()
         return Path(output) / archive_name(version)
     prefixes = {'izrota': 'Izrota', 'e-okul-yardimcisi': 'E-Okul-Yardimcisi'}
     if app not in prefixes:

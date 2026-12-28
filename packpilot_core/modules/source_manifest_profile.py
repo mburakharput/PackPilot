@@ -421,7 +421,7 @@ def declared_profile(paths, read):
     if not data.get('name'):
         data['name'] = _s(package_info.get('name'))
     if not data.get('version'):
-        for name in ('VERSION.txt', 'VERSION'):
+        for name in ('metadata/VERSION.txt', 'VERSION.txt', 'VERSION'):
             version = _s(_text(read, name)) if name in files else ''
             if re.fullmatch(r'\d+(?:\.\d+){1,3}', version):
                 data['version'] = version

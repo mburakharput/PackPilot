@@ -984,7 +984,10 @@ class MainWindow(AutomaticModeMixin, JournalProgressMixin, SettingsGithubMixin, 
 
     def _set_local_self_version(self, folder):
         try:
-            self.version.setText((folder / 'VERSION.txt').read_text(encoding='utf-8').strip())
+            vp = folder / 'metadata' / 'VERSION.txt'
+            if not vp.is_file():
+                vp = folder / 'VERSION.txt'
+            self.version.setText(vp.read_text(encoding='utf-8').strip())
         except (OSError, ValueError):
             self.version.clear()
 

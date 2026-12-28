@@ -9,7 +9,7 @@ from packpilot_package import check_identity, package, verify_archive, archive_n
 
 def test_current_metadata_matches_self_packaging_identity():
     source = Path(__file__).resolve().parents[2]
-    version = (source / "VERSION.txt").read_text(encoding="utf-8").strip()
+    version = (source / "metadata" / "VERSION.txt").read_text(encoding="utf-8").strip()
     metadata = json.loads((source / "metadata" / "PACKAGE_INFO.json").read_text(encoding="utf-8"))
     assert metadata["name"] == "PackPilot"
     assert check_identity(version, metadata, version) is None
@@ -28,7 +28,7 @@ def test_identity_gate_rejects_wrong_name_or_version(bad_metadata, bad_version):
 
 def test_self_package_and_archive_identity_remain_verified(tmp_path):
     source = Path(__file__).resolve().parents[2]
-    version = (source / "VERSION.txt").read_text(encoding="utf-8").strip()
+    version = (source / "metadata" / "VERSION.txt").read_text(encoding="utf-8").strip()
     package(source, tmp_path, version)
     built = tmp_path / archive_name(version)
     verify_archive(built, version)

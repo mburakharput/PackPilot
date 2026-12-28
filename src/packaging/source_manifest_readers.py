@@ -17,7 +17,7 @@ def relevant_manifests(paths):
              'electron-builder.json', 'pom.xml', 'gradle.properties', 'RELEASE-INFO.json',
              'release-config.json', 'windows-build.json',
              'src-tauri/tauri.conf.json', 'tauri.conf.json',
-             'CMakeLists.txt', 'VERSION', 'VERSION.txt', 'Cargo.toml', 'go.mod', 'go.work', 'wails.json', 'wails.config.json', 'FyneApp.toml', 'FyneApp.yaml', 'FyneApp.yml', 'fyne.toml', '.goreleaser.yaml', '.goreleaser.yml', '.goreleaser.json', 'pubspec.yaml', 'Directory.Build.props', 'Directory.Build.targets', 'Directory.Packages.props', 'global.json', 'packages.config', 'NuGet.Config', 'nuget.config', 'build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings.gradle.kts', 'libs.versions.toml', 'gradle-wrapper.properties', 'setup.cfg', 'Pipfile', 'tox.ini', 'rust-toolchain.toml', 'rust-toolchain', 'Cargo.lock', 'clippy.toml', '.clippy.toml', 'rustfmt.toml', '.rustfmt.toml', 'deny.toml', 'audit.toml', 'nextest.toml', 'config.toml',
+             'CMakeLists.txt', 'VERSION', 'metadata/VERSION.txt', 'VERSION.txt', 'Cargo.toml', 'go.mod', 'go.work', 'wails.json', 'wails.config.json', 'FyneApp.toml', 'FyneApp.yaml', 'FyneApp.yml', 'fyne.toml', '.goreleaser.yaml', '.goreleaser.yml', '.goreleaser.json', 'pubspec.yaml', 'Directory.Build.props', 'Directory.Build.targets', 'Directory.Packages.props', 'global.json', 'packages.config', 'NuGet.Config', 'nuget.config', 'build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings.gradle.kts', 'libs.versions.toml', 'gradle-wrapper.properties', 'setup.cfg', 'Pipfile', 'tox.ini', 'rust-toolchain.toml', 'rust-toolchain', 'Cargo.lock', 'clippy.toml', '.clippy.toml', 'rustfmt.toml', '.rustfmt.toml', 'deny.toml', 'audit.toml', 'nextest.toml', 'config.toml',
              'pytest.ini', 'briefcase.toml', 'cxfreeze.toml', 'ruff.toml', '.ruff.toml', 'mypy.ini'}
     names.update(p for p in paths if isinstance(p, str) and
                  p.split('/')[-1].lower().startswith('requirements') and p.lower().endswith('.txt'))
@@ -40,7 +40,7 @@ def relevant_manifests(paths):
         'build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings.gradle.kts',
         'gradle.properties', 'libs.versions.toml',
         'composer.json', 'Gemfile', 'build.zig', 'mix.exs', 'stack.yaml',
-        'VERSION', 'VERSION.txt', 'packpilot-package.json', 'pilotage-package.json',
+        'VERSION', 'metadata/VERSION.txt', 'VERSION.txt', 'packpilot-package.json', 'pilotage-package.json',
         'metadata/PACKAGE_INFO.json', 'PACKAGE_INFO.json', 'RELEASE-INFO.json', 'windows-build.json',
     }
     names.update(p for p in paths if isinstance(p, str) and

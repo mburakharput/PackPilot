@@ -23,7 +23,8 @@ def validate(source: Path, output: Path) -> dict:
     if not info_path.is_file():
         info_path = source / 'PACKAGE_INFO.json'
     metadata = json.loads(info_path.read_text(encoding='utf-8'))
-    version = (source / 'VERSION.txt').read_text(encoding='utf-8').strip()
+    vp = source / 'metadata' / 'VERSION.txt'
+    version = (vp if vp.is_file() else source / 'VERSION.txt').read_text(encoding='utf-8').strip()
     revision = metadata.get('source_patch_revision')
     if (not re.fullmatch(r'r[1-9][0-9]*(?:-[a-z0-9]+(?:-[a-z0-9]+)*)?', str(revision or ''))
             or metadata.get('name') != 'PackPilot'

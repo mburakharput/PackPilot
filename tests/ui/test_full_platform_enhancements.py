@@ -305,7 +305,7 @@ def test_version_baseline_1329_and_schema2_runtime_contract():
     while signed_code_overlay.PACKAGE_MIN_RUNTIME keeps blocking legacy 1.3.24."""
     import signed_code_overlay
     root = Path(__file__).resolve().parents[2]
-    version = (root / 'VERSION.txt').read_text(encoding='utf-8').strip()
+    version = (root / 'metadata' / 'VERSION.txt').read_text(encoding='utf-8').strip()
     info = json.loads((root / 'metadata' / 'PACKAGE_INFO.json').read_text(encoding='utf-8'))
     assert version == '1.3.29'
     assert info['application_version'] == info['version'] == '1.3.29'

@@ -24,7 +24,8 @@ def main():
     from build_receipt import sha256, verify_windows_pe
     from signature_verify import verify_release_artifact
     from secure_update import load_policy
-    version = (ROOT / 'VERSION.txt').read_text(encoding='utf-8').strip()
+    _vp = ROOT / 'metadata' / 'VERSION.txt'
+    version = (_vp if _vp.is_file() else ROOT / 'VERSION.txt').read_text(encoding='utf-8').strip()
     record = key_status(args.config, 'packpilot')
     if not record:
         raise ValueError('Kayıtlı Package Pilotage imza anahtarı gerekli')

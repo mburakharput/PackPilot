@@ -28,7 +28,8 @@ def install(directory, parent_pid, *, approved=False, ready_file=None, ready_tok
         raise ValueError('Beklenecek uygulama işlem kimliği geçersiz')
     root = Path(__file__).resolve().parents[2]
     policy = root / 'update-policy.json'
-    current = (root / 'VERSION.txt').read_text(encoding='utf-8').strip()
+    _vp = root / 'metadata' / 'VERSION.txt'
+    current = (_vp if _vp.is_file() else root / 'VERSION.txt').read_text(encoding='utf-8').strip()
     if ready_file is not None:
         if (not isinstance(ready_token, str) or not re.fullmatch(r'[0-9a-f]{32}', ready_token)
                 or Path(ready_file).absolute() != Path(directory).absolute() / ('update-handshake-' + ready_token + '.json')):

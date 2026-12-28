@@ -342,7 +342,7 @@ def _preview_repository_impl(repository, *, include_icon=False, component=None, 
     from source_profile_core import identity_backfill_candidates
     from source_read_contract import DeferredReadError
     card = set(prioritized[:CARD_INITIAL_BATCH])
-    for version_file in ('VERSION', 'VERSION.txt', 'requirements.txt'):
+    for version_file in ('VERSION', 'metadata/VERSION.txt', 'VERSION.txt', 'requirements.txt'):
         if version_file in paths:
             card.add(version_file)
     extra_reqs = sorted(

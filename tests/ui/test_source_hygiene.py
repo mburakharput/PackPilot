@@ -29,6 +29,6 @@ def test_current_docs_and_metadata():
     info = json.loads((ROOT / 'metadata' / 'PACKAGE_INFO.json').read_text(encoding='utf-8'))
     # VERSION.txt is the installer's semantic version; development_revision is
     # tracked separately so self-package identity and version gates agree.
-    assert (ROOT / 'VERSION.txt').read_text(encoding='utf-8').strip() == info['application_version'] == info['version']
+    assert (ROOT / 'metadata' / 'VERSION.txt').read_text(encoding='utf-8').strip() == info['application_version'] == info['version']
     assert info['development_revision'].startswith('r')
     assert info['source_patch_revision'].startswith(info['development_revision'])

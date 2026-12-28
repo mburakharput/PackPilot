@@ -498,7 +498,7 @@ def card_manifest_priority(paths):
         'Info.plist', 'AndroidManifest.xml', 'CMakeLists.txt', 'FyneApp.toml',
         'wails.json', 'tauri.conf.json', 'project.godot', 'composer.json',
         'build.zig.zon', 'mix.exs', 'build.gradle', 'build.gradle.kts',
-        'windows-build.json', 'VERSION', 'VERSION.txt', 'RELEASE-INFO.json',
+        'windows-build.json', 'VERSION', 'metadata/VERSION.txt', 'VERSION.txt', 'RELEASE-INFO.json',
         'release-config.json',
         'gradle.properties', 'setup.cfg', 'setup.py', 'requirements.txt', 'version.py', '_version.py',
         'electron-builder.yml', 'electron-builder.yaml',
@@ -577,7 +577,7 @@ def identity_backfill_candidates(paths, *, already, component=None, missing=()):
     product_basenames = {
         'packpilot-package.json', 'pilotage-package.json', 'metadata/PACKAGE_INFO.json', 'PACKAGE_INFO.json',
         'electron-builder.yml', 'electron-builder.yaml', 'electron-builder.json',
-        'tauri.conf.json', 'RELEASE-INFO.json', 'release-config.json', 'VERSION', 'VERSION.txt',
+        'tauri.conf.json', 'RELEASE-INFO.json', 'release-config.json', 'VERSION', 'metadata/VERSION.txt', 'VERSION.txt',
         'pubspec.yaml', 'pyproject.toml', 'requirements.txt', 'Cargo.toml', 'composer.json',
         'Info.plist', 'AndroidManifest.xml', 'ProjectSettings.asset',
         'project.godot', 'wails.json', 'FyneApp.toml', 'DefaultGame.ini',

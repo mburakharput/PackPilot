@@ -385,7 +385,7 @@ def python_build(args, work, source, entry, *, payload_only=False, spec=None):
             if item.is_symlink() or item.is_junction():
                 raise ValueError('Paket kaynaklarında bağlantı bulunamaz: ' + str(item))
         shutil.copytree(assets, payload / 'assets')
-        for name in ('VERSION.txt', 'PACKAGE_INFO.json', 'metadata/PACKAGE_INFO.json',
+        for name in ('VERSION.txt', 'metadata/VERSION.txt', 'PACKAGE_INFO.json', 'metadata/PACKAGE_INFO.json',
                      'packpilot-package.json', 'pilotage-package.json',
                      'update-policy.json', 'package-pilotage-update.pub', 'assets/keys/package-pilotage-update.pub'):
             item = source / name
@@ -394,6 +394,8 @@ def python_build(args, work, source, entry, *, payload_only=False, spec=None):
                 target_item.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(item, target_item)
         (payload / 'VERSION.txt').write_text(args.version + '\n', encoding='utf-8')
+        (payload / 'metadata').mkdir(parents=True, exist_ok=True)
+        (payload / 'metadata' / 'VERSION.txt').write_text(args.version + '\n', encoding='utf-8')
         for identity_file in (payload / 'metadata' / 'PACKAGE_INFO.json', payload / 'PACKAGE_INFO.json'):
             if identity_file.is_file():
                 data = json.loads(identity_file.read_text(encoding='utf-8-sig'))

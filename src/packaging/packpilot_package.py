@@ -26,7 +26,7 @@ TEST_FILES = ('tests/test_approved_setup.py', 'tests/test_automatic_mode.py',
 MANIFEST = 'metadata/PACKAGE_FILES_SHA256.json'
 # Canonical application identity, shared with PACKAGE_INFO.json and the app catalog.
 PACKPILOT_IDENTITY = 'PackPilot'
-REQUIRED = {'main.py', 'VERSION.txt', 'metadata/PACKAGE_INFO.json', 'requirements.txt',
+REQUIRED = {'main.py', 'metadata/VERSION.txt', 'metadata/PACKAGE_INFO.json', 'requirements.txt',
             'PackPilot.bat', 'assets/packpilot-logo.png'}
 SOURCE_BUILD_FILES = {'build-windows.ps1', 'windows-build.json', 'tools/build_packpilot_payload.py'}
 HISTORICAL_TOOLS = {'audit_input_1319.py', 'finalize_snapshot_1319.py',
@@ -61,7 +61,8 @@ def verify_archive(path, version):
         if not REQUIRED.union({MANIFEST}).issubset(names):
             raise ValueError('Paketin gerekli dosyaları eksik')
         info_member = 'metadata/PACKAGE_INFO.json' if 'metadata/PACKAGE_INFO.json' in names else 'PACKAGE_INFO.json'
-        check_identity(archive.read('VERSION.txt').decode('utf-8'),
+        ver_member = 'metadata/VERSION.txt' if 'metadata/VERSION.txt' in names else 'VERSION.txt'
+        check_identity(archive.read(ver_member).decode('utf-8'),
                        json.loads(archive.read(info_member)), version)
         expected = json.loads(archive.read(MANIFEST))
         actual = {name: hashlib.sha256(archive.read(name)).hexdigest()
@@ -129,7 +130,10 @@ def main():
     info_path = source / 'metadata' / 'PACKAGE_INFO.json'
     if not info_path.is_file():
         info_path = source / 'PACKAGE_INFO.json'
-    check_identity((source / 'VERSION.txt').read_text(encoding='utf-8'),
+    ver_path = source / 'metadata' / 'VERSION.txt'
+    if not ver_path.is_file():
+        ver_path = source / 'VERSION.txt'
+    check_identity(ver_path.read_text(encoding='utf-8'),
                    json.loads(info_path.read_bytes()), args.version)
     if args.test:
         env = {**os.environ, 'QT_QPA_PLATFORM': 'offscreen', 'PYTEST_DISABLE_PLUGIN_AUTOLOAD': '1'}

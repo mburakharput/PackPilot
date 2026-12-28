@@ -52,7 +52,7 @@ def resolve_version(source, explicit, *, git_root=None):
                 candidates.append(json.loads(path.read_text(encoding='utf-8-sig')).get('version'))
             except (OSError, ValueError, AttributeError):
                 pass
-    for filename in ('VERSION.txt', 'VERSION'):
+    for filename in ('metadata/VERSION.txt', 'VERSION.txt', 'VERSION'):
         path = source / filename
         if path.is_file() and path.stat().st_size <= 128 * 1024:
             try:

@@ -184,10 +184,10 @@ def test_self_packaging_preserves_both_source_choices(window, monkeypatch, tmp_p
 
     window._set_source_mode('computer')
     window._set_local_self_version(main.ROOT)
-    assert window.version.text() == (main.ROOT / 'VERSION.txt').read_text(encoding='utf-8').strip()
+    assert window.version.text() == (main.ROOT / 'metadata' / 'VERSION.txt').read_text(encoding='utf-8').strip()
     source = tmp_path / 'local-packpilot'
     source.mkdir()
-    for name in SOURCE_BUILD_FILES | {'VERSION.txt', 'metadata/PACKAGE_INFO.json', 'packpilot-package.json', 'main.py'}:
+    for name in SOURCE_BUILD_FILES | {'metadata/VERSION.txt', 'metadata/PACKAGE_INFO.json', 'packpilot-package.json', 'main.py'}:
         target = source / name
         target.parent.mkdir(parents=True, exist_ok=True)
         copy2(main.ROOT / name, target)

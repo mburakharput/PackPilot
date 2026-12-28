@@ -9,4 +9,6 @@ def installed_runtime_version(root):
         verified = getattr(sys, '_packpilot_verified_code_version', None)
         if verified is not None:
             return verified
-    return (Path(root) / 'VERSION.txt').read_text(encoding='utf-8').strip()
+    base = Path(root)
+    candidate = base / 'metadata' / 'VERSION.txt'
+    return (candidate if candidate.is_file() else base / 'VERSION.txt').read_text(encoding='utf-8').strip()
