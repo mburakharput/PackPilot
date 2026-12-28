@@ -306,7 +306,7 @@ def test_version_baseline_1329_and_schema2_runtime_contract():
     import signed_code_overlay
     root = Path(__file__).resolve().parents[2]
     version = (root / 'VERSION.txt').read_text(encoding='utf-8').strip()
-    info = json.loads((root / 'PACKAGE_INFO.json').read_text(encoding='utf-8'))
+    info = json.loads((root / 'metadata' / 'PACKAGE_INFO.json').read_text(encoding='utf-8'))
     assert version == '1.3.29'
     assert info['application_version'] == info['version'] == '1.3.29'
     assert info['installed_windows_runtime_baseline'] == '1.3.28'

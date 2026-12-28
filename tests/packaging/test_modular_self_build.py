@@ -25,7 +25,7 @@ def test_current_source_uses_self_runtime_builder_and_audit_runner():
 
 
 def test_unrelated_python_is_not_a_packpilot_runtime(tmp_path):
-    for path in ('main.py', 'generic_exe.py', 'src/ui/visual_identity.py'):
+    for path in ('main.py', 'src/packaging/generic_exe.py', 'src/ui/visual_identity.py'):
         marker = tmp_path / path
         marker.parent.mkdir(parents=True, exist_ok=True)
         marker.touch()

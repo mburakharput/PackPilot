@@ -738,7 +738,7 @@ def describe(source, app, version):
     elif suites:
         mode = 'pytest'
         commands = [[sys.executable, '-m', 'pytest', '-v', *suites]]
-        files = [source / name for name in ('pytest.ini', 'pyproject.toml', 'setup.cfg', 'conftest.py') if (source / name).is_file()]
+        files = [source / name for name in ('pytest.ini', 'pyproject.toml', 'setup.cfg', 'conftest.py', 'tests/conftest.py') if (source / name).is_file()]
     elif app != 'generic-project' and kind_for(app) == 'extension':
         mode = 'extension-checks'
         commands = [[os.path.normcase(sys.executable), str(Path(__file__).with_name('paketleyici.py')), '--app', app,

@@ -112,7 +112,7 @@ def declared_profile(paths, read):
     if data:
         return {key: value for key, value in data.items() if value}
     config = (_object(read, 'packpilot-package.json', files) or _object(read, 'pilotage-package.json', files))
-    package_info = _object(read, 'PACKAGE_INFO.json', files)
+    package_info = _object(read, 'metadata/PACKAGE_INFO.json', files) or _object(read, 'PACKAGE_INFO.json', files)
     package = _object(read, 'package.json', files)
     py = _object(read, 'pyproject.toml', files)
     builder = _object(read, 'electron-builder.json', files)

@@ -39,7 +39,7 @@ def test_source_has_no_preloaded_project_files():
     root = Path(__file__).resolve().parents[2]
     # A user's local-state/projects.json may legitimately be created by the GUI.
     # The contract is that the distributed SOURCE never contains preloaded apps.
-    manifest = json.loads((root / 'PACKAGE_FILES_SHA256.json').read_text(encoding='utf-8'))
+    manifest = json.loads((root / 'metadata' / 'PACKAGE_FILES_SHA256.json').read_text(encoding='utf-8'))
     assert 'local-state/projects.json' not in manifest
     assert not any(name.startswith('local-state/') for name in manifest)
 

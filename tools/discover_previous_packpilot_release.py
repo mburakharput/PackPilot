@@ -12,7 +12,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description='Önceki imzalı PackPilot yayınını salt okunur doğrula')
     parser.add_argument('--repository', required=True, help='Yalnızca yayın deposu sahibi/depo')
     parser.add_argument('--target-version', required=True)
-    parser.add_argument('--trusted-public-key', default=str(Path(__file__).resolve().parent.parent / 'package-pilotage-update.pub'))
+    parser.add_argument('--trusted-public-key', default=str(Path(__file__).resolve().parent.parent / 'assets' / 'keys' / 'package-pilotage-update.pub'))
     args = parser.parse_args(argv)
     try:
         print(json.dumps(discover_previous_release(args.repository, args.target_version,

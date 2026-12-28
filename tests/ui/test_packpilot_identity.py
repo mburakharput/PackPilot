@@ -187,7 +187,7 @@ def test_self_packaging_preserves_both_source_choices(window, monkeypatch, tmp_p
     assert window.version.text() == (main.ROOT / 'VERSION.txt').read_text(encoding='utf-8').strip()
     source = tmp_path / 'local-packpilot'
     source.mkdir()
-    for name in SOURCE_BUILD_FILES | {'VERSION.txt', 'PACKAGE_INFO.json', 'packpilot-package.json', 'main.py'}:
+    for name in SOURCE_BUILD_FILES | {'VERSION.txt', 'metadata/PACKAGE_INFO.json', 'packpilot-package.json', 'main.py'}:
         target = source / name
         target.parent.mkdir(parents=True, exist_ok=True)
         copy2(main.ROOT / name, target)

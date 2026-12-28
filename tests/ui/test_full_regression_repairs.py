@@ -38,7 +38,7 @@ def test_release_safety_still_requires_previous_release_and_windows_evidence():
 
 def test_live_patch_execution_remains_unauthorized():
     import json
-    info = json.loads((ROOT / 'PACKAGE_INFO.json').read_text(encoding='utf-8'))
+    info = json.loads((ROOT / 'metadata' / 'PACKAGE_INFO.json').read_text(encoding='utf-8'))
     assert info['execution_authorized'] is False
     assert info['real_signed_release'] is False
 

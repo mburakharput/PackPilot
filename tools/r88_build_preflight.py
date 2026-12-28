@@ -19,7 +19,10 @@ def validate(source: Path, output: Path) -> dict:
     source, output = source.resolve(), output.resolve()
     if output == source or source in output.parents:
         raise ValueError('Test cikti klasoru kaynak klasoru disinda olmali')
-    metadata = json.loads((source / 'PACKAGE_INFO.json').read_text(encoding='utf-8'))
+    info_path = source / 'metadata' / 'PACKAGE_INFO.json'
+    if not info_path.is_file():
+        info_path = source / 'PACKAGE_INFO.json'
+    metadata = json.loads(info_path.read_text(encoding='utf-8'))
     version = (source / 'VERSION.txt').read_text(encoding='utf-8').strip()
     revision = metadata.get('source_patch_revision')
     if (not re.fullmatch(r'r[1-9][0-9]*(?:-[a-z0-9]+(?:-[a-z0-9]+)*)?', str(revision or ''))

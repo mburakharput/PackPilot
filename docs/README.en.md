@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/packpilot-logo.png" alt="PackPilot Logo" width="96" height="96" />
+  <img src="../assets/packpilot-logo.png" alt="PackPilot Logo" width="96" height="96" />
 </p>
 
 <h1 align="center">PackPilot</h1>
@@ -16,7 +16,8 @@
 </p>
 
 <p align="center">
-  <a href="README.md"><img src="docs/readme-assets/tr.svg" width="24" height="16" alt="" />&nbsp; Türkçe</a> · <a href="README.en.md"><img src="docs/readme-assets/gb.svg" width="24" height="16" alt="" />&nbsp; English</a>
+  <a href="../README.md"><img src="https://img.shields.io/badge/Dil-Türkçe-E30A17?style=for-the-badge" alt="Türkçe" /></a>
+  <a href="README.en.md"><img src="https://img.shields.io/badge/Language-English-2563EB?style=for-the-badge" alt="English" /></a>
 </p>
 
 ---
@@ -25,7 +26,7 @@
 
 - **Multi-Technology Build & Packaging:** Build and package 14 technology families / 8 Windows desktop families (`Python`, `JavaScript / TypeScript / Electron / Next.js`, `.NET / C#`, `Rust / Cargo / Tauri`, `C / C++`, `Java`, `Go / Wails`, `Flutter Windows`), composite/hybrid projects, and **Browser Extensions** (`Chrome / Edge / Firefox · MV2/MV3`) from a single application.
 - **Technology Identity & Live Progress:** Inline SVG badges for technologies and sub-technologies, live stage status indicators (running / succeeded / failed), and a unified operation journal.
-- **Controlled Regression Testing & Validation:** 784 test files across 7 suites (`unit`, `integration`, `ui`, `security`, `packaging`, `windows`, `sandbox` · 5,300+ tests), SHA-256 file integrity verification (`PACKAGE_FILES_SHA256.json`), and evidence reporting.
+- **Controlled Regression Testing & Validation:** 784 test files across 7 suites (`unit`, `integration`, `ui`, `security`, `packaging`, `windows`, `sandbox` · 5,300+ tests), SHA-256 file integrity verification (`metadata/PACKAGE_FILES_SHA256.json`), and evidence reporting.
 - **Windows Sandbox Isolation:** Test installation and upgrade scenarios in an isolated Windows Sandbox environment without modifying the host system.
 - **Release Security:** Signature and manifest checks, release approval gates, and rollback safety.
 
@@ -46,10 +47,10 @@ py -3.12 -m venv .venv
 ### Running Tests
 ```powershell
 python -m pip install -r requirements.txt
-.\Test-Windows.ps1
-.\Test-Windows.ps1 -Quick
-.\Test-Windows.ps1 -Resume
-.\Test-Windows.ps1 -FailedOnly
+.\tools\tests\Test-Windows.ps1
+.\tools\tests\Test-Windows.ps1 -Quick
+.\tools\tests\Test-Windows.ps1 -Resume
+.\tools\tests\Test-Windows.ps1 -FailedOnly
 python -m pytest tests
 ```
 
@@ -66,10 +67,8 @@ PackPilot/
 ├── main.py                      # Main application entry point
 ├── PackPilot.bat                # Windows quick launcher
 ├── requirements.txt             # Unified runtime, build, and test dependencies
-├── Test-Windows.ps1             # Categorized Windows test runner
 ├── Testi-Baslat.bat             # Quick launcher for Test-Windows.ps1
 ├── build-windows.ps1            # Windows build script
-├── PACKAGE_FILES_SHA256.json    # File integrity SHA-256 index
 ├── src/
 │   ├── ui/                      # PySide6 panels, dialogs, themes, and navigation (41 modules)
 │   ├── runner/                  # Local/remote runner, queue, and Windows trial modules (31 modules)
@@ -80,7 +79,9 @@ PackPilot/
 ├── packpilot_core/              # Core contracts, adapters, and services (368 modules)
 ├── tests/                       # Automated test suite (784 test files, 7 categories)
 ├── assets/                      # Icon and image assets
-└── tools/                       # Build and auxiliary CLI tools
+├── docs/                        # English README and technology support matrix
+├── metadata/                    # PACKAGE_INFO.json and SHA-256 index
+└── tools/                       # Build, test (tools/tests/), and CLI tools
 ```
 
 ---
@@ -88,15 +89,15 @@ PackPilot/
 ## Related Files
 
 - [TEKNOLOJI.md](TEKNOLOJI.md) — Detailed technology support matrix (Turkish)
-- [requirements.txt](requirements.txt) — Runtime, build, and test dependencies
-- [PackPilot.bat](PackPilot.bat) — Windows launcher script
-- [Test-Windows.ps1](Test-Windows.ps1) — Categorized test runner (`Testi-Baslat.bat`)
-- [PACKAGE_FILES_SHA256.json](PACKAGE_FILES_SHA256.json) — SHA-256 file integrity index
-- [packpilot-tests.json](packpilot-tests.json) — Test suites and configuration
-- [LICENSE](LICENSE) — MIT license text
+- [requirements.txt](../requirements.txt) — Runtime, build, and test dependencies
+- [PackPilot.bat](../PackPilot.bat) — Windows launcher script
+- [tools/tests/Test-Windows.ps1](../tools/tests/Test-Windows.ps1) — Categorized test runner (`Testi-Baslat.bat`)
+- [metadata/PACKAGE_FILES_SHA256.json](../metadata/PACKAGE_FILES_SHA256.json) — SHA-256 file integrity index
+- [packpilot-tests.json](../packpilot-tests.json) — Test suites and configuration
+- [LICENSE](../LICENSE) — MIT license text
 
 ---
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+This project is licensed under the [MIT License](../LICENSE).

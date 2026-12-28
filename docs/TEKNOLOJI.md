@@ -271,22 +271,22 @@ Android APK/AAB, iOS IPA, macOS DMG veya Unity/Godot/Unreal dışa aktarma deste
 
 | Bileşen | Kaynak |
 |:---|:---|
-| Ana teknoloji adaptörlerinin bildirimi | [Adaptör kayıt defteri](packpilot_core/adapters/registry.py) |
-| Genel derleme planları | [Generic Build Plan](packpilot_core/modules/generic_build_plan.py) |
-| Python ve eklenti paketleme | [Python Builder](packpilot_core/adapters/python_builder.py) |
-| Rust Windows derleme | [Rust Windows Adapter](packpilot_core/modules/rust_windows_adapter.py) |
-| Özel Rust hedefleri | [Rust Special Adapter](packpilot_core/modules/rust_special_adapter.py) |
-| Kaynağa ait Windows tarifi | [Source Windows Recipe](packpilot_core/modules/source_windows_recipe.py) |
-| Kaynak analizi ailesi kapsamı | [Family Coverage](packpilot_core/modules/source_intelligence_family_coverage.py) |
-| Kaynak analizi sözleşmeleri | [Family Contracts](packpilot_core/modules/source_intelligence_family_contracts.py) |
-| Ortak adaptör aşama ve envanter sözleşmesi | [Adapter Contract](packpilot_core/adapters/contract.py) |
-| Tarayıcı eklentisi (MV3/XPI) ve Web/PWA/SSR/SSG sözleşmeleri | [Extension & Web Adapter](packpilot_core/adapters/extension_and_web.py) |
-| Satır içi SVG teknoloji ve alt teknoloji rozetleri | [Technology Icons](packpilot_core/ui/technology_icons.py) |
-| Mobil, Apple ve oyun motoru adaptör sözleşmeleri | [Platform & Game Adapter](packpilot_core/adapters/platform_and_game.py) |
-| Diğer diller (PHP, Ruby, Zig, Elixir, Delphi, Lazarus, Haskell, Lua, Nim) | [Other Languages Adapter](packpilot_core/adapters/other_languages.py) |
-| Çoklu aile test keşfi ve ön kontrol | [Test Recipes](src/packaging/test_recipes.py) · [Candidate Validation](src/signing/candidate_validation.py) |
-| İşlem günlüğü aşama ve ilerleme | [Operation Stages](packpilot_core/modules/operation_stages.py) · [Overall Progress](packpilot_core/modules/overall_progress.py) · [Build Log Progress](packpilot_core/modules/build_log_progress.py) |
-| Mimari bazında kabul | [Acceptance Registry](packpilot_core/services/acceptance_registry.py) |
+| Ana teknoloji adaptörlerinin bildirimi | [Adaptör kayıt defteri](../packpilot_core/adapters/registry.py) |
+| Genel derleme planları | [Generic Build Plan](../packpilot_core/modules/generic_build_plan.py) |
+| Python ve eklenti paketleme | [Python Builder](../packpilot_core/adapters/python_builder.py) |
+| Rust Windows derleme | [Rust Windows Adapter](../packpilot_core/modules/rust_windows_adapter.py) |
+| Özel Rust hedefleri | [Rust Special Adapter](../packpilot_core/modules/rust_special_adapter.py) |
+| Kaynağa ait Windows tarifi | [Source Windows Recipe](../packpilot_core/modules/source_windows_recipe.py) |
+| Kaynak analizi ailesi kapsamı | [Family Coverage](../packpilot_core/modules/source_intelligence_family_coverage.py) |
+| Kaynak analizi sözleşmeleri | [Family Contracts](../packpilot_core/modules/source_intelligence_family_contracts.py) |
+| Ortak adaptör aşama ve envanter sözleşmesi | [Adapter Contract](../packpilot_core/adapters/contract.py) |
+| Tarayıcı eklentisi (MV3/XPI) ve Web/PWA/SSR/SSG sözleşmeleri | [Extension & Web Adapter](../packpilot_core/adapters/extension_and_web.py) |
+| Satır içi SVG teknoloji ve alt teknoloji rozetleri | [Technology Icons](../packpilot_core/ui/technology_icons.py) |
+| Mobil, Apple ve oyun motoru adaptör sözleşmeleri | [Platform & Game Adapter](../packpilot_core/adapters/platform_and_game.py) |
+| Diğer diller (PHP, Ruby, Zig, Elixir, Delphi, Lazarus, Haskell, Lua, Nim) | [Other Languages Adapter](../packpilot_core/adapters/other_languages.py) |
+| Çoklu aile test keşfi ve ön kontrol | [Test Recipes](../src/packaging/test_recipes.py) · [Candidate Validation](../src/signing/candidate_validation.py) |
+| İşlem günlüğü aşama ve ilerleme | [Operation Stages](../packpilot_core/modules/operation_stages.py) · [Overall Progress](../packpilot_core/modules/overall_progress.py) · [Build Log Progress](../packpilot_core/modules/build_log_progress.py) |
+| Mimari bazında kabul | [Acceptance Registry](../packpilot_core/services/acceptance_registry.py) |
 
 <p align="center">
   <b>PackPilot</b> · Teknoloji tanıma · Derleme · Test · Windows paketleme

@@ -17,7 +17,7 @@ if (($Selected.Count + [int]$Resume.IsPresent + [int]$FailedOnly.IsPresent + [in
 $Suite = if ($Selected.Count) { $Selected[0] } else { 'Full' }
 function Invoke-Regression {
 $ErrorActionPreference = 'Stop'
-$Root = $PSScriptRoot
+$Root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
 Set-Location -LiteralPath $Root
 $Requirements = Join-Path $Root 'requirements.txt'
 $Runner = Join-Path $Root 'tools\run_audit_tests.py'

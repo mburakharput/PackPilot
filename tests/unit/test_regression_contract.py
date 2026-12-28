@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_semantic_app_version_is_separate_from_development_revision():
     from packpilot_package import check_identity
     version = (ROOT / 'VERSION.txt').read_text(encoding='utf-8').strip()
-    info = json.loads((ROOT / 'PACKAGE_INFO.json').read_text(encoding='utf-8'))
+    info = json.loads((ROOT / 'metadata' / 'PACKAGE_INFO.json').read_text(encoding='utf-8'))
     assert tuple(int(p) for p in version.split('.')) >= (1, 3, 29)
     assert info['version'] == info['application_version'] == version
     assert info['source_patch_revision'].startswith(info['development_revision'])

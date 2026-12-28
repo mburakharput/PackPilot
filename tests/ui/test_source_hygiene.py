@@ -25,8 +25,8 @@ def test_current_docs_and_metadata():
                       '.pytest_cache', '__pycache__', '.mypy_cache', '.ruff_cache', '.cache'}
     markdown_files = [path.relative_to(ROOT).as_posix() for path in ROOT.rglob('*.md')
                       if not any(part.casefold() in generated_dirs for part in path.relative_to(ROOT).parts)]
-    assert sorted(markdown_files) == ['README.en.md', 'README.md']
-    info = json.loads((ROOT / 'PACKAGE_INFO.json').read_text(encoding='utf-8'))
+    assert sorted(markdown_files) == ['README.md', 'docs/README.en.md', 'docs/TEKNOLOJI.md']
+    info = json.loads((ROOT / 'metadata' / 'PACKAGE_INFO.json').read_text(encoding='utf-8'))
     # VERSION.txt is the installer's semantic version; development_revision is
     # tracked separately so self-package identity and version gates agree.
     assert (ROOT / 'VERSION.txt').read_text(encoding='utf-8').strip() == info['application_version'] == info['version']

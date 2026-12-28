@@ -2,6 +2,6 @@
   "schema": 1,
   "app": "PackPilot",
   "repository": "mburakharput/Software-Releases",
-  "public_key": "package-pilotage-update.pub",
+  "public_key": "assets/keys/package-pilotage-update.pub",
   "key_sha256": "a7c74386792c12048337b6d04fe1d371815c194921fb6628b2ac5e70d1082ae8"
 }

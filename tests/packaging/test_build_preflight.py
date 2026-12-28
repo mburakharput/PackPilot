@@ -27,7 +27,7 @@ def test_reject_missing_module(tmp_path, monkeypatch):
 
 
 def test_revision_is_reported_from_current_metadata(tmp_path):
-    metadata = json.loads((ROOT / 'PACKAGE_INFO.json').read_text(encoding='utf-8'))
+    metadata = json.loads((ROOT / 'metadata' / 'PACKAGE_INFO.json').read_text(encoding='utf-8'))
     report = validate(ROOT, tmp_path)
     assert report['revision'] == metadata['source_patch_revision']
 

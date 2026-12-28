@@ -28,7 +28,7 @@ def _safe_report_path(value):
 
 
 def test_current_revision_and_report_are_real():
-    info = json.loads((ROOT / "PACKAGE_INFO.json").read_text(encoding="utf-8"))
+    info = json.loads((ROOT / "metadata" / "PACKAGE_INFO.json").read_text(encoding="utf-8"))
     assert info["source_patch_revision"].startswith(info["development_revision"])
     report = info["current_report"]
     assert _safe_report_path(report) is not None

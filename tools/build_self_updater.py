@@ -29,7 +29,9 @@ def main():
     if not record:
         raise ValueError('Kayıtlı Package Pilotage imza anahtarı gerekli')
     key = load_private(record['path'])
-    public = ROOT / 'package-pilotage-update.pub'
+    public = ROOT / 'assets' / 'keys' / 'package-pilotage-update.pub'
+    if not public.is_file():
+        public = ROOT / 'package-pilotage-update.pub'
     if public.read_bytes() != public_pem(key):
         raise ValueError('Kurulum güven kökü kayıtlı imza anahtarıyla uyuşmuyor')
     raw = key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)

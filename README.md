@@ -16,7 +16,8 @@
 </p>
 
 <p align="center">
-  <a href="README.md"><img src="docs/readme-assets/tr.svg" width="24" height="16" alt="" />&nbsp; Türkçe</a> · <a href="README.en.md"><img src="docs/readme-assets/gb.svg" width="24" height="16" alt="" />&nbsp; English</a>
+  <a href="README.md"><img src="https://img.shields.io/badge/Dil-Türkçe-E30A17?style=for-the-badge" alt="Türkçe" /></a>
+  <a href="docs/README.en.md"><img src="https://img.shields.io/badge/Language-English-2563EB?style=for-the-badge" alt="English" /></a>
 </p>
 
 ---
@@ -25,7 +26,7 @@
 
 - **Çoklu Teknoloji Derleme & Paketleme:** 14 teknoloji ailesi / 8 Windows masaüstü ailesi (`Python`, `JavaScript / TypeScript / Electron / Next.js`, `.NET / C#`, `Rust / Cargo / Tauri`, `C / C++`, `Java`, `Go / Wails`, `Flutter Windows`), karma/hibrit projeler ve **Tarayıcı Eklentileri** (`Chrome / Edge / Firefox · MV2/MV3`) için tek merkezden derleme ve paketleme.
 - **Teknoloji Kimliği & Canlı İşlem Takibi:** Her teknoloji ve alt teknoloji için satır içi SVG rozetler, canlı aşama durum göstergeleri (devam eden / başarılı / başarısız) ve birleşik işlem günlüğü.
-- **Kontrollü Regresyon & Doğrulama:** 7 kategoride 784 test dosyası (`unit`, `integration`, `ui`, `security`, `packaging`, `windows`, `sandbox` · 5.300+ test), SHA-256 dosya bütünlüğü doğrulaması (`PACKAGE_FILES_SHA256.json`) ve kanıt raporlaması.
+- **Kontrollü Regresyon & Doğrulama:** 7 kategoride 784 test dosyası (`unit`, `integration`, `ui`, `security`, `packaging`, `windows`, `sandbox` · 5.300+ test), SHA-256 dosya bütünlüğü doğrulaması (`metadata/PACKAGE_FILES_SHA256.json`) ve kanıt raporlaması.
 - **Windows Sandbox İzolasyonu:** Kurulum ve yükseltme senaryolarını ana sisteme dokunmadan izole Windows Sandbox ortamında test etme.
 - **Yayın Güvenliği:** İmza/manifest kontrolleri, yayın onayı kapıları ve geri alma güvenliği.
 
@@ -46,10 +47,10 @@ py -3.12 -m venv .venv
 ### Testleri Çalıştırma
 ```powershell
 python -m pip install -r requirements.txt
-.\Test-Windows.ps1
-.\Test-Windows.ps1 -Quick
-.\Test-Windows.ps1 -Resume
-.\Test-Windows.ps1 -FailedOnly
+.\tools\tests\Test-Windows.ps1
+.\tools\tests\Test-Windows.ps1 -Quick
+.\tools\tests\Test-Windows.ps1 -Resume
+.\tools\tests\Test-Windows.ps1 -FailedOnly
 python -m pytest tests
 ```
 
@@ -66,10 +67,8 @@ PackPilot/
 ├── main.py                      # Ana uygulama giriş noktası
 ├── PackPilot.bat                # Windows hızlı başlatıcı
 ├── requirements.txt             # Birleşik çalışma, derleme ve test bağımlılıkları
-├── Test-Windows.ps1             # Kategorili Windows test çalıştırıcısı
 ├── Testi-Baslat.bat             # Test-Windows.ps1 için hızlı başlatıcı
 ├── build-windows.ps1            # Windows derleme betiği
-├── PACKAGE_FILES_SHA256.json    # Dosya bütünlüğü SHA-256 dizini
 ├── src/
 │   ├── ui/                      # PySide6 paneller, diyaloglar, tema ve navigasyon (41 modül)
 │   ├── runner/                  # Yerel/uzak koşucu, kuyruk ve Windows deneme modülleri (31 modül)
@@ -87,11 +86,11 @@ PackPilot/
 
 ## İlgili Dosyalar
 
-- [TEKNOLOJI.md](TEKNOLOJI.md) — Detaylı teknoloji destek matrisi
+- [docs/TEKNOLOJI.md](docs/TEKNOLOJI.md) — Detaylı teknoloji destek matrisi
 - [requirements.txt](requirements.txt) — Çalışma, derleme ve test bağımlılıkları
 - [PackPilot.bat](PackPilot.bat) — Windows başlatma betiği
-- [Test-Windows.ps1](Test-Windows.ps1) — Kategorili test çalıştırıcısı (`Testi-Baslat.bat`)
-- [PACKAGE_FILES_SHA256.json](PACKAGE_FILES_SHA256.json) — SHA-256 dosya bütünlüğü dizini
+- [tools/tests/Test-Windows.ps1](tools/tests/Test-Windows.ps1) — Kategorili test çalıştırıcısı (`Testi-Baslat.bat`)
+- [metadata/PACKAGE_FILES_SHA256.json](metadata/PACKAGE_FILES_SHA256.json) — SHA-256 dosya bütünlüğü dizini
 - [packpilot-tests.json](packpilot-tests.json) — Test grupları ve yapılandırma
 - [LICENSE](LICENSE) — MIT lisans metni
 

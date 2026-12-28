@@ -25,7 +25,7 @@ def test_navigation_disables_only_background_update_timer():
 
 
 def test_combined_has_time_limit_and_stack_traces():
-    script = (ROOT / 'Test-Windows.ps1').read_text(encoding='utf-8')
+    script = (ROOT / 'tools' / 'tests' / 'Test-Windows.ps1').read_text(encoding='utf-8')
     assert 'qt_test_guard.py' in script
     assert '--timeout 90' in script
     assert 'faulthandler_timeout=20' in script
@@ -57,7 +57,7 @@ def test_shutdown_guard_checks_visibility_and_drains_deferred_deletes():
 
 
 def test_powershell_checks_process_exit_codes_for_all_levels():
-    source = (ROOT / 'Test-Windows.ps1').read_text(encoding='utf-8')
+    source = (ROOT / 'tools' / 'tests' / 'Test-Windows.ps1').read_text(encoding='utf-8')
     assert '$LASTEXITCODE' in source
     assert 'if ($exitCode -ne 0)' in source
     for mode in ("'Quick'", "'Module'", "'Full'", "'QtCombined'"):

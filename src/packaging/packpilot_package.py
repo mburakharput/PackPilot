@@ -23,10 +23,10 @@ TEST_FILES = ('tests/test_approved_setup.py', 'tests/test_automatic_mode.py',
               'tests/test_github_repository_preview.py', 'tests/test_expert_config_validation_r33.py',
               'tests/test_packpilot_package_identity_r95.py',
               'tests/test_self_desktop_contract_1322.py', 'tests/test_frozen_runtime_124.py')
-MANIFEST = 'PACKAGE_FILES_SHA256.json'
+MANIFEST = 'metadata/PACKAGE_FILES_SHA256.json'
 # Canonical application identity, shared with PACKAGE_INFO.json and the app catalog.
 PACKPILOT_IDENTITY = 'PackPilot'
-REQUIRED = {'main.py', 'VERSION.txt', 'PACKAGE_INFO.json', 'requirements.txt',
+REQUIRED = {'main.py', 'VERSION.txt', 'metadata/PACKAGE_INFO.json', 'requirements.txt',
             'PackPilot.bat', 'assets/packpilot-logo.png'}
 SOURCE_BUILD_FILES = {'build-windows.ps1', 'windows-build.json', 'tools/build_packpilot_payload.py'}
 HISTORICAL_TOOLS = {'audit_input_1319.py', 'finalize_snapshot_1319.py',
@@ -60,8 +60,9 @@ def verify_archive(path, version):
             raise ValueError('Güvenli olmayan ZIP dosya yolu')
         if not REQUIRED.union({MANIFEST}).issubset(names):
             raise ValueError('Paketin gerekli dosyaları eksik')
+        info_member = 'metadata/PACKAGE_INFO.json' if 'metadata/PACKAGE_INFO.json' in names else 'PACKAGE_INFO.json'
         check_identity(archive.read('VERSION.txt').decode('utf-8'),
-                       json.loads(archive.read('PACKAGE_INFO.json')), version)
+                       json.loads(archive.read(info_member)), version)
         expected = json.loads(archive.read(MANIFEST))
         actual = {name: hashlib.sha256(archive.read(name)).hexdigest()
                   for name in names if name != MANIFEST}
@@ -79,6 +80,8 @@ def package(source, output, version):
         raise ValueError('Python paket kaynakları dosya envanterinde eksik')
     selected = {}
     for name, info in files.items():
+        if name == MANIFEST:
+            continue
         relative = PurePosixPath(name)
         # Old compiled helper is a generated artifact, not required source.
         if relative.parts[:2] == ('assets', 'updater'):
@@ -90,10 +93,10 @@ def package(source, output, version):
             continue
         if (len(relative.parts) == 1 and relative.suffix in {'.py', '.bat', '.ps1'}
                 or name == 'README.md' or name == '.gitignore' or name in SOURCE_BUILD_FILES
-                or name in REQUIRED or name in {'packpilot-tests.json', 'packpilot-package.json', 'update-policy.json', 'package-pilotage-update.pub'}
+                or name in REQUIRED or name in {'packpilot-tests.json', 'packpilot-package.json', 'update-policy.json', 'assets/keys/package-pilotage-update.pub', 'package-pilotage-update.pub', 'PACKAGE_INFO.json'}
                 or (relative.parts[:2] == ('.github', 'workflows') and relative.suffix in {'.yml', '.yaml'})
                 or name in package_files
-                or relative.parts[0] in {'assets', 'tests', 'tools'}):
+                or relative.parts[0] in {'assets', 'docs', 'metadata', 'tests', 'tools'}):
             selected[name] = info['sha256']
     if not REQUIRED.issubset(selected):
         raise ValueError('Gerekli paket dosyaları eksik')
@@ -123,8 +126,11 @@ def main():
     parser.add_argument('--test', action='store_true')
     args = parser.parse_args()
     source = args.source.resolve()
+    info_path = source / 'metadata' / 'PACKAGE_INFO.json'
+    if not info_path.is_file():
+        info_path = source / 'PACKAGE_INFO.json'
     check_identity((source / 'VERSION.txt').read_text(encoding='utf-8'),
-                   json.loads((source / 'PACKAGE_INFO.json').read_bytes()), args.version)
+                   json.loads(info_path.read_bytes()), args.version)
     if args.test:
         env = {**os.environ, 'QT_QPA_PLATFORM': 'offscreen', 'PYTEST_DISABLE_PLUGIN_AUTOLOAD': '1'}
         with tempfile.TemporaryDirectory(dir=source.parent) as temporary:

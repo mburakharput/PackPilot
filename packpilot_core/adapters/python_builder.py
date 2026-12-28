@@ -385,17 +385,20 @@ def python_build(args, work, source, entry, *, payload_only=False, spec=None):
             if item.is_symlink() or item.is_junction():
                 raise ValueError('Paket kaynaklarında bağlantı bulunamaz: ' + str(item))
         shutil.copytree(assets, payload / 'assets')
-        for name in ('VERSION.txt', 'PACKAGE_INFO.json', 'packpilot-package.json', 'pilotage-package.json',
-                     'update-policy.json', 'package-pilotage-update.pub'):
+        for name in ('VERSION.txt', 'PACKAGE_INFO.json', 'metadata/PACKAGE_INFO.json',
+                     'packpilot-package.json', 'pilotage-package.json',
+                     'update-policy.json', 'package-pilotage-update.pub', 'assets/keys/package-pilotage-update.pub'):
             item = source / name
             if item.is_file() and not item.is_symlink():
-                shutil.copy2(item, payload / name)
+                target_item = payload / name
+                target_item.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(item, target_item)
         (payload / 'VERSION.txt').write_text(args.version + '\n', encoding='utf-8')
-        identity_file = payload / 'PACKAGE_INFO.json'
-        if identity_file.is_file():
-            data = json.loads(identity_file.read_text(encoding='utf-8-sig'))
-            data['version'] = args.version
-            identity_file.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        for identity_file in (payload / 'metadata' / 'PACKAGE_INFO.json', payload / 'PACKAGE_INFO.json'):
+            if identity_file.is_file():
+                data = json.loads(identity_file.read_text(encoding='utf-8-sig'))
+                data['version'] = args.version
+                identity_file.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
         # Use the normal Setup; a separate updater executable is not required.
         args.delivery_identity['install_scope'] = 'current-user'
         command += ['--add-data', str(payload) + os.pathsep + '.']

@@ -74,7 +74,7 @@ def _path_has_link_component(path):
 
 def _identity_values(root, profile):
     values = []
-    for filename in ('PACKAGE_INFO.json', 'release-config.json', 'package.json', 'manifest.json'):
+    for filename in ('metadata/PACKAGE_INFO.json', 'PACKAGE_INFO.json', 'release-config.json', 'package.json', 'manifest.json'):
         data = _read_project_json(root / filename)
         for field in IDENTITY_FIELDS:
             value = data.get(field)
@@ -192,7 +192,7 @@ def inspect_project(entry, app):
     if len(declared_values) == 1:
         version = next(iter(declared_values))
     if version is None:
-        for filename in ('release-config.json', 'PACKAGE_INFO.json', 'package.json', 'manifest.json'):
+        for filename in ('release-config.json', 'metadata/PACKAGE_INFO.json', 'PACKAGE_INFO.json', 'package.json', 'manifest.json'):
             candidate = _read_project_json(root / filename).get('version')
             if isinstance(candidate, str) and candidate.strip():
                 version = candidate.strip()

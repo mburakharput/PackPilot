@@ -132,6 +132,7 @@ class ReleasePreparationDialog(QDialog):
                 elif trust_ready:
                     self.add_action(controls, 'Mevcut imza anahtarını seç', 'provision-release')
                 elif not context.get('profile') and not context.get('key'):
+                    self.add_action(controls, 'Yayın güven kaydını oluştur', 'trust-only')
                     self.add_action(controls,
                                     'Yayın güvenini doğrula' if key_registered else 'İmza anahtarı seç',
                                     'provision-release')
@@ -222,7 +223,7 @@ class SetupReviewWorker(QThread):
     def run(self):
         try:
             self.result = self.task()
-        except (OSError, ValueError, KeyError, TypeError) as exc:
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
             self.error = exc
 
 
@@ -402,7 +403,7 @@ def provision_release_trust(root, settings, package, *, key_directory=None, priv
     return {'profile': str(profile), 'key': str(public)}
 
 
-def provision_and_start_draft(host, root, settings, package, context, *, after_build=False):
+def provision_and_start_draft(host, root, settings, package, context, *, after_build=False, trust_only=False):
     from PySide6.QtWidgets import QMessageBox
     from automatic_signing import PINNED_UPDATE_PUBLIC_KEYS
     from signing_key_directory import key_directory
@@ -414,6 +415,10 @@ def provision_and_start_draft(host, root, settings, package, context, *, after_b
     title = 'Derleme başarılı · Yayın imzası gerekli' if after_build else 'Yayın imzası gerekli'
     message = (f'{package["artifact"].name}\n{target.release_repository} · {target.tag}\n\n'
                'Anahtar doğrulandıktan sonra aynı Setup ve imzalı manifest GitHub taslağına yüklenecek.')
+    if trust_only:
+        title = 'Yayın güven kaydı'
+        message = (f'{package["artifact"].name}\n{target.release_repository} · {target.tag}\n\n'
+                   'Yalnızca yerel yayın güven kaydı hazırlanacak. GitHub taslağı veya yayın oluşturulmayacak.')
     existing_policy = (package['app'] == 'packpilot' or package['app'] in PINNED_UPDATE_PUBLIC_KEYS
                        or package.get('updater_contract') == 'mediasist')
     if existing_policy:
@@ -423,7 +428,7 @@ def provision_and_start_draft(host, root, settings, package, context, *, after_b
     start = str(default if default.is_dir() else default.parent)
     # An independently pinned key can be recovered from Developer Profile's
     # central key directory before prompting the user to browse for it.
-    if ready:
+    if ready and not trust_only:
         try:
             from recovery_storage import read
             from universal_release import load_profile
@@ -464,6 +469,16 @@ def provision_and_start_draft(host, root, settings, package, context, *, after_b
                                                 'İmza anahtarları (*.key *.pem *.hex);;Tüm dosyalar (*)')
         if not private:
             return False
+    if trust_only:
+        if ready:
+            raise ValueError('Bu uygulama için yayın güven kaydı zaten mevcut.')
+        trust = inspect_in_background(host, lambda: provision_release_trust(
+            root, settings, package, key_directory=folder, private_key=private),
+            'Yayın güven kaydı doğrulanıyor…')
+        context.update(trust)
+        QMessageBox.information(host, 'Yayın güven kaydı',
+                                'Güven kaydı oluşturuldu. Henüz GitHub taslağı veya yayın oluşturulmadı.')
+        return True
     return start_universal(host, root, settings, package, context, 'universal-draft',
                            draft_approved=True, signing_choice=(folder, private))
 
@@ -767,7 +782,9 @@ def open_preparation(host, root, settings, categories, *, automatic=False, autom
         try:
             if dialog.action in ('register', 'draft', 'publish'):
                 select_application(host, categories, package['app'], package['version'])
-            if dialog.action == 'provision-release':
+            if dialog.action == 'trust-only':
+                provision_and_start_draft(host, root, settings, package, context, trust_only=True)
+            elif dialog.action == 'provision-release':
                 if provision_and_start_draft(host, root, settings, package, context):
                     return
             elif dialog.action == 'register':

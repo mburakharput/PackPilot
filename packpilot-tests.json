@@ -13,7 +13,6 @@
     "tools/run_audit_tests.py",
     "requirements.txt",
     "pytest.ini",
-    "conftest.py",
     "tests/conftest.py",
     "tools/test_suites.py"
   ]

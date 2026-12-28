@@ -13,7 +13,7 @@ def relevant_manifests(paths):
     from source_intelligence_apple import APPLE_FILES
     from source_intelligence_electron import BUILDER_FILES, FORGE_FILES
     from source_intelligence_js_config import EXTRA_FILES
-    names = {'packpilot-package.json', 'pilotage-package.json', 'PACKAGE_INFO.json', 'README.md', 'app/layout.tsx', 'src/app/layout.tsx', 'app/layout.js', 'src/app/layout.js', 'package.json', 'pyproject.toml', 'manifest.json',
+    names = {'packpilot-package.json', 'pilotage-package.json', 'metadata/PACKAGE_INFO.json', 'PACKAGE_INFO.json', 'README.md', 'app/layout.tsx', 'src/app/layout.tsx', 'app/layout.js', 'src/app/layout.js', 'package.json', 'pyproject.toml', 'manifest.json',
              'electron-builder.json', 'pom.xml', 'gradle.properties', 'RELEASE-INFO.json',
              'release-config.json', 'windows-build.json',
              'src-tauri/tauri.conf.json', 'tauri.conf.json',
@@ -41,7 +41,7 @@ def relevant_manifests(paths):
         'gradle.properties', 'libs.versions.toml',
         'composer.json', 'Gemfile', 'build.zig', 'mix.exs', 'stack.yaml',
         'VERSION', 'VERSION.txt', 'packpilot-package.json', 'pilotage-package.json',
-        'PACKAGE_INFO.json', 'RELEASE-INFO.json', 'windows-build.json',
+        'metadata/PACKAGE_INFO.json', 'PACKAGE_INFO.json', 'RELEASE-INFO.json', 'windows-build.json',
     }
     names.update(p for p in paths if isinstance(p, str) and
                  p.split('/')[-1] in nested.union(BUILDER_FILES, FORGE_FILES, EXTRA_FILES, FLUTTER_FILES, APPLE_FILES,

@@ -492,7 +492,7 @@ def card_manifest_priority(paths):
     # The application card consumes declarative identity, not workflow,
     # installer scripts, code, dependency lockfiles or release policies.
     identity_names = {
-        'packpilot-package.json', 'pilotage-package.json', 'PACKAGE_INFO.json', 'package.json',
+        'packpilot-package.json', 'pilotage-package.json', 'metadata/PACKAGE_INFO.json', 'PACKAGE_INFO.json', 'package.json',
         'electron-builder.json', 'pyproject.toml', 'Cargo.toml', 'go.mod',
         'pom.xml', 'pubspec.yaml', 'manifest.json', 'manifest.webmanifest',
         'Info.plist', 'AndroidManifest.xml', 'CMakeLists.txt', 'FyneApp.toml',
@@ -526,7 +526,7 @@ def card_manifest_priority(paths):
     # contain a version; downloading them for every product slows GitHub.
     if not eligible:
         eligible.update(setup_candidates[:3])
-    explicit = {'packpilot-package.json', 'pilotage-package.json', 'PACKAGE_INFO.json',
+    explicit = {'packpilot-package.json', 'pilotage-package.json', 'metadata/PACKAGE_INFO.json', 'PACKAGE_INFO.json',
                 'package.json', 'electron-builder.json', 'pyproject.toml', 'requirements.txt',
                 'Cargo.toml', 'go.mod', 'pom.xml', 'pubspec.yaml',
                 'manifest.json', 'manifest.webmanifest', 'release-config.json', 'Info.plist',
@@ -575,7 +575,7 @@ def identity_backfill_candidates(paths, *, already, component=None, missing=()):
     # A setup declaration can be a product's only version source. Prefer
     # declarative build/package identities over dependency-only packages.
     product_basenames = {
-        'packpilot-package.json', 'pilotage-package.json', 'PACKAGE_INFO.json',
+        'packpilot-package.json', 'pilotage-package.json', 'metadata/PACKAGE_INFO.json', 'PACKAGE_INFO.json',
         'electron-builder.yml', 'electron-builder.yaml', 'electron-builder.json',
         'tauri.conf.json', 'RELEASE-INFO.json', 'release-config.json', 'VERSION', 'VERSION.txt',
         'pubspec.yaml', 'pyproject.toml', 'requirements.txt', 'Cargo.toml', 'composer.json',

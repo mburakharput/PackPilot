@@ -12,7 +12,7 @@ def main(argv=None):
     p.add_argument('--setup', required=True)
     p.add_argument('--version', required=True)
     p.add_argument('--private-key', required=True)
-    p.add_argument('--trusted-public-key', default=str(Path(__file__).resolve().parent.parent / 'package-pilotage-update.pub'))
+    p.add_argument('--trusted-public-key', default=str(Path(__file__).resolve().parent.parent / 'assets' / 'keys' / 'package-pilotage-update.pub'))
     p.add_argument('--output-dir', required=True)
     args = p.parse_args(argv)
     try:

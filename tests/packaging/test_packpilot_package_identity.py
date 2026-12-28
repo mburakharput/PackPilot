@@ -10,7 +10,7 @@ from packpilot_package import check_identity, package, verify_archive, archive_n
 def test_current_metadata_matches_self_packaging_identity():
     source = Path(__file__).resolve().parents[2]
     version = (source / "VERSION.txt").read_text(encoding="utf-8").strip()
-    metadata = json.loads((source / "PACKAGE_INFO.json").read_text(encoding="utf-8"))
+    metadata = json.loads((source / "metadata" / "PACKAGE_INFO.json").read_text(encoding="utf-8"))
     assert metadata["name"] == "PackPilot"
     assert check_identity(version, metadata, version) is None
 
@@ -33,7 +33,7 @@ def test_self_package_and_archive_identity_remain_verified(tmp_path):
     built = tmp_path / archive_name(version)
     verify_archive(built, version)
     with zipfile.ZipFile(built) as archive:
-        metadata = json.loads(archive.read("PACKAGE_INFO.json"))
+        metadata = json.loads(archive.read("metadata/PACKAGE_INFO.json"))
         assert metadata["name"] == "PackPilot"
         assert metadata["version"] == version
         assert {name for name in archive.namelist() if name.lower().endswith('.md')} == {'README.md'}
@@ -139,14 +139,14 @@ def test_cleaned_self_source_preserves_unique_verified_recipe():
     assert actual['mode'] == 'project-declared-tests'
     assert actual['commands'][0][-1] == 'tests'
     assert len(actual['commands']) == 1
-    assert (source / 'Test-Windows.ps1').is_file()
+    assert (source / 'tools' / 'tests' / 'Test-Windows.ps1').is_file()
     assert (source / 'Testi-Baslat.bat').is_file()
     assert (source / 'README.md').is_file()
     generated_dirs = {'.git', '.venv', 'venv', 'env', '.tox', '.nox', 'node_modules',
                       '.pytest_cache', '__pycache__', '.mypy_cache', '.ruff_cache', '.cache'}
     markdown_files = [path.relative_to(source).as_posix() for path in source.rglob('*.md')
                       if not any(part.casefold() in generated_dirs for part in path.relative_to(source).parts)]
-    assert sorted(markdown_files) == ['README.en.md', 'README.md']
+    assert sorted(markdown_files) == ['README.md', 'docs/README.en.md', 'docs/TEKNOLOJI.md']
     assert not list(source.glob('R[0-9]*.md'))
     assert all(not file.name.startswith(('Test-r', 'Test-Kalan-'))
                for file in _test_entry_inventory(source))

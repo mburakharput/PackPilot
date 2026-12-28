@@ -95,7 +95,7 @@ def _source_identity(root: Path):
     declared name is used for the optional human-readable contract label and
     the declared id can reject a different selected application.
     """
-    for filename in ('packpilot-package.json', 'pilotage-package.json', 'package.json', 'PACKAGE_INFO.json'):
+    for filename in ('packpilot-package.json', 'pilotage-package.json', 'package.json', 'metadata/PACKAGE_INFO.json', 'PACKAGE_INFO.json'):
         path = root / filename
         if not path.is_file():
             continue
@@ -176,7 +176,7 @@ def discover(source: Path, app: str):
         if folder.is_dir():
             for path in folder.rglob('*.py'):
                 referenced.append(_safe_relative(root, path.relative_to(root).as_posix()))
-    for name in ('pytest.ini', 'pyproject.toml', 'setup.cfg', 'conftest.py'):
+    for name in ('pytest.ini', 'pyproject.toml', 'setup.cfg', 'conftest.py', 'tests/conftest.py'):
         if (root / name).is_file():
             referenced.append(_safe_relative(root, name))
     fingerprints = {path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()

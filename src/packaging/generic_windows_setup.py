@@ -45,7 +45,7 @@ def resolve_version(source, explicit, *, git_root=None):
         from electron_project import inspect_project
         desktop = inspect_project(source)
         if desktop: candidates.append(desktop.get('version'))
-    for filename in ('PACKAGE_INFO.json', 'package.json', 'RELEASE-INFO.json'):
+    for filename in ('metadata/PACKAGE_INFO.json', 'PACKAGE_INFO.json', 'package.json', 'RELEASE-INFO.json'):
         path = source / filename
         if path.is_file() and path.stat().st_size <= 128 * 1024:
             try:

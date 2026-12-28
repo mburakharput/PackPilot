@@ -10,6 +10,7 @@ SUBPACKAGES = ("ui", "runner", "release", "github", "signing", "packaging")
 def ensure_paths() -> list[str]:
     paths = [
         str(ROOT),
+        str(ROOT / "packpilot_core"),
         str(ROOT / "packpilot_core" / "modules"),
         *(str(ROOT / "src" / g) for g in SUBPACKAGES),
     ]

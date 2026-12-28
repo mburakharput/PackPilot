@@ -10,8 +10,8 @@ def _complete(root, paths):
 
 def is_packpilot_runtime_source(source):
     root = Path(source)
-    return _complete(root, ('main.py', 'generic_exe.py')) and (
-        _complete(root, ('visual_identity.py', 'frozen_cli.py')) or
+    return _complete(root, ('main.py',)) and (
+        _complete(root, ('generic_exe.py', 'visual_identity.py', 'frozen_cli.py')) or
         _complete(root, ('src/ui/visual_identity.py', 'src/packaging/frozen_cli.py',
                          'src/packaging/generic_exe.py', 'src/_paths.py'))
     )
@@ -19,8 +19,8 @@ def is_packpilot_runtime_source(source):
 
 def has_packpilot_audit_runner(source):
     root = Path(source)
-    return _complete(root, ('main.py', 'generic_exe.py', 'tools/run_audit_tests.py')) and (
-        _complete(root, ('frozen_cli.py',)) or
+    return _complete(root, ('main.py', 'tools/run_audit_tests.py')) and (
+        _complete(root, ('generic_exe.py', 'frozen_cli.py')) or
         _complete(root, ('src/packaging/frozen_cli.py', 'src/packaging/generic_exe.py',
                          'src/_paths.py'))
     )

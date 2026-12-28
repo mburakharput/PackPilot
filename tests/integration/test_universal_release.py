@@ -331,3 +331,28 @@ def test_existing_mediasist_checks_version_before_key_enrollment(tmp_path, monke
     with pytest.raises(ValueError, match='ileri olmalı'):
         dialog.provision_release_trust(tmp_path, settings, package, api=api)
     assert not settings.exists()
+
+
+def test_trust_only_never_starts_draft(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+    from types import SimpleNamespace
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+    import release_preparation_dialog as release
+    from common_release_layout import layout
+    package = dict(app='playlist-studio', artifact=tmp_path / 'Setup.exe',
+                   destination=layout('playlist-studio', '1.2.3'))
+    context = {}
+    trust = {'profile': 'profile.json', 'key': 'public.pem'}
+    provision = Mock(return_value=trust)
+    start = Mock(side_effect=AssertionError('Unexpected draft'))
+    monkeypatch.setattr(release, 'choose_signing_action', lambda *a: 'create')
+    monkeypatch.setattr(QFileDialog, 'getExistingDirectory', lambda *a: str(tmp_path))
+    monkeypatch.setattr(QMessageBox, 'information', lambda *a: None)
+    monkeypatch.setattr(release, 'inspect_in_background', lambda host, task, message: task())
+    monkeypatch.setattr(release, 'provision_release_trust', provision)
+    monkeypatch.setattr(release, 'start_universal', start)
+    assert release.provision_and_start_draft(SimpleNamespace(), tmp_path,
+        tmp_path / 'signing.json', package, context, trust_only=True)
+    assert context == trust
+    provision.assert_called_once()
+    start.assert_not_called()
