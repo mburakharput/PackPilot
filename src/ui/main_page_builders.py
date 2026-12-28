@@ -1085,6 +1085,22 @@ class MainPageBuildersMixin:
         choose_keys_folder.setProperty('skipButtonStandardization', True)
         signing_folder_row.addWidget(choose_keys_folder)
         keys_card.addLayout(signing_folder_row)
+        trust_records_btn = QPushButton('Güven kayıtları ve anahtar rotasyonu…')
+        trust_records_btn.setObjectName('openTrustRecordsButton')
+        trust_records_btn.setProperty('skipButtonStandardization', True)
+        trust_records_btn.setMinimumHeight(38)
+        def _open_trust_records():
+            from trust_records_dialog import TrustRecordsDialog
+            dialog = TrustRecordsDialog(
+                self,
+                root=ROOT,
+                config=self.config,
+                signing_settings=SIGNING_SETTINGS,
+                projects=getattr(self, 'project_meta', {}),
+            )
+            dialog.exec()
+        trust_records_btn.clicked.connect(_open_trust_records)
+        keys_card.addWidget(trust_records_btn)
         publisher_layout.addStretch(1)
         publisher_page.setWidget(publisher_body)
         tabs.addTab(publisher_page, 'Geliştirici Profili')
